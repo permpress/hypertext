@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["*.json", "packages/**", "!**/dist"]
+    "includes": [
+      "*.json",
+      "packages/**",
+      "scripts/check-core-references.mjs",
+      "scripts/check-toolchain.mjs",
+      "scripts/test/check-core-references.test.mjs",
+      "scripts/test/check-toolchain.test.mjs",
+      "!**/dist"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

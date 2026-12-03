@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const read = (name) => readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8').trim()
+const read = (name) =>
+  readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8').trim()
 
 const version = (command) => {
   try {
@@ -14,8 +15,13 @@ const version = (command) => {
   }
 }
 
+// Corepack may append an integrity hash after a plus sign.
+export const pnpmPin = (packageManager) => packageManager.split('@')[1]?.split('+')[0]
+
 export function problems({ pins, found }) {
   const list = []
+  if (pins.engines !== `>=${pins.node}`)
+    list.push(`package.json engines.node ${pins.engines} does not match .nvmrc ${pins.node}`)
   if (Number(found.node.split('.')[0]) < Number(pins.node))
     list.push(`node ${found.node}: need ${pins.node} or later`)
   for (const tool of ['pnpm', 'bun']) {
@@ -26,9 +32,11 @@ export function problems({ pins, found }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const manifest = JSON.parse(read('package.json'))
   const pins = {
     node: read('.nvmrc'),
-    pnpm: JSON.parse(read('package.json')).packageManager.split('@')[1],
+    engines: manifest.engines.node,
+    pnpm: pnpmPin(manifest.packageManager),
     bun: read('.bun-version'),
   }
   const found = { node: process.versions.node, pnpm: version('pnpm'), bun: version('bun') }

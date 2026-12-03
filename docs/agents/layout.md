@@ -4,7 +4,7 @@ One line per top-level path.
 
 | Path | What it holds |
 |---|---|
-| `packages/` | One folder per published package, each with `src/` and `test/`; today only `core` |
+| `packages/` | One folder per package, each with `src/` and `test/`; today only `core` |
 | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `biome.json` | Workspace, compiler and lint configuration |
 | `.nvmrc`, `.bun-version` | Pinned tool versions |
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |

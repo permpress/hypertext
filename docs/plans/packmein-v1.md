@@ -24,9 +24,9 @@ Starring, inboxes and discovery belong to the app. The engine must therefore pac
 
 **Unresolved:** public newsletter discovery conflicts with private-by-default captures. Newsletter email often carries personal tracking and unsubscribe links. Recommendation: private inboxes first, then a public directory that links to publishers' own pages. Shared copies wait for the deferred legal questions.
 
-## 2. The repository has no engine code yet
+## 2. The engine holds only error types
 
-As of 2026-12-03 it holds docs and tooling. No capture engine exists. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Todo B1 added the workspace and an empty core. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
+As of 2026-12-03 the repository holds docs, tooling, and one package, `core`, with the error types from todo B1. Nothing saves a page yet. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
 
 ## 3. Existing tools show the hard parts
 

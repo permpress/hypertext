@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check-code": "pnpm -r run typecheck && biome check",
+    "check-code": "pnpm -r run typecheck && pnpm -r run build && pnpm -r run smoke && biome check --error-on-warnings && node scripts/check-core-references.mjs",
     "fmt": "biome check --write"
   },
   "devDependencies": {

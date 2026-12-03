@@ -7,7 +7,7 @@
 | `make install` | `pnpm install --frozen-lockfile` |
 | `make check` | `check-docs` + `check-code` |
 | `make check-docs` | `scripts/check-todos.mjs` (board consistency), `scripts/check-doc-indexes.mjs` (every doc is indexed), `scripts/check-fact-log.mjs` (fact-check logs are well formed) |
-| `make check-code` | Typechecks every package, then Biome lint, format and size limits |
+| `make check-code` | Typechecks, builds and imports every package; then Biome lint, format and size limits, warnings included; then rejects reference directives in `core` |
 | `make test` | The script tests in `scripts/test/`, then package tests on Node and on Bun |
 | `make fmt` | Biome formatting and safe lint fixes |
 | `make todos` | Prints the derived todo board |
