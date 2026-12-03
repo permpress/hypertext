@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
+      # scripts/test/check-ci-changes.test.mjs extracts this step's script and runs it: keep the
+      # step id, and no blank line inside the script.
       - id: f
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

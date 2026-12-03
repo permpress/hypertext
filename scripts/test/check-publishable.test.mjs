@@ -24,9 +24,10 @@ const packed = [
 ]
 const core = { directory: 'core', manifest, sources: ['index.ts'], packed }
 const harness = { directory: 'harness', manifest: { name: '@packmein/harness', private: true } }
-const root = { name: 'workspace', private: true }
+const rootManifest = { name: 'workspace', private: true }
 
-const check = (changes = {}) => problems({ root, packages: [{ ...core, ...changes }, harness] })
+const check = (changes = {}) =>
+  problems({ rootManifest, packages: [{ ...core, ...changes }, harness] })
 
 test('a prepared package beside private ones passes', () => {
   assert.deepEqual(check(), [])
@@ -39,7 +40,7 @@ test('a missing license, README or built file fails and is named', () => {
   }
 })
 
-test('a packed test or configuration file fails and is named', () => {
+test('a stray packed file fails and is named', () => {
   for (const file of ['test/errors.test.ts', 'tsconfig.json', 'src/settings.json']) {
     const found = check({ packed: [...packed, file] })
     assert.deepEqual(found, [`@packmein/core: should not be packed: ${file}`])
@@ -97,14 +98,14 @@ test('a publishable package must be public, MIT and point at its own folder', ()
 
 test('the root and every package outside the publish list must stay private', () => {
   const open = { directory: 'harness', manifest: { name: '@packmein/harness' } }
-  assert.deepEqual(problems({ root: { name: 'workspace' }, packages: [core, open] }), [
+  assert.deepEqual(problems({ rootManifest: { name: 'workspace' }, packages: [core, open] }), [
     'workspace: must have "private": true',
     '@packmein/harness: must have "private": true',
   ])
 })
 
 test('a publishable package that was not found is a failure', () => {
-  assert.deepEqual(problems({ root, packages: [harness] }), [
+  assert.deepEqual(problems({ rootManifest, packages: [harness] }), [
     'packages/core: listed as publishable but not found',
   ])
 })

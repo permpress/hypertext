@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
 // The shell script of the CI step that decides whether the code checks run.
-function classifier() {
+function classifierScript() {
   const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const [, block] = workflow.match(/- id: f\n[\s\S]*?run: \|\n([\s\S]*?)\n\n/)
   return block
@@ -28,13 +28,15 @@ function runsCodeChecks(change) {
       ],
       { cwd: repository, encoding: 'utf8' },
     ).trim()
-  const write = (path) => {
+  const write = (path, text = `${path}\n`) => {
     mkdirSync(dirname(join(repository, path)), { recursive: true })
-    writeFileSync(join(repository, path), `${path}\n`)
+    writeFileSync(join(repository, path), text)
   }
   try {
     git('init', '-q')
     write('packages/core/README.md')
+    // Gives a move into docs/ a folder to land in.
+    write('docs/index.md')
     git('add', '-A')
     git('commit', '-qm', 'base')
     const base = git('rev-parse', 'HEAD')
@@ -42,7 +44,7 @@ function runsCodeChecks(change) {
     git('add', '-A')
     git('commit', '-qm', 'change')
     const output = join(repository, '.git', 'output')
-    execFileSync('bash', ['-eo', 'pipefail', '-c', classifier()], {
+    execFileSync('bash', ['-eo', 'pipefail', '-c', classifierScript()], {
       cwd: repository,
       env: { ...process.env, BASE: base, GITHUB_OUTPUT: output },
     })
@@ -53,10 +55,11 @@ function runsCodeChecks(change) {
 }
 
 test('a change to documents only skips the code checks', () => {
-  assert.equal(
-    runsCodeChecks(({ write }) => ['docs/a.md', 'README.md'].forEach(write)),
-    false,
-  )
+  const writeDocuments = ({ write }) => {
+    write('docs/a.md')
+    write('README.md')
+  }
+  assert.equal(runsCodeChecks(writeDocuments), false)
 })
 
 test('a change to source runs the code checks', () => {
@@ -67,13 +70,11 @@ test('a change to source runs the code checks', () => {
 })
 
 test('editing, deleting or moving away a package README runs the code checks', () => {
-  const changes = [
-    ({ write }) => write('packages/browser/README.md'),
-    ({ git }) => git('rm', '-q', 'packages/core/README.md'),
-    ({ write, git }) => {
-      write('docs/kept.txt')
-      git('mv', 'packages/core/README.md', 'docs/core.md')
-    },
-  ]
-  for (const change of changes) assert.equal(runsCodeChecks(change), true)
+  const changes = {
+    edit: ({ write }) => write('packages/core/README.md', 'new text\n'),
+    delete: ({ git }) => git('rm', '-q', 'packages/core/README.md'),
+    'move away': ({ git }) => git('mv', 'packages/core/README.md', 'docs/core.md'),
+  }
+  for (const [name, change] of Object.entries(changes))
+    assert.equal(runsCodeChecks(change), true, name)
 })

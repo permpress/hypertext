@@ -2,26 +2,37 @@
 // Packs each publishable package without uploading it, so that a wrong tarball fails before a
 // release: a published version number can never be used again.
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { filesUnder } from './list-files.mjs'
 import { readPackages } from './read-packages.mjs'
 
 // Folders under packages/. Every other manifest, the root one included, must be private.
 const PUBLISHABLE = ['core']
-// Trusted publishing refuses a package whose repository address differs from the building one.
-const REPOSITORY = 'git+https://github.com/permpress/packmein.git'
-// A declaration file compiles to nothing, and .mts and .cts sources are not expected either.
+// Trusted publishing refuses a package whose repository address differs from the repository
+// that builds it.
+const REPOSITORY_URL = 'git+https://github.com/permpress/packmein.git'
+// A .ts source that is not a declaration file, which compiles to nothing.
 const SOURCE = /(?<!\.d)\.ts$/
-// The compiler builds these too, but they serve tests and benchmarks, so none may ship.
-const TEST_FILE = /\.(test|spec|bench)\.ts$|(^|\/)test-/
+// The compiler builds test code too, so the names below mark what may not ship.
+// Such as page.test.ts, page.spec.ts or load.bench.ts.
+const TEST_FILE = /\.(test|spec|bench)\.ts$/
+// Any file or folder whose name starts with test-, such as test-helpers.ts or test-data/page.ts.
+// A real source may therefore not be named this way.
+const TEST_PREFIX = /(^|\/)test-/
+// Such as test/page.ts, fixtures/page.ts or __mocks__/page.ts.
 const TEST_FOLDER = /(^|\/)(tests?|fixtures|__[^/]+__)\//
 
-// The sources ship beside the build, because the source maps point at them.
+const isTestCode = (source) =>
+  [TEST_FILE, TEST_PREFIX, TEST_FOLDER].some((pattern) => pattern.test(source))
+
+// Everything a tarball must hold, and all it may hold: anything else packed is a fault, so test
+// code and .d.ts, .mts and .cts files under src/ fail. The sources ship beside the build,
+// because the source maps point at them.
 function expectedFiles(sources) {
   const built = sources
-    .filter((source) => SOURCE.test(source))
-    .filter((source) => !TEST_FILE.test(source) && !TEST_FOLDER.test(source))
+    .filter((source) => SOURCE.test(source) && !isTestCode(source))
     .flatMap((source) => {
       const stem = source.slice(0, -'.ts'.length)
       return [`src/${source}`, `dist/${stem}.js`, `dist/${stem}.js.map`, `dist/${stem}.d.ts`]
@@ -35,17 +46,16 @@ function exportTargets(exports) {
 }
 
 function manifestProblems(directory, manifest) {
+  const packagePath = `packages/${directory}`
+  // Each rule pairs what must hold with the problem reported when it does not.
   const rules = [
     [manifest.private !== true, 'is publishable, so it may not be private'],
     [manifest.publishConfig?.access === 'public', 'needs publishConfig.access "public"'],
     [manifest.license === 'MIT', 'needs license "MIT"'],
-    [manifest.repository?.url === REPOSITORY, `needs repository.url ${REPOSITORY}`],
-    [
-      manifest.repository?.directory === `packages/${directory}`,
-      `needs repository.directory packages/${directory}`,
-    ],
+    [manifest.repository?.url === REPOSITORY_URL, `needs repository.url ${REPOSITORY_URL}`],
+    [manifest.repository?.directory === packagePath, `needs repository.directory ${packagePath}`],
   ]
-  return rules.filter(([holds]) => !holds).map(([, rule]) => rule)
+  return rules.filter(([holds]) => !holds).map(([, problem]) => problem)
 }
 
 function fileProblems({ manifest, sources, packed }) {
@@ -63,13 +73,13 @@ function fileProblems({ manifest, sources, packed }) {
 
 // A publishable entry of `packages` also holds `sources`, the files under its src/, and `packed`,
 // the files its tarball would hold.
-export function problems({ root, packages }) {
+export function problems({ rootManifest, packages }) {
   const isListed = (entry) => PUBLISHABLE.includes(entry.directory)
   const notFound = PUBLISHABLE.filter(
     (directory) => !packages.some((entry) => entry.directory === directory),
   ).map((directory) => `packages/${directory}: listed as publishable but not found`)
   const unlisted = packages.filter((entry) => !isListed(entry)).map((entry) => entry.manifest)
-  const notPrivate = [root, ...unlisted]
+  const notPrivate = [rootManifest, ...unlisted]
     .filter((manifest) => manifest.private !== true)
     .map((manifest) => `${manifest.name}: must have "private": true`)
   const faulty = packages
@@ -82,34 +92,25 @@ export function problems({ root, packages }) {
   return [...notFound, ...notPrivate, ...faulty]
 }
 
-function sourceFiles(directory) {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
-}
-
 // A dry run of `pack` stays on this machine. It runs the package's build first, as publishing does.
-function packedFiles(directory) {
+function dryRunPack(packagePath) {
   const output = execFileSync('pnpm', ['pack', '--dry-run', '--json'], {
-    cwd: directory,
+    cwd: packagePath,
     encoding: 'utf8',
   })
   return JSON.parse(output).files.map(({ path }) => path)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const repository = fileURLToPath(new URL('..', import.meta.url))
-  const packages = readPackages(join(repository, 'packages')).map((entry) => {
+  const repositoryRoot = fileURLToPath(new URL('..', import.meta.url))
+  const packages = readPackages(join(repositoryRoot, 'packages')).map((entry) => {
     if (!PUBLISHABLE.includes(entry.directory)) return entry
-    const directory = join(repository, 'packages', entry.directory)
-    return {
-      ...entry,
-      sources: sourceFiles(join(directory, 'src')),
-      packed: packedFiles(directory),
-    }
+    const packagePath = join(repositoryRoot, 'packages', entry.directory)
+    const srcPath = join(packagePath, 'src')
+    return { ...entry, sources: filesUnder(srcPath), packed: dryRunPack(packagePath) }
   })
-  const root = JSON.parse(readFileSync(join(repository, 'package.json'), 'utf8'))
-  const found = problems({ root, packages })
+  const rootManifest = JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8'))
+  const found = problems({ rootManifest, packages })
   for (const problem of found) console.error(`publishable: ${problem}`)
   if (found.length) process.exit(1)
   console.log('publishable packages: ok')
