@@ -58,6 +58,9 @@ As of December 2026, in our view:
 | D11 | This plan is approved, including sections 5 to 8, the license list and deferring web archive formats | "the plan is approved" |
 | D12 | Throwaway code for E1 to E4; typed text only on request; fonts embedded in personal copies; newsletters private first | "We may proceed with all 4" |
 | D13 | One pnpm workspace | "we'll use a pnpm workspace" |
+| D14 | The reader app has its own repository | Asked whether a particular app, in its own repository, is this plan's reader app, with "yes" recommended, the owner replied "Yes, [the app] is the reader app" |
+
+Our reading of D14: the reader app does not join this repository. Where its plan and the "Reader app" gate in section 8 are kept is open.
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -187,7 +190,7 @@ The owner chose the `@packmein` scope and a split, and approved the split below.
 | `@packmein/workers` | Browser Run connection, spooling to storage | Workers | cdp, html | Workers |
 | `@packmein/static` | Capture without a browser, supplied HTML | Node, Bun, Workers | core, html | Without a browser |
 
-The test harness is a private package that is never published. The extension joins later as a private package. The reader app is built in a separate repository (owner, 2026-12-03) and uses the published packages. Nothing is published unscoped.
+The test harness is a private package that is never published. The extension joins later as a private package. The reader app will live in its own repository (D14); we propose that it uses the published packages. Nothing is published unscoped.
 
 ```
 packages/{core,browser,html,cdp,node,cli,workers,static}/   each with src/ and test/
