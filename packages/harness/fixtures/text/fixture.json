@@ -1,0 +1,35 @@
+{
+  "entry": "page.html",
+  "routes": {
+    "page": {
+      "text": [
+        "Field notes on paper boats",
+        "A paper boat floats until its folds drink enough water.",
+        "Café, naïve and 東京 keep their characters.",
+        "Waxed paper lasts longer."
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "chrome": {
+      "text": [
+        "Field notes on paper boats",
+        "A paper boat floats until its folds drink enough water.",
+        "Café, naïve and 東京 keep their characters.",
+        "Waxed paper lasts longer."
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "static": {
+      "text": [
+        "Field notes on paper boats",
+        "A paper boat floats until its folds drink enough water.",
+        "Café, naïve and 東京 keep their characters.",
+        "Waxed paper lasts longer."
+      ],
+      "resources": [],
+      "losses": []
+    }
+  }
+}

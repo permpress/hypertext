@@ -1,0 +1,32 @@
+{
+  "entry": "page.html",
+  "routes": {
+    "page": {
+      "text": [
+        "Text inside the shadow tree.",
+        "Text slotted from the page.",
+        "Text inside a nested shadow tree."
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "chrome": {
+      "text": [
+        "Text inside the shadow tree.",
+        "Text slotted from the page.",
+        "Text inside a nested shadow tree."
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "static": {
+      "text": [
+        "Text inside the shadow tree.",
+        "Text slotted from the page.",
+        "Text inside a nested shadow tree."
+      ],
+      "resources": [],
+      "losses": []
+    }
+  }
+}

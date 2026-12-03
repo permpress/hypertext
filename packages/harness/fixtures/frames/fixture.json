@@ -1,0 +1,28 @@
+{
+  "entry": "page.html",
+  "routes": {
+    "page": {
+      "text": ["Outer page on the first origin."],
+      "resources": [],
+      "losses": ["frame-unreadable"]
+    },
+    "chrome": {
+      "text": [
+        "Outer page on the first origin.",
+        "Middle frame on the second origin.",
+        "Inner frame back on the first origin."
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "static": {
+      "text": [
+        "Outer page on the first origin.",
+        "Middle frame on the second origin.",
+        "Inner frame back on the first origin."
+      ],
+      "resources": [],
+      "losses": []
+    }
+  }
+}

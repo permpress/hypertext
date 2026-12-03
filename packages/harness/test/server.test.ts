@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { FIXTURES_ROOT, fillOrigins, listFiles, loadFixtures } from '../src/manifest.ts'
+import { type FixtureServer, startFixtureServer } from '../src/server.ts'
+
+async function withServer(
+  run: (server: FixtureServer) => Promise<void>,
+  root?: string,
+): Promise<void> {
+  const server = await startFixtureServer(root)
+  try {
+    await run(server)
+  } finally {
+    await server.close()
+  }
+}
+
+// A temporary fixtures folder with a secret file beside it and a link inside it that points there.
+async function withTree(run: (root: string, secret: string) => Promise<void>): Promise<void> {
+  const base = await mkdtemp(join(tmpdir(), 'harness-'))
+  try {
+    const root = join(base, 'fixtures')
+    const secret = join(base, 'secret.txt')
+    await mkdir(join(root, 'one'), { recursive: true })
+    await mkdir(join(root, 'two'))
+    await writeFile(secret, 'outside-the-folder')
+    await writeFile(join(root, 'one', 'page.html'), '{{ORIGIN_A}} {{ORIGIN_B}} {{ORIGIN_A}}')
+    await writeFile(join(root, 'one', 'raw.bin'), '{{ORIGIN_A}}')
+    await writeFile(join(root, 'two', 'page.html'), 'two')
+    await symlink(secret, join(root, 'one', 'link.txt'))
+    await symlink(base, join(root, 'linked'))
+    await run(root, secret)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+}
+
+// Sends the path as written; HTTP clients would resolve its dot segments first.
+function rawGet(origin: string, path: string): Promise<string> {
+  const { hostname, port } = new URL(origin)
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    const socket = connect(Number(port), hostname, () => {
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: ${hostname}\r\nConnection: close\r\n\r\n`)
+    })
+    socket.on('data', (data) => chunks.push(data))
+    socket.on('end', () => resolve(Buffer.concat(chunks).toString()))
+    socket.on('error', reject)
+  })
+}
+
+function reaches(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, host)
+    const done = (reached: boolean) => {
+      socket.destroy()
+      resolve(reached)
+    }
+    socket.setTimeout(1000, () => done(false))
+    socket.on('connect', () => done(true))
+    socket.on('error', () => done(false))
+  })
+}
+
+const status = (response: string): string => response.split(' ')[1] ?? ''
+
+test('the two origins are 127.0.0.1 and localhost, on different ports', () =>
+  withServer(async ({ origins: [first, second] }) => {
+    assert.equal(new URL(first).hostname, '127.0.0.1')
+    assert.equal(new URL(second).hostname, 'localhost')
+    assert.notEqual(new URL(first).port, new URL(second).port)
+  }))
+
+test('nothing listens outside loopback', () =>
+  withServer(async ({ origins }) => {
+    const outside = Object.values(networkInterfaces())
+      .flatMap((list) => list ?? [])
+      .filter((face) => !face.internal && face.family === 'IPv4')
+    for (const { address } of outside)
+      for (const origin of origins)
+        assert.equal(await reaches(address, Number(new URL(origin).port)), false, address)
+  }))
+
+test('both origins serve every declared page and resource of every fixture', () =>
+  withServer(async ({ origins }) => {
+    const fixtures = await loadFixtures()
+    assert.deepEqual(
+      fixtures.map((fixture) => fixture.name),
+      ['font', 'frames', 'image', 'shadow', 'stylesheet', 'text'],
+    )
+    for (const { name, entry, routes } of fixtures) {
+      const resources = Object.values(routes).flatMap((route) => route.resources)
+      const paths = [
+        `/${name}/${entry}`,
+        ...resources.map((resource) => new URL(fillOrigins(resource, origins)).pathname),
+      ]
+      for (const origin of origins)
+        for (const path of paths) {
+          const response = await fetch(`${origin}${path}`)
+          assert.equal(response.status, 200, `${origin}${path}`)
+          const body = await response.text()
+          if (response.headers.get('content-type')?.startsWith('text/'))
+            assert.doesNotMatch(body, /\{\{ORIGIN/)
+        }
+    }
+  }))
+
+test('the nested frame crosses to the second origin and back', () =>
+  withServer(async ({ origins: [first, second] }) => {
+    const outer = await (await fetch(`${first}/frames/page.html`)).text()
+    assert.ok(outer.includes(`src="${second}/frames/middle.html"`))
+    const middle = await (await fetch(`${second}/frames/middle.html`)).text()
+    assert.ok(middle.includes(`src="${first}/frames/inner.html"`))
+  }))
+
+test('a font may cross origins and an image carries no permission to', () =>
+  withServer(async ({ origins: [, second] }) => {
+    const font = await fetch(`${second}/font/boxes.ttf`)
+    assert.equal(font.headers.get('content-type'), 'font/ttf')
+    assert.equal(font.headers.get('access-control-allow-origin'), '*')
+    const image = await fetch(`${second}/image/stripes.png`)
+    assert.equal(image.headers.get('content-type'), 'image/png')
+    assert.equal(image.headers.get('access-control-allow-origin'), null)
+  }))
+
+test('placeholders are replaced in text responses only', () =>
+  withTree((root) =>
+    withServer(async ({ origins: [first, second] }) => {
+      const page = await fetch(`${second}/one/page.html?query=ignored`)
+      assert.equal(await page.text(), `${first} ${second} ${first}`)
+      const raw = await fetch(`${first}/one/raw.bin`)
+      assert.equal(await raw.text(), '{{ORIGIN_A}}')
+    }, root),
+  ))
+
+test('a path that climbs out of the fixture folder, plain or encoded, is not found', () =>
+  withTree((root, secret) =>
+    withServer(async ({ origins }) => {
+      const paths = [
+        '/../secret.txt',
+        '/one/../../secret.txt',
+        '/one/%2e%2e/%2e%2e/secret.txt',
+        '/one/%2E%2E%2F%2E%2E%2Fsecret.txt',
+        '/one/..%2f..%2fsecret.txt',
+        '/one/..%5c..%5csecret.txt',
+        '/one/%252e%252e/%252e%252e/secret.txt',
+        '/%2e%2e/secret.txt',
+        `/one/${secret}`,
+        `/one/${encodeURIComponent(secret)}`,
+        '/one/link.txt',
+        '/linked/secret.txt',
+        '/one/../two/page.html',
+        '/one/%2e%2e/two/page.html',
+        '/one/..%2ftwo/page.html',
+        '/one/page.html%00',
+        '/one/%zz',
+      ]
+      for (const origin of origins)
+        for (const path of paths) {
+          const response = await rawGet(origin, path)
+          assert.equal(status(response), '404', path)
+          assert.doesNotMatch(response, /outside-the-folder/, path)
+        }
+    }, root),
+  ))
+
+test('an unknown fixture or file is not found', () =>
+  withServer(async ({ origins }) => {
+    const paths = ['/', '/text', '/text/', '/nope/page.html', '/text/nope.html', '/TEXT/page.html']
+    for (const origin of origins)
+      for (const path of paths) assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
+  }))
+
+test('a file removed while serving is an error, and the server carries on', () =>
+  withTree((root) =>
+    withServer(async ({ origins: [first] }) => {
+      await rm(join(root, 'two', 'page.html'))
+      assert.equal((await fetch(`${first}/two/page.html`)).status, 500)
+      assert.equal((await fetch(`${first}/one/page.html`)).status, 200)
+    }, root),
+  ))
+
+test('two runs at once each get their own ports', () =>
+  withServer((one) =>
+    withServer(async (two) => {
+      const origins = [...one.origins, ...two.origins]
+      assert.equal(new Set(origins.map((origin) => new URL(origin).port)).size, 4)
+      for (const origin of origins)
+        assert.equal((await fetch(`${origin}/text/page.html`)).status, 200)
+      await one.close()
+      assert.equal((await fetch(`${two.origins[0]}/text/page.html`)).status, 200)
+    }),
+  ))
+
+test('closing frees both ports and may be repeated', async () => {
+  const server = await startFixtureServer()
+  await (await fetch(`${server.origins[0]}/text/page.html`)).text()
+  await Promise.all([server.close(), server.close()])
+  await server.close()
+  for (const origin of server.origins) {
+    const { hostname, port } = new URL(origin)
+    assert.equal(await reaches(hostname, Number(port)), false, origin)
+  }
+})
+
+test('the text each manifest expects is in the fixture pages', async () => {
+  for (const { name, routes } of await loadFixtures()) {
+    const folder = join(FIXTURES_ROOT, name)
+    const files = (await listFiles(folder)).filter((file) => file.endsWith('.html'))
+    const pages = await Promise.all(files.map((file) => readFile(join(folder, file), 'utf8')))
+    for (const line of Object.values(routes).flatMap((route) => route.text))
+      assert.ok(pages.join('').includes(line), line)
+  }
+})

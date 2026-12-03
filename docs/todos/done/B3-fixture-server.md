@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `B3` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7 and 9.2 |
 | Depends on | B1 |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `test/b3-fixture-server` |
 | PR title | `test(harness): add a two-origin fixture server and first fixtures` |
 | Size | M |
-| PR | — |
+| PR | [#12](https://github.com/permpress/packmein/pull/12) |
 
 ## Goal
 
@@ -39,10 +39,10 @@ Create the private harness package with a local server on two origins and the fi
 
 ## Steps
 
-- [ ] Listen on loopback only, on two free ports, using `127.0.0.1` and `localhost` as separate origins.
-- [ ] Replace `{{ORIGIN_A}}` and `{{ORIGIN_B}}` in text responses, because ports are random.
-- [ ] Create every image and font in the repository or by code; store no third-party page or asset.
-- [ ] Define the manifest: entry path, expected visible text, expected resources, and expected losses per route.
+- [x] Listen on loopback only, on two free ports, using `127.0.0.1` and `localhost` as separate origins.
+- [x] Replace `{{ORIGIN_A}}` and `{{ORIGIN_B}}` in text responses, because ports are random.
+- [x] Create every image and font in the repository or by code; store no third-party page or asset.
+- [x] Define the manifest: entry path, expected visible text, expected resources, and expected losses per route.
 
 ## Edge cases (must be covered)
 
@@ -78,8 +78,18 @@ None.
 ## Definition of done
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** the private `@packmein/harness` package: `startFixtureServer`, the manifest loader, and the `text`, `stylesheet`, `image`, `font`, `frames` and `shadow` fixtures.
+- **Server:** it indexes the fixture files when it starts and answers only for those paths. The `localhost` origin listens on both loopback addresses, because a client may resolve the name to either.
+- **Manifest:** `entry`, plus `text`, `resources` and `losses` for each of three routes: `page`, `chrome` and `static`. These follow the columns of the plan's options table, section 5.3.
+- **Assets:** code in `src/assets.ts` draws both images and the font.
+- **Deviations:** `startFixtureServer` takes an optional fixtures folder, so tests can use a temporary one. Added `src/index.ts`, `src/assets.ts`, `test/assets.test.ts` and a `*.ttf` line in `.gitattributes`. The change is larger than size M.
+- **Seen in a browser:** headless Google Chrome 158 on macOS showed all six entry pages from the server. Screenshots showed the cross-origin font, both images, both nested frames, both shadow trees and the imported stylesheet.
+- **Still open:** no packmein capture exists, so the expectations are untested predictions. The loss codes `frame-unreadable` and `resource-unreadable` are proposals until the report types name losses. The retry for a taken `::1` port and the path without IPv6 have no test.
