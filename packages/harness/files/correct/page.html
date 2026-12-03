@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>A correct saved file</title>
+<link rel="stylesheet" href="data:text/css,p%7Bcolor%3Ateal%7D">
+<style>
+@import "data:text/css,p%7Bcolor%3Ateal%7D";
+@font-face { font-family: f; src: url(data:font/woff2;base64,d09GMg==) format("woff2"); }
+body { background: url("data:image/gif;base64,R0lGODlhAQABAAAAACw="); }
+p::before { content: "\3C  see https://example.invalid/ "; }
+div { background-image: image-set("data:image/gif;base64,R0lGODlhAQABAAAAACw=" type("image/gif") 1x); }
+</style>
+</head>
+<body>
+<h1 id="top">Don't panic: a &lt; b &amp; "c"</h1>
+<p><a href="https://example.invalid/page?a=1&amp;b=2" rel="noopener">web</a>
+<a href="mailto:nobody@example.invalid">mail</a> <a href="#top">top</a></p>
+<img alt="url( is text here" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw= 1x, data:image/gif;base64,R0lGODlhAQABAAAAACw= 2x">
+<img alt="drawing" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiLz48L3N2Zz4=">
+<svg viewBox="0 0 8 8"><defs><rect id="r" width="8" height="8"/></defs><use href="#r" fill="url(#r)"/></svg>
+<div style="color: red"><template shadowrootmode="open"><p>In a shadow tree</p></template></div>
+<select><button><selectedcontent></selectedcontent></button><option>One</option></select>
+<form><textarea>typed &lt;p&gt;</textarea></form>
+<iframe sandbox="" srcdoc="<!doctype html><html><head><meta charset=&quot;utf-8&quot;><meta http-equiv=&quot;x-dns-prefetch-control&quot; content=&quot;off&quot;></head><body><p id=&quot;t&quot;><a href=&quot;about:srcdoc#t&quot;>Top &amp;amp; again</a></p><img alt=&quot;&quot; src=&quot;data:image/gif;base64,R0lGODlhAQABAAAAACw=&quot;></body></html>"></iframe>
+</body>
+</html>

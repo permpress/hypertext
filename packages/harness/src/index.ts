@@ -9,4 +9,5 @@ export {
   ROUTES,
   type Route,
 } from './manifest.ts'
+export { type Finding, type FindingKind, scanFile } from './scan.ts'
 export { type FixtureServer, startFixtureServer } from './server.ts'
