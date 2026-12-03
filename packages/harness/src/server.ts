@@ -19,13 +19,17 @@ const TYPES: Record<string, string> = {
 export interface FixtureServer {
   /** Two origins that serve the same files: one on 127.0.0.1 and one on localhost. */
   origins: Origins
+  /** The path of each request so far, without its query. */
+  requestedPaths(): string[]
   close(): Promise<void>
 }
 
 // A request can only name a file in the index, so no request path ever reaches the file system.
-function serve(files: Map<string, string>, origins: Origins): RequestListener {
+function serve(files: Map<string, string>, origins: Origins, requested: string[]): RequestListener {
   return async (request, response) => {
-    const file = files.get(requestPath(request.url ?? ''))
+    const path = requestPath(request.url ?? '')
+    requested.push(path)
+    const file = files.get(path)
     if (file === undefined) {
       response.writeHead(404, { 'content-type': 'text/plain' }).end('not found')
       return
@@ -81,7 +85,8 @@ async function listenLocalhost(handler: RequestListener, attempts = 5) {
 /** Serves every fixture under `root` on two origins, on loopback addresses and free ports. */
 export async function startFixtureServer(root = FIXTURES_ROOT): Promise<FixtureServer> {
   const origins: Origins = ['', '']
-  const handler = serve(await indexFiles(root), origins)
+  const requested: string[] = []
+  const handler = serve(await indexFiles(root), origins, requested)
   const first = createServer(handler)
   const firstPort = await listen(first, 0, '127.0.0.1')
   const second = await listenLocalhost(handler).catch(async (error: unknown) => {
@@ -94,6 +99,7 @@ export async function startFixtureServer(root = FIXTURES_ROOT): Promise<FixtureS
   let closed: Promise<unknown> | undefined
   return {
     origins,
+    requestedPaths: () => [...requested],
     async close() {
       closed ??= Promise.all([first, ...second.servers].map(stop))
       await closed

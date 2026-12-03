@@ -3,6 +3,9 @@
 // each other: the sinkhole sees connections, the network events see requests that never connect, and
 // the policy issues name what the file's own policy blocked. Its debugger reports each script that
 // Chrome compiles, and a snapshot of the page holds what it shows.
+//
+// The watching of a page in that browser is here too: `watchPage` and `watchIsolated` also serve
+// the opening of live pages.
 import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -26,8 +29,13 @@ const TIME_LIMIT_MS = 60_000
 // Requests for these load nothing from outside the file.
 const EMBEDDED = /^(data|about):/
 
-interface RequestSent {
+/** The part of a `Network.requestWillBeSent` event read here and by the opening of live pages. */
+export interface RequestSent {
   requestId: string
+  /** What Chrome files the request under, such as "Document" for the page of a frame. */
+  type: string
+  /** The frame that asks; absent for some, such as a worker. */
+  frameId?: string
   request: {
     url: string
     urlFragment?: string
@@ -51,10 +59,16 @@ interface ScriptSeen {
 }
 
 /** The part of `DOMSnapshot.captureSnapshot` read here. Texts are indexes into `strings`. */
-interface Snapshot {
+export interface Snapshot {
   strings: string[]
   documents: {
-    nodes: { nodeType: number[]; nodeValue: number[] }
+    nodes: {
+      nodeType: number[]
+      nodeName: number[]
+      nodeValue: number[]
+      /** For each node, the names and values of its attributes in turn. */
+      attributes: number[][]
+    }
     layout: { text: number[] }
   }[]
 }
@@ -254,11 +268,23 @@ export interface PageReport {
   shown: Reading[]
   /** The addresses the page asked for, with the headers and bodies it sent, to be searched too. */
   sent: Reading[]
+  /** The page once quiet, taken at one moment. */
+  snapshot: Snapshot
+  /** The events that arrived before the snapshot did. */
+  eventsBySnapshot: readonly DevToolsEvent[]
+  /** The address of the document that took the place of the one asked for, if one did. */
+  replacedBy: string | undefined
+}
+
+/** What `Page.getFrameTree` answers, as far as it is read here. */
+interface FrameTree {
+  frameTree: { frame: { loaderId: string; url: string } }
 }
 
 /**
  * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
- * helps to tell when the page has fallen quiet; reporting the connections is the caller's job.
+ * helps to tell when the page has fallen quiet, so its count must never fall; reporting the
+ * connections is the caller's job.
  */
 export async function watchPage(
   devTools: DevTools,
@@ -301,6 +327,8 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  const eventsBySnapshot = [...events]
+  const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
   await sendToPage('Debugger.disable')
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
@@ -311,6 +339,10 @@ export async function watchPage(
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
     shown: pageReadings(snapshot),
     sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
+    snapshot,
+    eventsBySnapshot,
+    // A move within the document, such as to a fragment, keeps its loader.
+    replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
   }
 }
 
@@ -326,30 +358,53 @@ export interface CheckOptions {
   tempRoot?: string
 }
 
-async function checkInChrome(
-  file: string,
-  { secrets = [], timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions,
-): Promise<Finding[]> {
-  const url = pathToFileURL(file).href
-  const sinkhole = await startSinkhole()
+export interface IsolatedWatchOptions {
+  /** The local servers the browser may reach, as `startSinkhole` takes them; none if left out. */
+  localOrigins?: readonly string[]
+  /** How long the work with the browser may take; `TIME_LIMIT_MS` if left out. */
+  timeLimitMs?: number | undefined
+  /** The folder that holds the browser's temporary profile. */
+  tempRoot?: string | undefined
+  /** Hears each event of the browser. */
+  listen?: (event: DevToolsEvent) => void
+}
+
+/**
+ * Watches `url` in a new isolated browser behind a new sinkhole, and removes both. `notPassedOn`
+ * holds the sinkhole's entry for each connection it did not pass on.
+ */
+export async function watchIsolated(
+  url: string,
+  { localOrigins, timeLimitMs = TIME_LIMIT_MS, tempRoot, listen }: IsolatedWatchOptions = {},
+): Promise<{ page: PageReport; notPassedOn: string[] }> {
+  const sinkhole = await startSinkhole(localOrigins)
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
-    const page = await withIsolatedChrome(chromeOptions, (devTools) =>
-      watchPage(devTools, url, () => sinkhole.attempts().length),
-    )
-    const connections = sinkhole.attempts()
-    const connectionFindings = connections.map((to) =>
-      browserFinding('sinkhole', `connection to ${to}`),
-    )
-    const connectionReadings = connections.map((to) => browserReading('sinkhole', to))
-    // Searched apart, so that a secret the page both shows and sends is reported as both.
-    const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
-      findSecrets(secrets, readings),
-    )
-    return [...connectionFindings, ...page.findings, ...secretFindings]
+    const page = await withIsolatedChrome(chromeOptions, (devTools) => {
+      if (listen) devTools.listen(listen)
+      return watchPage(devTools, url, sinkhole.arrivals)
+    })
+    return { page, notPassedOn: sinkhole.notPassedOn() }
   } finally {
     await sinkhole.close()
   }
+}
+
+async function checkInChrome(
+  file: string,
+  { secrets = [], timeLimitMs, tempRoot }: CheckOptions,
+): Promise<Finding[]> {
+  const url = pathToFileURL(file).href
+  const { page, notPassedOn } = await watchIsolated(url, { timeLimitMs, tempRoot })
+  const connectionFindings = notPassedOn.map((to) =>
+    browserFinding('sinkhole', `connection to ${to}`),
+  )
+  const connectionReadings = notPassedOn.map((to) => browserReading('sinkhole', to))
+  // Searched apart, so that a secret the page both shows and sends is reported as both.
+  const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
+    findSecrets(secrets, readings),
+  )
+  return [...connectionFindings, ...page.findings, ...secretFindings]
 }
 
 /**
