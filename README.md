@@ -2,7 +2,7 @@
 
 Save a web page, as rendered, into a single HTML file you can read offline.
 
-**Status: early design. There is no working code yet.**
+**Status: early design. Only the error types exist, and nothing saves a page yet.**
 
 ## Goals
 
@@ -12,7 +12,7 @@ Save a web page, as rendered, into a single HTML file you can read offline.
 
 ## Install: nothing is published yet
 
-No packmein package is on npm, so the commands below do not work yet. Once the first release is out, `@packmein/core` will install with your package manager:
+No packmein package is released, so do not run these commands yet. They are how `@packmein/core` is meant to install after the first release:
 
 ```sh
 npm install @packmein/core
@@ -24,13 +24,13 @@ bun add @packmein/core
 
 ## Runtime support: no runtime can save a page yet
 
-Browsers, Node, Bun and Cloudflare Workers are all targets. As of December 2026, tests cover only the error types, on Node and Bun.
+Web pages, Node, Bun and Cloudflare Workers are all targets. As of December 2026, tests cover only the error types, on Node and Bun.
 
-| Runtime | `@packmein/core` today | Planned for saving pages |
+| Runtime | `@packmein/core` today | Main packages planned for saving pages |
 |---|---|---|
-| Node 24 or later | Tested | `@packmein/node` and a command line, `@packmein/cli` |
-| Bun | Tested with Bun 1.4.4 | The same two packages |
-| Browser (inside a web page) | Not tested in a browser | `@packmein/browser`; an extension later |
+| Node, 24 or later required | Source and built package tested on Node 24 | `@packmein/node` and the command line, `@packmein/cli` |
+| Bun | Source tested; the built package is not | The same two |
+| Web page | Not tested in a browser | `@packmein/browser`; an extension later |
 | Cloudflare Workers | Not tested | `@packmein/workers` |
 
 `core` is written without Node or browser interfaces, so we expect it to run in all four. The [v1 plan](docs/plans/packmein-v1.md) describes each planned package.
