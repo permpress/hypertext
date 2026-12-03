@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ready/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ready/E4-large-page-memory.md); build todos follow the experiments
+- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ongoing/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ready/E4-large-page-memory.md); build todos follow the experiments
 
 ## 1. The goal is one faithful offline file from any route
 
