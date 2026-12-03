@@ -289,14 +289,15 @@ Under E2's fallback, the serializer rules in the result page apply to the core. 
 - Verify the bytes to be written, never release a closed declarative shadow root, and rerun differential tests on each Chrome or `parse5` upgrade.
 - Repair nesting HTML cannot express and report the loss, instead of refusing the whole capture. Untested.
 
-[E1 result, 2026-12-03](../research/capture-engine/offline-output.md): **partly.** The output form renders from disk in Chromium, Firefox and WebKit, and stays. The policy in each file does not stop every network attempt.
+[E1 result, 2026-12-03](../research/capture-engine/offline-output.md): **partly.** The output form renders from disk in Chromium, Firefox and WebKit. Proposed, awaiting the owner: keep the output form and tighten the rules instead of E1's fallback. The policy in each file does not stop every network attempt.
 
 E1's results imply these packer and harness changes, **proposed and awaiting the owner:**
 
 - Remove resource hints, refresh tags, `base`, `ping` and non-embedded `srcset`; turn off Firefox's link lookups with `x-dns-prefetch-control`.
 - Move font declarations out of shadow trees; rewrite fragment links inside frames.
 - Make the static scan the main harness gate, since runtime signals miss cases.
-- Section 7.1's frame attachment is not enough as written: loads were missed unless sandboxed-frame isolation was disabled.
+- Section 7.1's frame attachment is not enough as written: auto-attach missed network events for some frame loads; disabling sandboxed-frame isolation showed them.
+- Amend section 7.1: a proxy sinkhole misses name lookups, so read resolver logs too.
 
 ### 9.2 The first todos
 

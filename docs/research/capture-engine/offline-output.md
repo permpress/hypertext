@@ -8,7 +8,7 @@ As of December 2026. **Verdict: partly passed.** The output form renders from `f
 |---|---|---|---|
 | Fonts, `srcdoc` frames and declarative shadow roots render | Pass, with fonts hoisted | Pass, with fonts hoisted | Pass, with fonts hoisted |
 | Correct file without links: zero connections to the sinkhole | Pass | Pass | Pass |
-| Zero network activity once ordinary links are present | Pass for lookups | **Fail** without an extra tag | Partly: lookups not observed |
+| Zero network activity once ordinary links are present | Pass for lookups | **Fail** without an extra tag | Not tested |
 | Proposed policy blocks remote loads | Partly | Partly | Partly |
 | Policy-blocked remote image counted as an attempt | Pass | Pass | Pass |
 | Remote reference in a sandboxed frame detected | Pass | Pass | Pass |
@@ -99,7 +99,7 @@ The leak run used 39 cases and 90 page variants per browser configuration, with 
 | Console message for a policy-blocked reference | Most cases | Most cases | Most cases |
 | `securitypolicyviolation` listener, top document | Yes, most cases | Yes, most cases | Yes, most cases |
 | Same listener, sandboxed frame | None | Yes | None |
-| Playwright request event for a blocked reference | Some | None, except `srcset` that leaked | None |
+| Playwright request event for a blocked reference | Most top-document cases; one frame variant | None, except `srcset` that leaked | None |
 | Playwright request event for a leaked sandboxed-frame load | **Missed** | Seen | Seen, except `preconnect` |
 
 Behind the policy, these planted references gave no runtime signal in the proxy runs:
@@ -131,7 +131,7 @@ In the second mode, no frame target arrived paused. We infer that its loads star
 
 ## The harness has to allow for browser settings
 
-- Playwright's Firefox sets the speculative connection limit to 0, turns HTTPS-first off and relaxes file-origin checks. A second configuration restored 6, on and strict, and enabled prefetch. The proxy-run results showed the same pattern in both.
+- Playwright's Firefox sets the speculative connection limit to 0, turns HTTPS-first off and relaxes file-origin checks. A second configuration set the speculative connection limit to 6, turned HTTPS-first and strict file-origin checks on, and enabled prefetch. The proxy-run results showed the same pattern in both.
 - Firefox upgraded remote images, media and CSS images to HTTPS. A sinkhole must record TLS connections; the first version of ours waited for plain HTTP and page loads timed out.
 - Chromium launched directly, without Playwright, still contacted `clients2.google.com` and `www.google.com` through the sinkhole. The harness must separate browser traffic from page traffic.
 
@@ -141,12 +141,12 @@ Keep the output form: one HTML file, `data:` resources, declarative shadow roots
 
 1. Add the `x-dns-prefetch-control: off` tag to every document and frame.
 2. Remove every resource hint, meta refresh, `base`, `ping`, and every non-`data:` `srcset` or `imagesrcset`. The policy cannot be relied on for these.
-3. Make the verifier reject any reference that is not `data:` or a fragment, relative and `file:` ones included. Allow ordinary link addresses.
+3. Make the verifier reject any reference that is not `data:`, a fragment or `about:srcdoc#id`, relative and `file:` ones included. Allow ordinary link addresses.
 4. Hoist every `@font-face` out of shadow roots to its document.
 5. Rewrite fragment links inside frames to `about:srcdoc#id`.
 6. Consider `frame-src 'none'`. A single `srcdoc` frame rendered under it; nested frames and fragment links under it need a test. Firefox still loaded a sibling file in a one-off probe.
 7. In the harness, treat the static scan as the main gate. Add a sinkhole that sees bare TCP and TLS, console policy messages, and browser resolver logs.
-8. In the plan's harness rule, replace "attaches to every frame target" with a tested method. Disabling sandboxed-frame isolation worked here; paused auto-attach did not.
+8. In the plan's harness rule, replace "attaches to every frame target" with a tested method. Disabling sandboxed-frame isolation worked here; with auto-attach, no frame arrived paused and network events were incomplete.
 9. Run Firefox with speculative connections restored.
 
 ## These versions and commands produced the results
