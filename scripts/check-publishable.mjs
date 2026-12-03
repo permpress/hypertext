@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readPackages } from './check-package-direction.mjs'
+import { readPackages } from './read-packages.mjs'
 
 // Folders under packages/. Every other manifest, the root one included, must be private.
-export const PUBLISHABLE = ['core']
+const PUBLISHABLE = ['core']
 // Trusted publishing refuses a package whose repository address differs from the building one.
 const REPOSITORY = 'git+https://github.com/permpress/packmein.git'
 // A declaration file compiles to nothing, and .mts and .cts sources are not expected either.

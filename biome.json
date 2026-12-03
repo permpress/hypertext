@@ -5,6 +5,7 @@
       "*.json",
       "packages/**",
       "scripts/check-{core-references,licenses,package-direction,publishable,toolchain}.mjs",
+      "scripts/read-packages.mjs",
       "scripts/test/check-{ci-changes,core-references,licenses,package-direction,publishable,toolchain}.test.mjs",
       "scripts/license-exceptions.json",
       "!**/dist",

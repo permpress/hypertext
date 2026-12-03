@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Dependencies point one way, so that a web page never installs server code.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readPackages } from './read-packages.mjs'
 
 // The "Needs" column of the package table in docs/plans/packmein-v1.md, section 6.
 export const NEEDS = {
@@ -51,15 +50,6 @@ export function problems(packages) {
       .map((name) => `${expected}: may not depend on ${name}`)
   })
   return [...spelled, ...directed]
-}
-
-export function readPackages(root) {
-  return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'package.json')))
-    .map((entry) => ({
-      directory: entry.name,
-      manifest: JSON.parse(readFileSync(join(root, entry.name, 'package.json'), 'utf8')),
-    }))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
