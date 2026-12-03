@@ -15,6 +15,8 @@ const CHROME_PATHS = [
   '/usr/bin/google-chrome',
 ]
 const STOP_TIME_LIMIT_MS = 10_000
+// Enough of the end of Chrome's error output to name why it left.
+const KEPT_ERROR_OUTPUT = 4000
 
 // Without these, WebRTC sends UDP packets past the proxy, and the browser's own safety check
 // connects to a Google server.
@@ -102,7 +104,14 @@ function connect(browser: ChildProcess): DevTools {
     waiting.clear()
   }
   browser.on('error', fail)
-  browser.on('exit', (code, signal) => fail(new Error(`Chrome exited early (${signal ?? code})`)))
+  let errorOutput = ''
+  browser.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+    errorOutput = (errorOutput + chunk).slice(-KEPT_ERROR_OUTPUT)
+  })
+  // "close" follows "exit" once the error output has been read to its end.
+  browser.on('close', (code, signal) =>
+    fail(new Error(`Chrome exited early (${signal ?? code}): ${errorOutput}`)),
+  )
   commands.on('error', fail)
 
   const receive = (message: Message) => {
@@ -169,7 +178,7 @@ async function launch(profile: string, proxyPort: number): Promise<ChildProcess>
   return spawn(path, switches(profile, proxyPort), {
     // A process group of its own, so that all of it can be killed at once.
     detached: true,
-    stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     // Nothing of the caller's environment, which may hold credentials.
     env: { PATH: '/usr/bin:/bin', HOME: profile, TMPDIR: profile, LANG: 'en_US.UTF-8' },
   })
