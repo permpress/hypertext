@@ -1,0 +1,211 @@
+// Starts the installed Google Chrome, headless, with a temporary profile and no way past a local
+// proxy, and drives it over the DevTools Protocol through two pipes. Chrome leaves when the pipes
+// close, so it does not outlive a harness process that dies.
+import { type ChildProcess, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Readable, Writable } from 'node:stream'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+// Only a Chrome that is already installed is used; the harness downloads none.
+const CHROME_PATHS = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+]
+const STOP_TIME_LIMIT_MS = 10_000
+
+// Without these, WebRTC sends UDP packets past the proxy, and the browser's own safety check
+// connects to a Google server.
+const PREFERENCES = {
+  safebrowsing: { enabled: false },
+  webrtc: { ip_handling_policy: 'disable_non_proxied_udp' },
+}
+
+// Chrome connects to Google on its own, even on an empty page. These features and switches stop
+// that, so that every connection left is one the opened file caused. Each one, removed alone,
+// brought a connection back in Chrome 158.
+const OWN_TRAFFIC_FEATURES = [
+  'AimEnabled',
+  'NetworkTimeServiceQuerying',
+  'OptimizationHints',
+  'PreconnectToSearch',
+]
+const OWN_TRAFFIC_SWITCHES = [
+  '--disable-background-networking',
+  '--disable-component-update',
+  // Chrome refuses to connect to port 9, so its account check goes nowhere.
+  '--gaia-url=http://127.0.0.1:9',
+]
+
+function switches(profile: string, proxyPort: number): string[] {
+  return [
+    '--headless=new',
+    '--remote-debugging-pipe',
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--use-mock-keychain',
+    '--password-store=basic',
+    '--disable-breakpad',
+    '--disable-crash-reporter',
+    '--disable-extensions',
+    // Every connection goes to the proxy, those to loopback addresses too, and the browser itself
+    // resolves no name. QUIC runs over UDP, which the proxy does not carry.
+    `--proxy-server=socks5://127.0.0.1:${proxyPort}`,
+    '--proxy-bypass-list=<-loopback>',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    '--disable-quic',
+    // With frames in the page's own process, one session sees what they request.
+    `--disable-features=IsolateSandboxedIframes,${OWN_TRAFFIC_FEATURES.join(',')}`,
+    ...OWN_TRAFFIC_SWITCHES,
+    'about:blank',
+  ]
+}
+
+export interface DevToolsEvent {
+  method: string
+  params: unknown
+}
+
+export interface DevTools {
+  /** Sends one command and resolves with its result. */
+  send(method: string, params?: object, sessionId?: string): Promise<unknown>
+  listen(listener: (event: DevToolsEvent) => void): void
+}
+
+interface Message extends DevToolsEvent {
+  id?: number
+  result?: unknown
+  error?: { message: string }
+}
+
+interface Waiting {
+  resolve(result: unknown): void
+  reject(error: Error): void
+}
+
+function connect(browser: ChildProcess): DevTools {
+  // Chrome reads commands from file descriptor 3 and writes answers to 4, each ending in a zero.
+  const commands = browser.stdio[3] as Writable
+  const answers = browser.stdio[4] as Readable
+  const waiting = new Map<number, Waiting>()
+  const listeners: ((event: DevToolsEvent) => void)[] = []
+  let sent = 0
+  let unfinished = ''
+  let failure: Error | undefined
+
+  const fail = (error: Error) => {
+    failure ??= error
+    for (const command of waiting.values()) command.reject(failure)
+    waiting.clear()
+  }
+  browser.on('error', fail)
+  browser.on('exit', (code, signal) => fail(new Error(`Chrome exited early (${signal ?? code})`)))
+  commands.on('error', fail)
+
+  const receive = (message: Message) => {
+    if (message.id === undefined) {
+      for (const listener of listeners) listener(message)
+      return
+    }
+    const command = waiting.get(message.id)
+    waiting.delete(message.id)
+    if (message.error) command?.reject(new Error(`DevTools: ${message.error.message}`))
+    else command?.resolve(message.result)
+  }
+  answers.setEncoding('utf8').on('data', (chunk: string) => {
+    const messages = (unfinished + chunk).split('\0')
+    unfinished = messages.pop() ?? ''
+    for (const text of messages) receive(JSON.parse(text))
+  })
+
+  return {
+    send(method, params = {}, sessionId) {
+      if (failure) return Promise.reject(failure)
+      sent += 1
+      const id = sent
+      return new Promise((resolve, reject) => {
+        waiting.set(id, { resolve, reject })
+        commands.write(`${JSON.stringify({ id, method, params, sessionId })}\0`)
+      })
+    },
+    listen: (listener) => {
+      listeners.push(listener)
+    },
+  }
+}
+
+/** Kills every process in the group; false once none is left. */
+function killGroup(leader: number): boolean {
+  try {
+    process.kill(-leader, 'SIGKILL')
+    return true
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    if (code === 'ESRCH') return false
+    // macOS answers this while the last processes of a group are still ending.
+    if (code === 'EPERM') return true
+    throw error
+  }
+}
+
+// Chrome's helper processes can outlast its main process, so wait until the whole group is gone.
+async function stop(browser: ChildProcess): Promise<void> {
+  if (browser.pid === undefined) return
+  const deadline = Date.now() + STOP_TIME_LIMIT_MS
+  while (killGroup(browser.pid)) {
+    if (Date.now() > deadline) throw new Error(`Chrome's process group ${browser.pid} did not end`)
+    await sleep(50)
+  }
+}
+
+async function launch(profile: string, proxyPort: number): Promise<ChildProcess> {
+  const path = CHROME_PATHS.find((candidate) => existsSync(candidate))
+  if (!path) throw new Error(`Google Chrome is not installed at ${CHROME_PATHS.join(' or ')}`)
+  await mkdir(join(profile, 'Default'))
+  await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(PREFERENCES))
+  return spawn(path, switches(profile, proxyPort), {
+    // A process group of its own, so that all of it can be killed at once.
+    detached: true,
+    stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+    // Nothing of the caller's environment, which may hold credentials.
+    env: { PATH: '/usr/bin:/bin', HOME: profile, TMPDIR: profile, LANG: 'en_US.UTF-8' },
+  })
+}
+
+async function within<T>(timeLimitMs: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const expiry = new Promise<never>((_, reject) => {
+    const error = new Error(`the browser did not finish within ${timeLimitMs} ms`)
+    timer = setTimeout(reject, timeLimitMs, error)
+  })
+  try {
+    return await Promise.race([work, expiry])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Runs `use` against a new browser that can connect only to the proxy at `proxyPort`. The browser,
+ * its processes and its profile are gone when this settles, also after an error or the time limit.
+ */
+export async function withIsolatedChrome<T>(
+  { proxyPort, timeLimitMs }: { proxyPort: number; timeLimitMs: number },
+  use: (devTools: DevTools) => Promise<T>,
+): Promise<T> {
+  const profile = await mkdtemp(join(tmpdir(), 'packmein-chrome-'))
+  let browser: ChildProcess | undefined
+  try {
+    browser = await launch(profile, proxyPort)
+    return await within(timeLimitMs, use(connect(browser)))
+  } finally {
+    try {
+      if (browser) await stop(browser)
+    } finally {
+      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    }
+  }
+}

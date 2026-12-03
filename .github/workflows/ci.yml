@@ -62,6 +62,8 @@ jobs:
         with: { bun-version-file: .bun-version }
       - run: make install
       - run: make check-code
+      # The offline tests use the runner's own Chrome, whose version changes with the image.
+      - run: google-chrome --version
       - run: make test
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
