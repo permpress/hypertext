@@ -5,7 +5,7 @@ Everything the project knows, written down. Agents and humans read the same file
 | Folder | What it holds | Lifecycle |
 |---|---|---|
 | [agents/](agents/) | Detail behind `AGENTS.md`, one file per topic, loaded per area | Updated in the same PR as the change it describes |
-| [decisions/](decisions/) | ADRs: one hard-to-reverse decision each | `NNNN-title.md`; never rewritten, only superseded |
+| [decisions/](decisions/) | ADRs (architecture decision records): one hard-to-reverse decision each | `NNNN-title.md`; never rewritten, only superseded |
 | [plans/](plans/) | Roadmaps and feature designs: the what and why | Status line: Draft, In progress, Done, Abandoned |
 | [todos/](todos/) | The work board: one todo is one PR | Folder is the state: `ready/`, `ongoing/`, `done/` |
 | [bugs/](bugs/) | One folder per diagnosed bug: detail and resolution | Created on diagnosis; indexed in a table |

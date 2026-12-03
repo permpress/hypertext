@@ -28,4 +28,4 @@ Gate commands, and a manual matrix:
 | Scenario | Check |
 |---|---|
 
-Record what was actually tested: browser, version, viewport, theme. DOM tests cannot prove 60fps; say what you could not verify.
+Record what was actually tested: browser, version, viewport, theme. DOM tests cannot prove how a page looks; say what you could not verify.

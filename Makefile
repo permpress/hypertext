@@ -1,12 +1,12 @@
-# One task entry point. CI runs exactly these targets, so "green locally" means "green in CI".
-# Swap the stubbed targets for your stack's commands (pnpm, cargo, uv, ...) when you start a project.
+# One task entry point. CI runs these targets; `make ci` runs all of them locally.
+# check-code and fmt are stubs until the stack is decided.
 
 .PHONY: help check check-docs check-code fmt test todos doctor ci
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
-check: check-docs check-code ## Everything CI runs on a pull request
+check: check-docs check-code ## Docs and code checks
 
 check-docs: ## Todo board, doc index, and fact-check log checks (no network, no build)
 	node scripts/check-todos.mjs

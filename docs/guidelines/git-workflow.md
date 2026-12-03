@@ -16,7 +16,7 @@ scripts/setup-bare-clone.sh git@github.com:you/project.git ~/git
 ## Start
 
 ```sh
-scripts/worktree-new.sh feat/b2a-login-form   # pulls main, creates ../feat-b2a-login-form
+scripts/worktree-new.sh feat/b2a-login-form   # fetches origin/main, creates ../feat-b2a-login-form
 ```
 
 ## Branches
@@ -62,5 +62,7 @@ scripts/worktree-clean.sh feat/b2a-login-form   # refuses unless the PR is MERGE
 `git worktree list` should show only live work.
 
 ## Releases
+
+There is no release workflow yet. Once there is:
 
 After a version PR merges, merge nothing else until the release run completes: `gh run list --workflow release.yml --limit 1 --json status,conclusion`.

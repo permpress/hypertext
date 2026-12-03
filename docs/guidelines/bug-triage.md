@@ -17,4 +17,4 @@ Answer five questions, in order: what was wrong, why (with numbers), what change
 
 ## Never patch to pass a test
 
-Patch code only to make a test pass. Find out why it fails.
+Never patch code only to make a test pass. Find out why it fails.

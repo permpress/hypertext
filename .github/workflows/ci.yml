@@ -61,7 +61,7 @@ jobs:
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
   gate:
     if: always()
-    needs: [docs, code]
+    needs: [changes, docs, code]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

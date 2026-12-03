@@ -30,12 +30,12 @@ Update the `docs/agents/` file a change affects **in the same PR**.
 
 ```
 AGENTS.md  CLAUDE.md -> AGENTS.md   agent rules (this file)
-Makefile                            single task entry point; CI runs the same targets
+Makefile                            single task entry point; CI runs its targets
 .agents/skills/                     skills (source of truth); .claude/skills symlinks here
 docs/                               everything written down; every folder has a README index
   agents/ decisions/ plans/ todos/{ready,ongoing,done}/ bugs/
   research/ guidelines/ standards/ guides/ reference/
-scripts/                            repo tooling (todo board, doc-index check, worktree helpers)
+scripts/                            repo tooling (todo, doc-index and fact-log checks, tests, worktree helpers)
 .github/                            workflows, dependabot, PR and issue templates
 ```
 
@@ -67,10 +67,10 @@ There are no source folders yet.
 `make help` lists everything. The ones you will use:
 
 ```
-make check     # docs checks + code gates (still a stub): exactly what CI runs
+make check     # docs checks + code gates (still a stub)
 make todos     # print the todo board (derived; never committed)
 make doctor    # are the required tools installed?
-make ci        # the whole fast lane locally
+make ci        # check + test: everything CI runs
 ```
 
 Detail: `docs/agents/commands.md`.
