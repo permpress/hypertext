@@ -66,7 +66,7 @@ make ci
 
 ## Risks and open questions
 
-Decoding screenshots without a new dependency is untried.
+Decoding screenshots without a new dependency is untried. Thresholds are proposals; record the measured noise.
 
 ## Definition of done
 

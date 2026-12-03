@@ -22,7 +22,7 @@ Fail a saved file whose visible boxes move or change size.
 
 ## Scope
 
-**In scope:** box reading and scoring at one viewport, with animations stopped.
+**In scope:** box reading and scoring at one viewport.
 
 **Out of scope:** pixels ([B5g](B5g-pixels.md)).
 
@@ -35,7 +35,7 @@ Fail a saved file whose visible boxes move or change size.
 
 ## Steps
 
-- [ ] Stop animations before the capture.
+- [ ] Read the boxes with animations stopped, as the text is read.
 - [ ] Score the share of box area within the limit.
 
 ## Edge cases (must be covered)

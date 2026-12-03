@@ -25,21 +25,21 @@ Read the text that Chrome shows, from a live page on the fixture server and from
 
 ## Scope
 
-**In scope:** the visible text of the top document and its shadow trees, and a rule for what counts as shown.
+**In scope:** the visible text of the top document and its shadow trees, a rule for what counts as shown, and stopping animations.
 
-**Out of scope:** scores and saved fixture files ([B5c](B5c-text-scores.md)), frames ([B5d](B5d-frame-text.md)) and animations ([B5f](B5f-layout-boxes.md)).
+**Out of scope:** scores and saved fixture files ([B5c](B5c-text-scores.md)) and frames ([B5d](B5d-frame-text.md)).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/harness/src/reference.ts` | the visible text of a live page and of a saved file |
-| `packages/harness/src/open-offline.ts` | hand the snapshot and chosen styles to the caller |
-| `packages/harness/test/reference.test.ts` | text cases |
+| `packages/harness/src/reference.ts` | (new) the visible text of a live page and of a saved file |
+| `packages/harness/src/open-offline.ts` | ask the snapshot for chosen styles |
+| `packages/harness/test/reference.test.ts` | (new) text cases |
 
 ## Steps
 
-- [ ] Read the text from one snapshot, so that it belongs to one moment.
+- [ ] Stop animations, then read the text from one snapshot, so that it belongs to one moment.
 - [ ] Leave out text that the page does not show.
 
 ## Edge cases (must be covered)
@@ -49,6 +49,7 @@ Read the text that Chrome shows, from a live page on the fixture server and from
 | Text hidden by an attribute or a style, or folded in a closed `details` | Left out |
 | Content inside open and nested shadow trees, with slots | Read in the order the slots give |
 | A page with a frame | Reading fails until frames are read |
+| An animated page read twice | The same text |
 
 ## Acceptance criteria
 

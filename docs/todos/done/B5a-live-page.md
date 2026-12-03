@@ -25,7 +25,7 @@ Open a live page from the fixture server in the isolated headless Chrome, with n
 
 **In scope:** a browser that reaches only the local origins it is given, and a check that the live page is whole.
 
-**Out of scope:** visible text ([B5b](../ready/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes and animations ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
+**Out of scope:** visible text and animations ([B5b](../ready/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
 
 Split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
 
@@ -34,8 +34,8 @@ Split from one todo, B5, on 2026-12-03, before building. Reading text moved to B
 | File | Change |
 |---|---|
 | `packages/harness/src/sinkhole.ts` | pass connections on to named local origins; refuse the rest |
-| `packages/harness/src/reference.ts` | (new) open a live page |
-| `packages/harness/test/reference.test.ts` | (new) |
+| `packages/harness/src/open-live.ts` | (new) open a live page |
+| `packages/harness/test/open-live.test.ts`, `sinkhole.test.ts` | (new) |
 
 ## Steps
 
@@ -47,7 +47,12 @@ Split from one todo, B5, on 2026-12-03, before building. Reading text moved to B
 | Input | Expected |
 |---|---|
 | A live page that asks for another host or another local port | Opening fails; nothing arrives |
-| A resource that answers with an error status | Opening fails |
+| A resource that answers with an error status, or fails without one | Opening fails |
+| A load the page's policy blocks | Opening fails |
+| A page that goes to another document after loading | Opening fails |
+| An icon the page asks for itself, and does not get | Opening fails |
+| A load the page cancels | Opens |
+| An origin that is not local, or a request other than to connect | Refused |
 | A page with a form | Opens; Chrome asks for nothing of its own |
 
 ## Acceptance criteria
@@ -70,7 +75,7 @@ make ci
 
 ## Risks and open questions
 
-A load that fails without a status may go unnoticed.
+A frame in another process hides its failed loads.
 
 ## Definition of done
 
@@ -84,41 +89,50 @@ A load that fails without a status may go unnoticed.
 
 ## Implementation Record (2026-12-03)
 
-### `openLivePage` opens a live page with only the named local origins in reach
+### `openLivePage` opens only a whole page, with only the named local origins in reach
 
-- **Built:** `openLivePage(url, localOrigins)` returns what `watchPage` saw of the live page: findings, texts shown and requests sent.
-- **Isolation:** Chrome keeps the switches of the offline run. The sinkhole passes a connection on only when its destination is a named origin, and always dials `127.0.0.1`.
+- **Built:** `openLivePage(url, localOrigins)` returns what `watchPage` saw of the live page. `checkOffline` and `openLivePage` share `watchIsolated`.
+- **Isolation:** Chrome keeps the switches of the offline run. The sinkhole passes on only a connect request to a named origin, and always dials `127.0.0.1`. A name must be local, with a port that is not the scheme's own.
 - **Proof:** a served page tried other ports on `127.0.0.1` and `localhost`, two remote hosts and UDP. The loopback listeners received nothing, opening failed with the refused destinations, and no process or profile stayed.
-- **Whole pages only:** opening fails on a refused connection or an error status. A missing icon at `/favicon.ico` is let pass.
+- **Whole pages only:** opening fails on a refused connection, a replaced document, or a load that gets an error status or fails without being cancelled. A load the page's policy blocks fails it too.
+- **Icon exception:** a page that names no icon may lack `/favicon.ico`, which Chrome asks for on its own. An icon the page asks for itself must load.
 - **Chrome's own traffic:** on a served page with a form, Chrome 158 asked `content-autofill.googleapis.com`. The `AutofillServerCommunication` feature is now off; without that line the form test fails.
+- **Fixture server:** it now lists the paths requested of it.
 - **No dependency added.**
 
 ### Each fixture gave the same texts and requests five times
 
-A throwaway script opened each of the six fixtures five times on macOS 27.0.1 with Chrome 158.0.8127.89. The comparison dropped Chrome's random 32-digit identifiers and sorted the texts and requests.
+A throwaway script opened each of the six fixtures five times on macOS 27.0.1 with Chrome 158.0.8127.89, after the first review's fixes. The comparison dropped Chrome's random 32-digit identifiers and sorted the texts and requests.
 
 | Measure | Result |
 |---|---|
 | Distinct results in five runs | 1 for each fixture |
-| Time to open one page | 3.6 to 4.7 s |
-| First manifest text of each fixture | Present |
-| Other manifest texts | Present, except both inner texts of `frames` |
+| Time to open one page | 3.6 to 4.6 s |
+| Manifest texts | All present, except both inner texts of `frames` |
 
 ### Frames of the other origin are outside the report
 
-The report of the `frames` fixture shows a request for the middle frame but neither inner text nor the request of the innermost frame. We infer that Chrome runs the middle frame in another process. The proxy still holds that process in, but an error status inside it goes unnoticed. [B5d](../ready/B5d-frame-text.md) covers frames.
+The report of the `frames` fixture holds neither inner text nor the request of the innermost frame, though the server receives that request. We infer that Chrome runs the middle frame in another process. The proxy still holds that process in, but a failed load inside it goes unnoticed. [B5d](../ready/B5d-frame-text.md) must make it fail.
 
 ### Limits
 
-- A load that fails without a status, such as one blocked by cross-origin rules, goes unnoticed.
+- A navigation that starts after the quiet second goes unnoticed.
+- A redirect by the server keeps the page, and no test serves one.
+- A connection that has not said where it goes when Chrome is stopped fails the page, though it may have been bound for a named origin. Nothing shows which, so we kept it; no run showed such a failure.
+- A page that adds an icon link by script after Chrome has asked for `/favicon.ico` fails, if the server lacks that file.
+- We expect a report-only policy to fail the page too; no test serves one.
 - The live page is compared with nothing yet, and no saved file is read.
-- Animations are not stopped. The 60-second limit and the favicon exception are our proposals.
+- Animations are not stopped. The 60-second limit and the icon exception are our proposals.
 - Linux was not run by hand; CI runs the tests there.
 
 ### The todo was split twice to hold the size down
 
 - **First split:** the todo for all fidelity checks became six parts before building.
 - **Second split:** with text reading included, code and tests came to about 450 changed lines. Reading moved to a new [B5b](../ready/B5b-visible-text.md), and the later parts moved up one letter. The reading code was dropped, and B5b records what probes showed.
-- **Size:** code and tests are about 300 changed lines. With the todo files of the split and this record, the pull request is far past the limit of about 400.
 - **Names:** the branch is still `test/b5a-visible-text`.
-- **Reviews:** neither `/code-review` round, `/write-readable-code` nor `/writing-review` has run yet.
+
+### Reviews and recorded departures
+
+- **Reviews:** the first `/code-review high`, with Opus, has run, and later commits fix or explain its findings. The second round, `/write-readable-code` and `/writing-review` have not run.
+- **Size:** Code and tests are about 670 changed lines, up from about 300 before the review fixes. The pull request is far past the limit of about 400. Most of the rest is the todo files of the split.
+- **Done before review:** this todo moved to `done/` in the last work commit, as the board's rules say, while its review boxes stay open on the open pull request.

@@ -67,7 +67,7 @@ make ci
 
 ## Risks and open questions
 
-How to weigh a font by area is unsettled.
+How to weigh a font by area is unsettled. Thresholds are proposals; record the measured noise.
 
 ## Definition of done
 

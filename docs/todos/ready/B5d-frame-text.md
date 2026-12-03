@@ -19,7 +19,7 @@ Read and score the text of nested frames, including those from the other origin.
 ## Context
 
 - [Offline run](../done/B4b-offline-browser.md): frames in another process are not seen by one session.
-- [Opening a live page](../done/B5a-live-page.md): the live `frames` fixture showed this, and error statuses inside such a frame go unnoticed.
+- [Opening a live page](../done/B5a-live-page.md): the live `frames` fixture showed this, and failed loads inside such a frame go unnoticed.
 
 ## Scope
 
@@ -45,6 +45,7 @@ Read and score the text of nested frames, including those from the other origin.
 |---|---|
 | Content only inside a frame, nested or from the other origin | Measured |
 | A frame that cannot be read | Reading fails |
+| Error status or failed load inside a frame of the other origin | Opening fails |
 
 ## Acceptance criteria
 
