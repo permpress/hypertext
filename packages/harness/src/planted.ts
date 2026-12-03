@@ -26,6 +26,8 @@ export const POSITIONS = {
   'in a shadow template': (fault: string) => shell(shadowTemplate(fault)),
 }
 
+export type Position = keyof typeof POSITIONS
+
 export interface PlantedFault {
   name: string
   /** The kind of finding the fault must cause. */

@@ -16,7 +16,14 @@ import {
 import { frame, PLANTED_SECRET, shell } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
 
-export const BROWSER_TEST = { timeout: 120_000 }
+/**
+ * For a test that starts Chrome. Node runs it; Bun, which runs one file after another, skips it, and
+ * starts Chrome only in the test of the browser's pipes.
+ */
+export const BROWSER_TEST = {
+  timeout: 120_000,
+  skip: 'bun' in process.versions && 'Node runs the browser tests',
+}
 export const POLICY = `<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'">`
 
 export const page = (body: string, head = POLICY) => shell(body, head)

@@ -3,8 +3,12 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { withIsolatedChrome } from '../src/chrome.ts'
+import { watchPage } from '../src/open-offline.ts'
 import { PLANTED_SECRET, shadowTemplate } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
+import { startSinkhole } from '../src/sinkhole.ts'
 import {
   assertFound,
   BROWSER_TEST,
@@ -12,6 +16,7 @@ import {
   isBrowserFinding,
   page,
   SECRETS,
+  saved,
   scratchPages,
 } from './offline-helpers.ts'
 
@@ -114,6 +119,39 @@ for (const [place, html] of Object.entries(REQUESTED_SECRETS)) {
     assertFound(await searched(page(html, '')), 'browser request', 'secret 1')
   })
 }
+
+test(
+  'what the scan alone sees and what the browser alone sees are both returned',
+  BROWSER_TEST,
+  async () => {
+    const hint = '<link rel="dns-prefetch" href="//lookup.invalid">'
+    const found = await searched(page(SHOWN_SECRETS['in content that CSS puts together'], hint))
+    assert.ok(
+      found.some(
+        (finding) => !isBrowserFinding(finding) && finding.detail.includes('dns-prefetch'),
+      ),
+    )
+    assertFound(found, 'browser page', 'secret 1')
+  },
+)
+
+// The scan fails this file for its declared encoding alone, so only the browser shows that the
+// handler is one.
+test('Chrome reads a handler in the ISO-2022-JP file', BROWSER_TEST, async () => {
+  const url = pathToFileURL(saved('faulty/unreadable.iso-2022-jp.html')).href
+  const sinkhole = await startSinkhole()
+  try {
+    const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs: 60_000 }
+    const { shown } = await withIsolatedChrome(chromeOptions, (devTools) =>
+      watchPage(devTools, url, () => sinkhole.attempts().length),
+    )
+    // An attribute's name and value are strings of their own; inside another value they are not.
+    const strings = shown.map(({ text }) => text)
+    assert.ok(strings.includes('onmouseover') && strings.includes('ran()'), JSON.stringify(strings))
+  } finally {
+    await sinkhole.close()
+  }
+})
 
 test('an empty secret is refused before a browser starts', async () => {
   // A browser started under a folder that is not there would fail first, with another error.
