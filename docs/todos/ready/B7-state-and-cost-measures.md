@@ -75,7 +75,7 @@ Browser test builds are not release browsers; record which ran.
 - [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/readablecode` run if code changed; findings fixed
+- [ ] `/writereadablecode` run if code changed; findings fixed
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
