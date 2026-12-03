@@ -93,12 +93,16 @@ export function problems({ rootManifest, packages }) {
 }
 
 // A dry run of `pack` stays on this machine. It runs the package's build first, as publishing does.
-function dryRunPack(packagePath) {
+export function dryRunPack(packagePath) {
   const output = execFileSync('pnpm', ['pack', '--dry-run', '--json'], {
     cwd: packagePath,
     encoding: 'utf8',
   })
-  return JSON.parse(output).files.map(({ path }) => path)
+  // What the build prints comes first on the same output. The result starts at the last line
+  // that holds only an opening brace.
+  const lines = output.split('\n')
+  const result = lines.slice(lines.lastIndexOf('{')).join('\n')
+  return JSON.parse(result).files.map(({ path }) => path)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

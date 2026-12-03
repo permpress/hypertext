@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { problems } from '../check-publishable.mjs'
+import { dryRunPack, problems } from '../check-publishable.mjs'
 
 const manifest = {
   name: '@packmein/core',
@@ -108,4 +111,16 @@ test('a publishable package that was not found is a failure', () => {
   assert.deepEqual(problems({ rootManifest, packages: [harness] }), [
     'packages/core: listed as publishable but not found',
   ])
+})
+
+test('what a prepack script prints does not break the file list', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'noisy-pack-'))
+  const prepack = `node -e "console.log('built'); console.log('{ done }')"`
+  const noisy = { name: 'noisy', version: '1.0.0', scripts: { prepack } }
+  try {
+    writeFileSync(join(directory, 'package.json'), JSON.stringify(noisy))
+    assert.deepEqual(dryRunPack(directory), ['package.json'])
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })

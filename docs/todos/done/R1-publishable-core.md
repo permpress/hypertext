@@ -82,7 +82,7 @@ The version of the first publish is the owner's choice; the guide recommends one
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
@@ -96,4 +96,5 @@ The version of the first publish is the owner's choice; the guide recommends one
 - **Tried by hand:** packing with network denied; type-checking a consumer of the tarball under `nodenext` and `bundler` resolution; running it on Node and Bun.
 - **After the first code review:** test helpers, benchmarks and fixtures under `src/` fail the check, and only `.ts` sources count. CI runs the code checks when a package README changes. `readPackages` moved to `scripts/read-packages.mjs`.
 - **Guide changes from that review:** the tarball is packed and read before login, then published as a file. The default rollback is a fixed version plus deprecation. Unpublishing is kept for a leaked secret.
+- **After the readability review:** names and comments were clarified and the file walk shared. Two faults it raised are fixed with tests: a pull request with no changed file ran the code checks, and output from a prepack script broke the file list. A source named `test-*` fails the check on purpose.
 - **Still open:** nothing is published. The owner's steps are in the guide, with unverified points listed there. The release workflow is `R2`.

@@ -35,8 +35,9 @@ jobs:
           # Without renames, a moved file is listed under its old path too.
           changed=$(git diff --no-renames --name-only "$BASE"...HEAD)
           # A package README ships in its tarball, so the packed-file check must see its changes.
+          # An empty list reads as one empty line, which the second pattern counts as a document.
           if grep -qE '^packages/[^/]+/README\.md$' <<<"$changed" ||
-            grep -qvE '^(docs/|.*\.md$|\.agents/|\.claude/)' <<<"$changed"; then
+            grep -qvE '^($|docs/|.*\.md$|\.agents/|\.claude/)' <<<"$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"

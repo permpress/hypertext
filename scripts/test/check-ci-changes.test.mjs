@@ -42,7 +42,7 @@ function runsCodeChecks(change) {
     const base = git('rev-parse', 'HEAD')
     change({ write, git })
     git('add', '-A')
-    git('commit', '-qm', 'change')
+    git('commit', '-qm', 'change', '--allow-empty')
     const output = join(repository, '.git', 'output')
     execFileSync('bash', ['-eo', 'pipefail', '-c', classifierScript()], {
       cwd: repository,
@@ -60,6 +60,13 @@ test('a change to documents only skips the code checks', () => {
     write('README.md')
   }
   assert.equal(runsCodeChecks(writeDocuments), false)
+})
+
+test('a pull request that changes no file skips the code checks', () => {
+  assert.equal(
+    runsCodeChecks(() => {}),
+    false,
+  )
 })
 
 test('a change to source runs the code checks', () => {
