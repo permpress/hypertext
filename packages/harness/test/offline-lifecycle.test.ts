@@ -170,7 +170,8 @@ function standInBrowser(
       const isAnswered = react(method, (event) => emit(event))
       if (!isAnswered) return new Promise<Result>(() => {})
       const answer = { targetId: 'target', sessionId: 'page', loaderId: 'load' }
-      return Promise.resolve({ ...answer, documents: [], strings: [] } as Result)
+      const frameTree = { frame: { loaderId: 'load', url: 'file:///saved.html' } }
+      return Promise.resolve({ ...answer, frameTree, documents: [], strings: [] } as Result)
     },
   }
 }
