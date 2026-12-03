@@ -138,7 +138,8 @@ const processesNaming = (folder: string) =>
 
 /** Runs `use` with a new folder for temporary files, then expects it empty and no process on it. */
 async function leavesNothingBehind(use: () => Promise<void>): Promise<void> {
-  const folder = await mkdtemp(join(scratch, 'temporary-'))
+  // Chrome puts a socket under this folder, and Linux limits the length of a socket's path.
+  const folder = await mkdtemp(join(tmpdir(), 'pm-'))
   const usual = process.env.TMPDIR
   process.env.TMPDIR = folder
   try {
@@ -149,6 +150,7 @@ async function leavesNothingBehind(use: () => Promise<void>): Promise<void> {
   }
   assert.deepEqual(await readdir(folder), [])
   assert.deepEqual(processesNaming(folder), [])
+  await rm(folder, { recursive: true })
 }
 
 test('a browser that stops answering fails in time and leaves nothing', BROWSER, async () => {

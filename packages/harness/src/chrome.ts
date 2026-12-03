@@ -18,10 +18,12 @@ const STOP_TIME_LIMIT_MS = 10_000
 // Enough of the end of Chrome's error output to name why it left.
 const KEPT_ERROR_OUTPUT = 4000
 
-// Without these, WebRTC sends UDP packets past the proxy, and the browser's own safety check
-// connects to a Google server.
+// Without these, WebRTC sends UDP packets past the proxy, the browser's own safety check connects
+// to a Google server, and on Linux it fetches a spelling dictionary from one.
 const PREFERENCES = {
+  browser: { enable_spellchecking: false },
   safebrowsing: { enabled: false },
+  spellcheck: { dictionaries: [] },
   webrtc: { ip_handling_policy: 'disable_non_proxied_udp' },
 }
 
@@ -112,7 +114,9 @@ function connect(browser: ChildProcess): DevTools {
   browser.on('close', (code, signal) =>
     fail(new Error(`Chrome exited early (${signal ?? code}): ${errorOutput}`)),
   )
-  commands.on('error', fail)
+  // A pipe breaks when the browser leaves, and "close" then reports why.
+  commands.on('error', () => {})
+  answers.on('error', () => {})
 
   const receive = (message: Message) => {
     if (message.id === undefined) {
