@@ -16,6 +16,10 @@
 
 `pnpm --filter @packmein/core build` emits a package's JavaScript and type declarations.
 
+## Draw fixture images and fonts with code
+
+`pnpm --filter @packmein/harness assets` rewrites them from `packages/harness/src/assets.ts`. A test fails when a committed file differs from what the code draws, so edit the code, not the file.
+
 ## Pin tool versions in one place
 
 `.nvmrc` holds the oldest Node major, `.bun-version` the Bun version, and `packageManager` in `package.json` the pnpm version. CI reads all three. Dependencies are exact, and `pnpm-workspace.yaml` refuses versions younger than seven days.

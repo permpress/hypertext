@@ -203,6 +203,8 @@ importers:
 
   packages/core: {}
 
+  packages/harness: {}
+
 packages:
 
   '@biomejs/biome@2.6.9':
