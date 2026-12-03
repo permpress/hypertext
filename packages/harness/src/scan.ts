@@ -53,6 +53,10 @@ const REFERENCE = new RegExp(
 )
 // Elements that leave a browser in the head of a document.
 const IN_HEAD = new Set(['html', 'head', 'meta', 'title', 'style', 'link', 'base'])
+// End tags after which a browser has left the head; it ignores other stray end tags there.
+const ENDS_HEAD = new Set(['head', 'body', 'html', 'br'])
+// Anything but the spaces HTML allows between the elements of a head. A no-break space is text.
+const NOT_HTML_SPACE = /[^\t\n\f\r ]/
 const CONTROL = /(?![\t\n\r])\p{Cc}/u
 // The declared encoding must come first, so that no browser guesses another one. Matches
 // '<!doctype html><html lang="en"><head><meta charset="utf-8">'.
@@ -188,22 +192,34 @@ function refuseAddress(address: string, context: Context): void {
   report(context, script ? 'script' : 'load', `address not allowed: ${address.slice(0, 80)}`)
 }
 
-/** An address a person may follow by clicking. It loads nothing by itself. */
-function checkLink(value: string, context: Context): void {
+/** Reports an address attribute that is a bare fragment in a frame; true when it did. */
+function reportFrameFragment(value: string, context: Context): boolean {
   const address = trimAddress(value)
-  if (/^https?:/i.test(address)) context.document.linksToWeb = true
-  // WebKit resolves a bare fragment in a frame against the parent file, and loads that file.
-  if (context.document.framed && address.startsWith('#'))
-    report(context, 'load', `bare fragment link in a frame: ${address.slice(0, 80)}`)
-  else if (!/^(https?:|mailto:|tel:|#|about:srcdoc#)/i.test(address))
-    refuseAddress(address, context)
+  // WebKit resolves a bare fragment link in a frame against the parent file, and loads that file.
+  // Every address attribute is held to the same rule, to be safe.
+  const isBareInFrame = context.document.framed && address.startsWith('#')
+  if (isBareInFrame) report(context, 'load', `bare fragment in a frame: ${address.slice(0, 80)}`)
+  return isBareInFrame
 }
 
-/** An address a browser may load without being asked. */
+/** An address a person may follow by clicking. It loads nothing by itself. */
+function checkLink(value: string, context: Context): void {
+  if (reportFrameFragment(value, context)) return
+  const address = trimAddress(value)
+  if (/^https?:/i.test(address)) context.document.linksToWeb = true
+  if (!/^(https?:|mailto:|tel:|#|about:srcdoc#)/i.test(address)) refuseAddress(address, context)
+}
+
+/** An address a browser may load without being asked, in an attribute or in CSS. */
 function checkLoad(value: string, context: Context): void {
   const address = trimAddress(value)
   if (/^data:/i.test(address)) scanDataAddress(address, nest(context, 'data:'))
   else if (!/^(#|about:srcdoc#)/i.test(address)) refuseAddress(address, context)
+}
+
+// CSS goes to checkLoad directly: "url(#id)" names an element of its own document.
+function checkLoadingAttribute(value: string, context: Context): void {
+  if (!reportFrameFragment(value, context)) checkLoad(value, context)
 }
 
 function scanDataAddress(address: string, context: Context): void {
@@ -270,25 +286,44 @@ const CSS_TOKEN = new RegExp(
 // What follows "url(" when no quote does: "a.png)" or " )".
 const BARE_URL = new RegExp(String.raw`${SPACE}*(?:(${run(BARE)})${SPACE}*)?\)`, 'y')
 const QUOTE_NEXT = /[\t\n\f\r ]*["']/y // the ' "' in 'url( "a.png")'
+// Words that may stand between the parts of generated content and add no text to it.
+const ADDS_NO_TEXT = new Set(['no-open-quote', 'no-close-quote'])
 // Functions whose strings are addresses: "url", "image-set", "-webkit-cross-fade".
 const FETCHING = /^(url|src|image|(-webkit-)?(image-set|cross-fade))$/
 
+/** One "(" still open. */
+interface Parenthesis {
+  /** The function it belongs to; empty when no name stands before it. */
+  name: string
+  /** Whether it, or one around it, belongs to a function whose strings are addresses. */
+  isWithinFetching: boolean
+}
+
+// The answer is kept on each entry, because asking the whole stack at every string takes quadratic
+// time on deeply nested input.
+function openParenthesis(name: string, open: Parenthesis[]): void {
+  const isWithinFetching = FETCHING.test(name) || (open.at(-1)?.isWithinFetching ?? false)
+  open.push({ name, isWithinFetching })
+}
+
 // The string in type("image/png"), inside image-set(), names a format and is no address.
-const isInFetchingFunction = (openFunctions: readonly string[]): boolean =>
-  openFunctions.at(-1) !== 'type' && openFunctions.some((name) => FETCHING.test(name))
+function isInFetchingFunction(open: readonly Parenthesis[]): boolean {
+  const innermost = open.at(-1)
+  return innermost !== undefined && innermost.name !== 'type' && innermost.isWithinFetching
+}
 
 /** Takes in a function that starts at `at`, just past its "("; null when it cannot be read. */
 function openFunction(
   name: string,
   source: string,
   at: number,
-  openFunctions: string[],
+  open: Parenthesis[],
   context: Context,
 ): number | null {
-  if (/^(var|attr|if|env)$/.test(name) && isInFetchingFunction(openFunctions))
+  if (/^(var|attr|if|env)$/.test(name) && isInFetchingFunction(open))
     report(context, 'load', `${name}() inside a function that loads`)
   if (name !== 'url' || matchAt(QUOTE_NEXT, source, at)) {
-    openFunctions.push(name)
+    openParenthesis(name, open)
     return at
   }
   const bare = matchAt(BARE_URL, source, at)
@@ -305,8 +340,7 @@ function scanCss(source: string, context: Context): void {
   // Strings that stand side by side, joined as a browser joins the parts of generated content.
   const adjacentStrings = { where: context.where, text: '' }
   context.scan.readings.push(adjacentStrings)
-  // One name for each "(" still open; empty when no function name stands before it.
-  const openFunctions: string[] = []
+  const open: Parenthesis[] = []
   let expectsImportAddress = false
   let at = 0
   while (at < source.length) {
@@ -319,24 +353,25 @@ function scanCss(source: string, context: Context): void {
     const [, spaceOrComment, double, single, unended, word, parenAfterWord, symbol] = token
     if (spaceOrComment) continue
     const string = double ?? single
-    adjacentStrings.text += string === undefined ? '\n' : unescapeCss(string)
     const name = word ? unescapeCss(word).toLowerCase() : ''
+    if (string !== undefined) adjacentStrings.text += unescapeCss(string)
+    else if (!ADDS_NO_TEXT.has(name)) adjacentStrings.text += '\n'
     if (expectsImportAddress && string === undefined && !(parenAfterWord && name === 'url'))
       report(context, 'load', '@import of something that is not an address')
     if (unended || symbol === '\\') {
       report(context, 'unreadable', 'CSS that cannot be read')
       return
     }
-    if (string !== undefined && (expectsImportAddress || isInFetchingFunction(openFunctions)))
+    if (string !== undefined && (expectsImportAddress || isInFetchingFunction(open)))
       checkLoad(unescapeCss(string), context)
     expectsImportAddress = name === '@import'
     if (name === '@charset') report(context, 'unreadable', 'CSS declares its own encoding')
     if (parenAfterWord) {
-      const next = openFunction(name, source, at, openFunctions, context)
+      const next = openFunction(name, source, at, open, context)
       if (next === null) return
       at = next
-    } else if (symbol === '(') openFunctions.push('')
-    else if (symbol === ')') openFunctions.pop()
+    } else if (symbol === '(') openParenthesis('', open)
+    else if (symbol === ')') open.pop()
   }
 }
 
@@ -348,7 +383,7 @@ function checkSrcset(value: string, context: Context): void {
   let found = matchAt(SRCSET_ENTRY, value, 0)
   while (found) {
     const [entry, address = '', descriptor = ''] = found
-    checkLoad(
+    checkLoadingAttribute(
       trimEnd(address, (character) => character === ','),
       context,
     )
@@ -364,7 +399,7 @@ function checkAttribute(element: string, name: string, value: string, context: C
   else if (name === 'ping' || name === 'attributionsrc' || name === 'xml:base')
     report(context, 'load', `attribute ${name}`)
   else if (local === 'href' && (element === 'a' || element === 'area')) checkLink(value, context)
-  else if (LOADING.has(local)) checkLoad(value, context)
+  else if (LOADING.has(local)) checkLoadingAttribute(value, context)
   else if (name === 'srcset' || name === 'imagesrcset') checkSrcset(value, context)
   else if (STYLED.has(name)) scanCss(value, context)
   else if (name === 'srcdoc') {
@@ -465,7 +500,7 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
     documentText += text
     // Text ends the head, unless it is the content of a text-only element: a title or style element
     // stays in the head, and the start tag of a textarea or iframe has ended it already.
-    if (!isTextOnlyContent && text.trim()) context.document.inHead = false
+    if (!isTextOnlyContent && NOT_HTML_SPACE.test(text)) context.document.inHead = false
     isTextOnlyContent = false
     if (next < 0) break
     const tag = readTag(source, next)
@@ -487,7 +522,7 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
       report(context, 'markup', `tag not in the plain form: ${tag.source.slice(0, 40)}`)
     at = next + tag.source.length
     if (tag.end) {
-      if (tag.name === 'head') context.document.inHead = false
+      if (ENDS_HEAD.has(tag.name)) context.document.inHead = false
       continue
     }
     checkElement(tag, context)

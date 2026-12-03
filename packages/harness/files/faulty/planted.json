@@ -44,5 +44,7 @@
   "secret in css escapes": ["secret", "secret 1", "<style>p::after { content: '\\46 AKE-SECRET-not-a-password' }</style>"],
   "encoding declared on a stylesheet link": ["unreadable", "charset", "<link rel='stylesheet' charset='shift_jis' href='data:text/css,p%7Bcolor%3Ateal%7D'>"],
   "secret split between css strings": ["secret", "secret 1", "<style>p::after { content: 'FAKE-SECRET' /* */ '-not-a-password' }</style>"],
-  "secret percent-encoded six times": ["secret", "secret 1", "<a href='#a' title='FAKE%25252525252DSECRET%25252525252Dnot%25252525252Da%25252525252Dpassword'>x</a>"]
+  "secret percent-encoded six times": ["secret", "secret 1", "<a href='#a' title='FAKE%25252525252DSECRET%25252525252Dnot%25252525252Da%25252525252Dpassword'>x</a>"],
+  "secret split by no-close-quote": ["secret", "secret 1", "<style>p::after { content: 'FAKE-SECRET' no-close-quote '-not-a-password' }</style>"],
+  "secret split by no-open-quote": ["secret", "secret 1", "<style>p::after { content: 'FAKE-SECRET' no-open-quote '-not-a-password' }</style>"]
 }
