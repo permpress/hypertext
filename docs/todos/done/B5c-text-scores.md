@@ -85,8 +85,10 @@ Thresholds are proposals; record the measured noise.
 Done 2026-12-03.
 
 - **Built:** `src/compare.ts` (`compare(reference, saved): Scores`), `src/thresholds.ts` (fixture and real-page thresholds from plan 7.2, and `failedScores`), `fixtures/text/saved.html` and `fixtures/shadow/saved.html`, and `test/compare.test.ts`.
-- **Measures:** word by word. `kept` is shared words over reference words; `extra` is shared words over saved words, so 1 means nothing was added; `order` is the longest run of words in common order over shared words. A word counts as often as both sides hold it.
+- **Measures:** word by word. `kept` is shared words over reference words; `noExtra` is shared words over saved words, so 1 means nothing was added; `order` is the longest run of words in common order over shared words. A word counts as often as both sides hold it.
 - **Edge values:** two empty texts score 1 everywhere; a saved text with none of the reference's words scores 0 on `order`.
 - **Measured noise:** five fixtures (`text`, `shadow`, `stylesheet`, `image`, `font`) read live three times each: every pair scored 1.000 on all three measures. The real-page thresholds stay unmeasured proposals, as no real page has been read.
-- **Acceptance:** the two saved files pass `checkOffline` with no findings and every fixture score; deleting each of their paragraphs in turn fails one. A paragraph hidden in the saved file counts as lost, an added one fails `extra`, and a moved one fails `order`.
+- **Acceptance:** the two saved files pass `checkOffline` with no findings and every fixture score; deleting each of their paragraphs in turn fails one. A paragraph hidden in the saved file counts as lost, an added one fails `noExtra`, and a moved one fails `order`.
 - **Not covered:** `stylesheet`, `image` and `font` have no saved file, as their saved files need embedded resources ([B5e](B5e-resources.md)); `frames` waits for [B5d](B5d-frame-text.md).
+- **Review changes:** `extra` became `noExtra`, so that 1 is the good end; the order measure is a longest common subsequence after the shared start and end are cut off, to keep the table small on near copies; a test compares the manifest text with a live read. `order` ignores lost words, so it is read with `kept`.
+- **Limit:** the deletion tests start Chrome once for each text block, about 25 seconds for four blocks; a fixture with many blocks needs a test for each block or one shared session.
