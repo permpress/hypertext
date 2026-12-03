@@ -32,14 +32,14 @@ test('a browser that stops answering fails in time and leaves nothing', BROWSER_
   )
 })
 
-test('a folder is refused, with or without a closing slash', BROWSER_TEST, async () => {
+test('a folder is refused, with or without a closing slash', async () => {
   const folder = join(scratch(), 'folder.html')
   await mkdir(folder)
   for (const path of [folder, `${folder}/`])
     await assert.rejects(checkOffline(path), /is not a regular file/)
 })
 
-test('a path with nothing at it is refused', BROWSER_TEST, async () => {
+test('a path with nothing at it is refused', async () => {
   await assert.rejects(checkOffline(join(scratch(), 'absent.html')), /ENOENT/)
 })
 
