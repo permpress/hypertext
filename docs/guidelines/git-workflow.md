@@ -58,7 +58,7 @@ Reviewers look at correctness and safety first, then API surface, boundaries and
 - The owner's words, given without a question from us: "In the review process, we'll also add a /code-readability skill and add this to the global skills and add it to our review process".
 - The owner then asked of the skill (2026-12-03): "This /code-readability skill should take best practices when writing code that's readable and add them on how to make the code readable".
 - The owner renamed the skill three times (2026-12-03): "let's rename the skill to readablecode", "actually rename to /writereadablecode", then "rename the skill to be /write-readable-code".
-- Our reading (the owner may correct it): the review covers PRs that change code, runs between the two code reviews, and its findings do not count toward the second review's level. The skill is global, so it lives outside this repository, and step 3 says what to do without it.
+- Our reading (the owner may correct it): the review covers PRs that change code, runs between the two code reviews, and its findings do not count toward the second review's level. The skill is global, so it lives outside this repository, and step 3 says what to do without it. What counts as code, how findings are fixed and recorded, and passing possible bugs to the second review are also our additions.
 
 ## Squash-merge with an explicit body
 
