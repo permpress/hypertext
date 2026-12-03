@@ -23,7 +23,7 @@ Read and score the text of nested frames, including those from the other origin.
 
 ## Scope
 
-**In scope:** frame text in order, a saved file for the `frames` fixture, and a deleted frame.
+**In scope:** frame text in order, a saved file for the `frames` fixture, a deleted frame, and failed loads that the page is not told of.
 
 **Out of scope:** resources inside frames ([B5e](B5e-resources.md)).
 
@@ -46,6 +46,8 @@ Read and score the text of nested frames, including those from the other origin.
 | Content only inside a frame, nested or from the other origin | Measured |
 | A frame that cannot be read | Reading fails |
 | Error status or failed load inside a frame of the other origin | Opening fails |
+| A body that never ends in such a frame | Opening fails |
+| A failed load of a service worker or a worklet | Opening fails |
 
 ## Acceptance criteria
 
