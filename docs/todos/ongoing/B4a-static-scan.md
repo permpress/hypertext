@@ -1,52 +1,47 @@
-# B4: Open saved files offline and fail on any request, script or planted secret
+# B4a: Scan saved files for scripts, remote references and planted secrets
 
 | Field | Value |
 |---|---|
-| ID | `B4` |
-| Status | `ready` |
+| ID | `B4a` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.3 and 9.2 |
 | Depends on | B3 |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b4-offline-checks` |
-| PR title | `test(harness): check saved files offline for requests, scripts and secrets` |
-| Size | L (split into B4a, static scan, and B4b, browser run, before starting) |
+| Branch | `test/b4a-static-scan` |
+| PR title | `test(harness): scan saved files for scripts, remote references and secrets` |
+| Size | M (200-400) |
 | PR | — |
 
 ## Goal
 
-Given a saved file, report every remote reference, network attempt, executed script and planted secret.
+Given the bytes of a saved file, report every script, remote reference and planted secret that can be read without a browser.
 
 ## Context
 
 - [Offline output](../../research/capture-engine/offline-output.md): which signals miss which cases, and the allowed reference forms.
 - [Hostile round trip](../../research/capture-engine/hostile-round-trip.md): hostile inputs to plant.
+- [Large page memory](../../research/capture-engine/large-page-memory.md): two inputs that hid a handler.
 - [Plan](../../plans/packmein-v1.md), section 7.1.
 
 ## Scope
 
-**In scope:** static scan, sinkhole, browser opening in Chromium, hand-written correct and faulty files.
+**In scope:** static scan, hand-written correct and faulty files.
 
-**Out of scope:** fidelity measures (B5) and the packer.
+**Out of scope:** sinkhole and browser opening ([B4b](../ready/B4b-offline-browser.md)), fidelity measures (B5) and the packer.
 
 ## Target files
 
 | File | Change |
 |---|---|
 | `packages/harness/src/scan.ts` | (new) `scanFile(bytes): Finding[]` |
-| `packages/harness/src/sinkhole.ts` | (new) records bare TCP and TLS connections |
-| `packages/harness/src/open-offline.ts` | (new) `checkOffline(path, { secrets }): Promise<Finding[]>` |
 | `packages/harness/files/correct/, files/faulty/` | (new) hand-written files, each fault named |
-| `packages/harness/test/scan.test.ts, offline.test.ts` | (new) |
-| `.github/workflows/ci.yml` | install the pinned Chromium for `playwright-core` |
+| `packages/harness/test/scan.test.ts` | (new) |
 
 ## Steps
 
 - [ ] Treat the static scan as the main gate: only `data:`, fragments and `about:srcdoc#id` may load; ordinary link addresses are allowed.
 - [ ] Do not let `scanFile` rely on a `parse5` tree; name the parser it uses in the pull request.
-- [ ] When splitting, make B4b depend on B4a, and point every `Depends on` that names B4 at B4b.
-- [ ] Open files from disk in a temporary profile, with all other hosts resolving to the sinkhole.
-- [ ] Disable sandboxed-frame isolation so frame requests are visible.
-- [ ] Collect console policy messages and the browser's resolver log.
+- [ ] Report unreadable or unexpected input as a finding.
 - [ ] Plant every fault at top level, inside a sandboxed `srcdoc` frame and inside a shadow template.
 
 ## Edge cases (must be covered)
@@ -58,7 +53,7 @@ Given a saved file, report every remote reference, network attempt, executed scr
 | Script, event handler or `javascript:` address, including inside `srcdoc` | Fails |
 | Planted secret in text, an attribute or percent-encoded in an address | Fails |
 | Reference placed before the policy tag | Fails |
-| E2's `<select>` inputs, the ISO-2022-JP file, a closed shadow root, both E4 inputs | Fail, by the scan or the browser run |
+| E2's `<select>` inputs, the ISO-2022-JP file, a closed shadow root, both E4 inputs | Fail |
 | A correct file with ordinary links | Passes |
 
 ## Acceptance criteria
@@ -67,7 +62,7 @@ Every correct file passes and every faulty file fails for its named reason.
 
 ## Tests
 
-At least one case for each edge case, offline.
+`node:test`, offline; at least one case for each edge case.
 
 ## Verification
 
@@ -77,15 +72,15 @@ make ci
 
 ## Docs to update
 
-`docs/agents/commands.md`, `docs/agents/layout.md` and `AGENTS.md` where commands or folders change.
+`docs/agents/layout.md` and `AGENTS.md` where folders change.
 
 ## Risks and open questions
 
-Firefox and WebKit runs are [B6](B6-firefox-and-webkit.md). Name lookups may not be observable on CI; record what was not checked.
+A static scan does not observe a browser. B4b records what a browser adds.
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/writing-review` run on any prose
