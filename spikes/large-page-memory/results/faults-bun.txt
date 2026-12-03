@@ -1,0 +1,132 @@
+[
+ {
+  "case": "correct file",
+  "expected": "accept",
+  "tree": "accept",
+  "tree-stream": "accept",
+  "sax": "accept",
+  "elide-tree": "accept",
+  "elide-sax": "accept"
+ },
+ {
+  "case": "script after a large asset",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "handler on the large asset",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "remote image after a large asset",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "remote url in style after asset in css",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "handler inside srcdoc",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "elided run hides a handler in a tag name",
+  "expected": "reject",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "reject",
+  "elide-tree": "reject",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "script behind style in select",
+  "expected": "see tree",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "accept",
+  "elide-tree": "reject",
+  "elide-sax": "accept"
+ },
+ {
+  "case": "script behind style in select, short",
+  "expected": "see tree",
+  "tree": "reject",
+  "tree-stream": "reject",
+  "sax": "accept",
+  "elide-tree": "reject",
+  "elide-sax": "accept"
+ },
+ {
+  "case": "script behind textarea in frameset",
+  "expected": "see tree",
+  "tree": "accept",
+  "tree-stream": "accept",
+  "sax": "reject",
+  "elide-tree": "accept",
+  "elide-sax": "reject"
+ },
+ {
+  "case": "script behind style after svg breakout",
+  "expected": "see tree",
+  "tree": "accept",
+  "tree-stream": "accept",
+  "sax": "accept",
+  "elide-tree": "accept",
+  "elide-sax": "accept"
+ },
+ {
+  "case": "image inside noscript",
+  "expected": "see tree",
+  "tree": "accept",
+  "tree-stream": "accept",
+  "sax": "accept",
+  "elide-tree": "accept",
+  "elide-sax": "accept"
+ },
+ {
+  "case": "handler inside noscript",
+  "expected": "see tree",
+  "tree": "accept",
+  "tree-stream": "accept",
+  "sax": "accept",
+  "elide-tree": "accept",
+  "elide-sax": "accept"
+ }
+]
+{
+ "documents": 100000,
+ "treeRejects": 11925,
+ "saxMisses": 58,
+ "saxExtra": 529,
+ "elideMisses": 0,
+ "elideExtra": 1366,
+ "examples": {
+  "elideExtra": "<a ;base64,A…",
+  "saxExtra": "<frameset><script>",
+  "saxMisses": "><select><plaintext>x<script></select>"
+ }
+}

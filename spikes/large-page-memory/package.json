@@ -1,0 +1,22 @@
+{
+  "name": "e4-large-page-memory-spike",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "parse5": "^8.1.1",
+    "parse5-parser-stream": "^8.1.1",
+    "parse5-sax-parser": "^8.0.1",
+    "wrangler": "^4.170.0"
+  },
+  "scripts": {
+    "bench:resources": "node src/bench.mjs resources",
+    "bench:dom": "node src/bench.mjs dom",
+    "bench:chunks": "node src/bench.mjs chunks",
+    "bench:heap": "node src/bench.mjs heap",
+    "bench:tokens": "node src/tokens.mjs",
+    "bench:workers": "node src/workers-bench.mjs",
+    "faults": "node src/faults.mjs",
+    "table": "node src/table.mjs"
+  }
+}
