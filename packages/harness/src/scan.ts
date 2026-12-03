@@ -10,10 +10,16 @@ export interface Finding {
   detail: string
 }
 
+/** A text to search for secrets, and where it was read. */
+export interface Reading {
+  where: string
+  text: string
+}
+
 interface Scan {
   findings: Finding[]
   /** Every decoded reading of the file, for the secret search. */
-  readings: { where: string; text: string }[]
+  readings: Reading[]
 }
 
 /** What one HTML or SVG document, framed or not, has shown so far. */
@@ -546,28 +552,39 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
 const holds = (text: string, secret: string): boolean =>
   text.includes(secret) || text.replaceAll('+', ' ').includes(secret)
 
-function findSecrets(secrets: readonly string[], context: Context): void {
+export function refuseEmptySecret(secrets: readonly string[]): void {
   if (secrets.includes('')) throw new Error('an empty secret would match every file')
-  if (secrets.length === 0) return
-  const found = new Map<string, string>()
-  for (const { where, text } of context.scan.readings) {
-    let reading = text
+}
+
+/**
+ * Reports which of the secrets a reading holds, as written or percent-encoded, each once and at the
+ * first reading that holds it. A reading encoded more often than the search decodes is reported as
+ * unreadable. Throws on an empty secret.
+ */
+export function findSecrets(secrets: readonly string[], readings: readonly Reading[]): Finding[] {
+  refuseEmptySecret(secrets)
+  if (secrets.length === 0) return []
+  const findings: Finding[] = []
+  const foundAt = new Map<string, string>()
+  for (const { where, text } of readings) {
+    let decoded = text
     for (let round = 0; ; round++) {
       for (const secret of secrets)
-        if (!found.has(secret) && holds(reading, secret)) found.set(secret, where)
-      const next = percentBytes(reading).toString('utf8')
-      if (next === reading) break
+        if (!foundAt.has(secret) && holds(decoded, secret)) foundAt.set(secret, where)
+      const next = percentBytes(decoded).toString('utf8')
+      if (next === decoded) break
       if (round === MAX_DECODINGS) {
-        report({ ...context, where }, 'unreadable', 'percent-encoded too many times')
+        findings.push({ kind: 'unreadable', where, detail: 'percent-encoded too many times' })
         break
       }
-      reading = next
+      decoded = next
     }
   }
   secrets.forEach((secret, number) => {
-    const where = found.get(secret)
-    if (where) report({ ...context, where }, 'secret', `secret ${number + 1}`)
+    const where = foundAt.get(secret)
+    if (where) findings.push({ kind: 'secret', where, detail: `secret ${number + 1}` })
   })
+  return findings
 }
 
 /**
@@ -589,6 +606,5 @@ export function scanFile(bytes: Uint8Array, secrets: readonly string[] = []): Fi
     if (!(error instanceof RangeError)) throw error
     report(context, 'unreadable', `too large to read: ${error.message}`)
   }
-  findSecrets(secrets, context)
-  return scan.findings
+  return [...scan.findings, ...findSecrets(secrets, scan.readings)]
 }

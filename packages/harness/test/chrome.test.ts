@@ -4,6 +4,9 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 import { connect } from '../src/chrome.ts'
+import { assertFound, leavesNothingBehind, page, scratchPages } from './offline-helpers.ts'
+
+const { check } = scratchPages()
 
 /** Stands in for a browser process, so that a test can write what it answers. */
 function fakeBrowser() {
@@ -49,4 +52,14 @@ test('a browser that exits fails the commands that wait, though its pipes stay o
   // A real process says "close" only once its pipes have ended, which this one never does.
   browser.emit('exit', null, 'SIGKILL')
   await rejected
+})
+
+// The one test that starts Chrome under Bun too: its spawning, pipes and clean up differ from Node's.
+test('a started browser reports a page and leaves nothing', { timeout: 120_000 }, async () => {
+  const html = page('<script>1</script><img src="http://smoke.invalid/a.png">', '')
+  await leavesNothingBehind(async (tempRoot) => {
+    const found = await check(html, { tempRoot })
+    assertFound(found, 'browser script', 'a script from')
+    assertFound(found, 'sinkhole', 'smoke.invalid:80')
+  })
 })

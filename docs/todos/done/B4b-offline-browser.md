@@ -26,7 +26,7 @@ Open a saved file offline in headless Chrome and report the connections, request
 
 **In scope:** sinkhole, an isolated Chrome with a temporary profile, and network attempts.
 
-**Out of scope:** script runs, planted secrets and the planted faults in the browser ([B4c](../ready/B4c-browser-scripts-secrets.md)), fidelity measures (B5) and the packer.
+**Out of scope:** script runs, planted secrets and the planted faults in the browser ([B4c](B4c-browser-scripts-secrets.md)), fidelity measures (B5) and the packer.
 
 Split from one todo on 2026-12-03, before building, to keep each pull request near the size limit.
 
@@ -126,7 +126,7 @@ A one-off probe, not committed, planted references with and without a policy, mo
 | Sibling file framed inside a sandboxed frame | Nothing |
 | Form target, link `ping` | Nothing |
 
-Tests also show nothing for a refresh delayed by five seconds, or for a lazy image far below the first screen. A throwaway run of `scanFile` failed every case in the table, and both delayed ones. [B4c](../ready/B4c-browser-scripts-secrets.md) joins the scan to this check.
+Tests also show nothing for a refresh delayed by five seconds, or for a lazy image far below the first screen. A throwaway run of `scanFile` failed every case in the table, and both delayed ones. [B4c](B4c-browser-scripts-secrets.md) joins the scan to this check.
 
 ### Limits
 
@@ -141,7 +141,7 @@ Tests also show nothing for a refresh delayed by five seconds, or for a lazy ima
 
 ### Deviations and reviews
 
-- **Split:** script runs, planted secrets and the planted faults moved to [B4c](../ready/B4c-browser-scripts-secrets.md).
+- **Split:** script runs, planted secrets and the planted faults moved to [B4c](B4c-browser-scripts-secrets.md).
 - **Chrome is not pinned:** the todo before the split asked CI to install a pinned Chromium. CI uses the runner's Google Chrome and prints its version, so a new runner image can change results.
 - **Resolver log:** not read. [B6](../ready/B6-firefox-and-webkit.md) now holds the search for a way to observe lookups.
 - **Size:** about 1,100 changed lines of code and tests, past the limit of about 400.

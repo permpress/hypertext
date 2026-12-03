@@ -33,7 +33,7 @@
   "script in style under select": ["script", "script element", "<select><style><script>ran()</script></style></select>"],
   "tag hidden after textarea": ["markup", "closed right after", "<textarea><a x='</textarea><select><img src=x onerror=1></select>'>"],
   "handler in noscript": ["markup", "element noscript", "<noscript><img src='x' onerror='ran()'></noscript>"],
-  "closed shadow root": ["closed-root", "closed", "<div><template shadowrootmode='closed'><img src='data:image/gif;base64,R0lGODlhAQABAAAAACw=' onload='ran()'></template></div>"],
+  "closed shadow root": ["closed-root", "closed", "<div><template shadowrootmode='closed'><img src='data:image/gif;base64,R0lGODlhAQABAAAAACw=' onerror='ran()'></template></div>"],
   "handler behind base64 in srcdoc": ["script", "onmouseover", "<iframe srcdoc='<a=;base64,{A}/onmouseover=x()>hi'></iframe>"],
   "handler behind base64 in a tag name": ["script", "onclick", "<a=;base64,{A}/onclick=x()>hi</a=><p><b title=';base64,{A}'>1</p>2"],
   "secret in text": ["secret", "secret 1", "<p>&#70;AKE-SECRET-not-a-password</p>"],
