@@ -4,6 +4,7 @@
 
 - CI calls the same `make` targets developers run.
 - **One aggregate gate job** (`gate`) is the only required status check in branch protection. Individual jobs can then change without editing the protection rule.
+- Force pushes to `main` are disabled in branch protection, with an empty bypass list (owner, 2026-12-03: "let's remove this force push").
 - Permissions default to `contents: read`; a job asks for more only when it needs it.
 - Concurrency cancels superseded runs on a PR. Deploys are serialized and never cancelled.
 - Every job has `timeout-minutes`.
