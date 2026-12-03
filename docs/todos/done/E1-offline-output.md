@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `E1` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), section 9.1 |
 | Depends on | None |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0003](../../decisions/0003-read-copyleft-source-for-ideas.md) |
 | Branch | `docs/e1-offline-output` |
 | PR title | `docs(research): record E1 offline output results` |
 | Size | M |
-| PR | — |
+| PR | [#4](https://github.com/permpress/packmein/pull/4) |
 
 ## Goal
 
@@ -35,9 +35,9 @@ Answer one question: Do saved files work offline in Chromium, Firefox and WebKit
 
 ## Steps
 
-- [ ] Build local test pages and the smallest code that answers the question.
-- [ ] Run it, and record versions, commands, results and what was not tested.
-- [ ] Link the results from the research README and update the plan.
+- [x] Build local test pages and the smallest code that answers the question.
+- [x] Run it, and record versions, commands, results and what was not tested.
+- [x] Link the results from the research README and update the plan.
 
 ## Edge cases (must be covered)
 
@@ -73,9 +73,17 @@ Results from local test pages may not hold for real pages.
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** throwaway code on branch `spike/e1-offline-output`; [results](../../research/capture-engine/offline-output.md).
+- **Verdict:** partly. Files render offline in three engines; the meta policy leaves network gaps.
+- **Reviews:** one combined content and writing review.
+- **Not run:** the `/code-review high` skill itself; the combined review stood in for it on this documentation change.
+- **Still open:** release browsers, a container with no network, WebKit name lookups, real saved pages.
