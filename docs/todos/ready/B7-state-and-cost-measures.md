@@ -14,7 +14,7 @@
 
 ## Goal
 
-Add the plan section 7.2 rows that [B5a](../ongoing/B5a-live-page.md) to [B5g](B5g-pixels.md) leave out.
+Add the plan section 7.2 rows that [B5a](../done/B5a-live-page.md) to [B5g](B5g-pixels.md) leave out.
 
 ## Context
 

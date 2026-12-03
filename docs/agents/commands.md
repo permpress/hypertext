@@ -18,7 +18,7 @@
 
 ## Browser tests need an installed Google Chrome
 
-The offline tests start the Google Chrome found at its usual macOS or Linux path, headless, with a temporary profile that is removed afterwards. They never download a browser and never use your profile. Without Chrome they fail instead of skipping.
+The offline and live-page tests start the Google Chrome found at its usual macOS or Linux path, headless, with a temporary profile that is removed afterwards. They never download a browser and never use your profile. Without Chrome they fail instead of skipping.
 
 ## Node runs the browser tests, and Bun runs one of them
 

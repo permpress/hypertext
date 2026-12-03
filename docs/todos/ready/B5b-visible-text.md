@@ -19,7 +19,7 @@ Read the text that Chrome shows, from a live page on the fixture server and from
 ## Context
 
 - [Plan](../../plans/packmein-v1.md), section 7.1: read reference text through the debugging interface, not through packmein code.
-- [Opening a live page](../ongoing/B5a-live-page.md): the browser this builds on.
+- [Opening a live page](../done/B5a-live-page.md): the browser this builds on.
 - Throwaway probes in Chrome 158, 2026-12-03: `DOMSnapshot.captureSnapshot` lists slotted nodes under their slots, and a list marker is a text of its own.
 - The same probes: text folded in a closed `details`, or under `hidden="until-found"`, still had boxes. The values of form fields had no text.
 
