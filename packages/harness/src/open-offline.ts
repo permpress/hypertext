@@ -66,14 +66,25 @@ export interface Snapshot {
       nodeType: number[]
       nodeName: number[]
       nodeValue: number[]
+      /** For each node, the index of its parent; -1 for a document. */
+      parentIndex: number[]
       /** For each node, the names and values of its attributes in turn. */
       attributes: number[][]
     }
-    layout: { text: number[] }
+    layout: {
+      /** For each laid-out node, the index of its DOM node. */
+      nodeIndex: number[]
+      /** For each laid-out node, the values of `SNAPSHOT_STYLES` in order, as indexes into `strings`. */
+      styles: number[][]
+      text: number[]
+    }
   }[]
 }
 
-const TEXT_NODE = 3
+export const TEXT_NODE = 3
+
+/** The styles that a snapshot reports for each laid-out node, in this order. */
+const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility'] as const
 
 interface IssueAdded {
   issue: { details: { contentSecurityPolicyIssueDetails?: PolicyIssue } }
@@ -281,6 +292,45 @@ interface FrameTree {
   frameTree: { frame: { loaderId: string; url: string } }
 }
 
+/** The part read here of an animation in the event that reports its start. */
+interface AnimationStarted {
+  animation: {
+    id: string
+    source: { delay: number; endDelay: number; duration: number; iterations?: number }
+  }
+}
+
+/**
+ * Where an animation rests so that the snapshot does not depend on the moment it is taken: at its
+ * end, which is what a person sees once it is over, or, when it never ends, at its start.
+ * `iterations` is left out of an animation that repeats forever.
+ */
+function restingTime({ source }: AnimationStarted['animation']): number {
+  const { delay, endDelay, duration, iterations } = source
+  return iterations === undefined ? 0 : delay + duration * iterations + endDelay
+}
+
+/**
+ * Stops every animation that started before now, at the place `restingTime` names. The rate goes to
+ * zero first, so that no time passes between the seeks and the snapshot; the events are read after
+ * that, so that an animation that started meanwhile is seeked too. One that starts after this keeps
+ * running.
+ */
+async function freezeAnimations(
+  events: readonly DevToolsEvent[],
+  sendToPage: SendToPage,
+): Promise<void> {
+  await sendToPage('Animation.setPlaybackRate', { playbackRate: 0 })
+  const started = events
+    .filter(({ method }) => method === 'Animation.animationStarted')
+    .map(({ params }) => (params as AnimationStarted).animation)
+  for (const animation of started)
+    await sendToPage('Animation.seekAnimations', {
+      animations: [animation.id],
+      currentTime: restingTime(animation),
+    })
+}
+
 /**
  * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
  * helps to tell when the page has fallen quiet, so its count must never fall; reporting the
@@ -314,7 +364,8 @@ export async function watchPage(
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
   const sendToPage: SendToPage = <Result>(method: string, params: object = {}) =>
     unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
-  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger'])
+  // Animation is enabled with the rest, as `freezeAnimations` reads its start events.
+  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger', 'Animation'])
     await sendToPage(`${domain}.enable`)
   // A "debugger" statement would otherwise stop the page until the time limit.
   await sendToPage('Debugger.setSkipAllPauses', { skip: true })
@@ -326,7 +377,10 @@ export async function watchPage(
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
-  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  await freezeAnimations(events, sendToPage)
+  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', {
+    computedStyles: SNAPSHOT_STYLES,
+  })
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
