@@ -1,13 +1,21 @@
-// Opens a saved file from disk in an isolated browser and reports the load attempts that Chrome
-// shows, which are not all of them: see the limits on `checkOffline`. Three signals cover each
-// other: the sinkhole sees connections, the browser's network events see requests that never
-// connect, and its policy issues name what the file's own policy blocked.
-import { stat } from 'node:fs/promises'
+// Checks a saved file twice: by the static scan, and by opening it from disk in an isolated browser.
+// The browser shows less than all there is: see the limits on `checkOffline`. Its load signals cover
+// each other: the sinkhole sees connections, the network events see requests that never connect, and
+// the policy issues name what the file's own policy blocked. Its debugger reports each script that
+// Chrome compiles, and a snapshot of the page holds what it shows.
+import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
-import { type Finding, type FindingKind, shortAddress } from './scan.ts'
+import {
+  type Finding,
+  type FindingKind,
+  findSecrets,
+  type Reading,
+  scanFile,
+  shortAddress,
+} from './scan.ts'
 import { startSinkhole } from './sinkhole.ts'
 
 // After the load event, the run goes on until this long has passed with nothing new.
@@ -19,8 +27,25 @@ const EMBEDDED = /^(data|about):/
 
 interface RequestSent {
   requestId: string
-  request: { url: string }
+  request: { url: string; urlFragment?: string; postData?: string }
 }
+
+interface ScriptSeen {
+  /** The address of what holds the script, which the script cannot rename; empty for some. */
+  embedderName?: string
+  executionContextAuxData?: { isDefault: boolean }
+}
+
+/** The part of `DOMSnapshot.captureSnapshot` read here. Texts are indexes into `strings`. */
+interface Snapshot {
+  strings: string[]
+  documents: {
+    nodes: { nodeType: number[]; nodeValue: number[] }
+    layout: { text: number[] }
+  }[]
+}
+
+const TEXT_NODE = 3
 
 interface IssueAdded {
   issue: { details: { contentSecurityPolicyIssueDetails?: PolicyIssue } }
@@ -32,8 +57,13 @@ interface PolicyIssue {
   blockedURL?: string
 }
 
-/** The three signals of the browser run, as a finding names them. */
-export type BrowserSignal = 'sinkhole' | 'browser request' | 'content security policy'
+/** The signals of the browser run, as a finding names them. */
+export type BrowserSignal =
+  | 'sinkhole'
+  | 'browser request'
+  | 'browser script'
+  | 'browser page'
+  | 'content security policy'
 
 const browserFinding = (
   where: BrowserSignal,
@@ -41,12 +71,13 @@ const browserFinding = (
   kind: FindingKind = 'load',
 ): Finding => ({ kind, where, detail })
 
-function requestFindings(
-  { requestId, request }: RequestSent,
-  navigationLoaderId: string,
-): Finding[] {
-  // The request for the file itself carries the identifier of the navigation that asked for it.
-  if (requestId === navigationLoaderId || EMBEDDED.test(request.url)) return []
+// The request for the file itself carries the identifier of the navigation that asked for it.
+const isForTheFile = ({ requestId }: RequestSent, navigationLoaderId: string): boolean =>
+  requestId === navigationLoaderId
+
+function requestFindings(sent: RequestSent, navigationLoaderId: string): Finding[] {
+  const { request } = sent
+  if (isForTheFile(sent, navigationLoaderId) || EMBEDDED.test(request.url)) return []
   return [browserFinding('browser request', `requested ${shortAddress(request.url)}`)]
 }
 
@@ -61,11 +92,57 @@ function policyFindings({ issue }: IssueAdded): Finding[] {
   ]
 }
 
+function scriptFindings(
+  { embedderName = '', executionContextAuxData }: ScriptSeen,
+  verb: 'compiled' | 'could not parse',
+): Finding[] {
+  // When a load fails, Chrome shows a page of its own, which runs scripts there and in a world apart
+  // from the page's. No script of a file runs in either.
+  const isChromesOwn =
+    executionContextAuxData?.isDefault === false || embedderName.startsWith('chrome-error:')
+  if (isChromesOwn) return []
+  const source = embedderName ? shortAddress(embedderName) : 'no address'
+  return [browserFinding('browser script', `${verb} a script from ${source}`, 'script')]
+}
+
 function eventFindings({ method, params }: DevToolsEvent, navigationLoaderId: string): Finding[] {
   if (method === 'Network.requestWillBeSent')
     return requestFindings(params as RequestSent, navigationLoaderId)
   if (method === 'Audits.issueAdded') return policyFindings(params as IssueAdded)
+  if (method === 'Debugger.scriptParsed') return scriptFindings(params as ScriptSeen, 'compiled')
+  if (method === 'Debugger.scriptFailedToParse')
+    return scriptFindings(params as ScriptSeen, 'could not parse')
   return []
+}
+
+/** What an event shows the page sending: addresses, and the body of a request. */
+function requestReadings({ method, params }: DevToolsEvent, navigationLoaderId: string): Reading[] {
+  let sentTexts: string[] = []
+  if (method === 'Network.webSocketCreated') sentTexts = [(params as { url: string }).url]
+  if (method === 'Network.requestWillBeSent') {
+    const sent = params as RequestSent
+    const { url, urlFragment = '', postData = '' } = sent.request
+    if (!isForTheFile(sent, navigationLoaderId)) sentTexts = [url + urlFragment, postData]
+  }
+  return sentTexts.map((text) => ({ where: 'browser request' satisfies BrowserSignal, text }))
+}
+
+/**
+ * Every string the snapshot holds, attributes and the values of inputs included, and the text of
+ * each document joined, so that tags in the middle of a word do not hide it.
+ */
+function pageReadings({ documents, strings }: Snapshot): Reading[] {
+  // An index of -1 stands for no text.
+  const join = (indexes: number[]) => indexes.map((index) => strings[index] ?? '').join('')
+  const documentTexts = documents.flatMap(({ nodes, layout }) => [
+    join(nodes.nodeValue.filter((_, node) => nodes.nodeType[node] === TEXT_NODE)),
+    // Only the laid-out text holds what CSS adds.
+    join(layout.text),
+  ])
+  return [...strings, ...documentTexts].map((text) => ({
+    where: 'browser page' satisfies BrowserSignal,
+    text,
+  }))
 }
 
 /** Why the page of this session can no longer be watched, if the event says so. */
@@ -103,15 +180,24 @@ async function fallQuiet(count: () => number, signal: AbortSignal): Promise<void
   } while (count() !== before)
 }
 
+export interface PageReport {
+  /** The requests, scripts and policy issues of the page. */
+  findings: Finding[]
+  /** What the page held once quiet, to be searched for secrets. */
+  shown: Reading[]
+  /** The addresses the page asked for and the bodies it sent, to be searched too. */
+  sent: Reading[]
+}
+
 /**
- * Opens `url` in a new page of the browser and reports what the page asks for. `countConnections`
- * only helps to tell when the page has fallen quiet; reporting the connections is the caller's job.
+ * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
+ * helps to tell when the page has fallen quiet; reporting the connections is the caller's job.
  */
 export async function watchPage(
   devTools: DevTools,
   url: string,
   countConnections: () => number,
-): Promise<Finding[]> {
+): Promise<PageReport> {
   const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
     url: 'about:blank',
   })
@@ -135,8 +221,10 @@ export async function watchPage(
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
   const sendToPage = <Result>(method: string, params: object = {}) =>
     unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
-  for (const domain of ['Inspector', 'Page', 'Network', 'Audits'])
+  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger'])
     await sendToPage(`${domain}.enable`)
+  // A "debugger" statement would otherwise stop the page until the time limit.
+  await sendToPage('Debugger.setSkipAllPauses', { skip: true })
   isFileRequested = true
   const { loaderId, errorText } = await sendToPage<{ loaderId: string; errorText?: string }>(
     'Page.navigate',
@@ -145,12 +233,21 @@ export async function watchPage(
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
+  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  // With the debugger off, the script of the next command is not reported as one of the page's.
+  await sendToPage('Debugger.disable')
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
   await sendToPage('Runtime.evaluate', { expression: '0' })
-  return events.flatMap((event) => eventFindings(event, loaderId))
+  return {
+    findings: events.flatMap((event) => eventFindings(event, loaderId)),
+    shown: pageReadings(snapshot),
+    sent: events.flatMap((event) => requestReadings(event, loaderId)),
+  }
 }
 
 export interface CheckOptions {
+  /** Texts that neither the file nor the browser may hold; none if left out. */
+  secrets?: readonly string[]
   /**
    * How long the work with the browser may take, 60 seconds if left out; past it the check throws.
    * `withIsolatedChrome` says what happens outside this limit.
@@ -160,34 +257,50 @@ export interface CheckOptions {
   tempRoot?: string
 }
 
-/**
- * Opens the saved file at `path` offline in headless Chrome and reports each connection and request
- * it attempts, and everything its content security policy blocks. The run ends after a quiet second
- * that follows the load event. Name lookups are not observed, and a load that waits for a click, a
- * scroll or a longer delay is not seen, so an empty list does not show that a file loads nothing.
- * Throws when `path` is not a regular file or cannot be opened, the browser or its page fails, or
- * the page does not load and fall quiet within the time limit. See `withIsolatedChrome` for what
- * that limit covers.
- */
-export async function checkOffline(
-  path: string,
-  { timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions = {},
+async function openInChrome(
+  file: string,
+  { secrets = [], timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions,
 ): Promise<Finding[]> {
-  const file = resolve(path)
-  // Chrome would list a folder, load nothing, and so pass it.
-  if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
   const url = pathToFileURL(file).href
   const sinkhole = await startSinkhole()
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
-    const seen = await withIsolatedChrome(chromeOptions, (devTools) =>
+    const page = await withIsolatedChrome(chromeOptions, (devTools) =>
       watchPage(devTools, url, () => sinkhole.attempts().length),
     )
-    const sinkholeFindings = sinkhole
-      .attempts()
-      .map((to) => browserFinding('sinkhole', `connection to ${to}`))
-    return [...sinkholeFindings, ...seen]
+    const connections = sinkhole.attempts()
+    const connectionFindings = connections.map((to) =>
+      browserFinding('sinkhole', `connection to ${to}`),
+    )
+    const connectionReadings = connections.map((text) => ({
+      where: 'sinkhole' satisfies BrowserSignal,
+      text,
+    }))
+    // Searched apart, so that a secret the page both shows and sends is reported as both.
+    const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
+      findSecrets(secrets, readings),
+    )
+    return [...connectionFindings, ...page.findings, ...secretFindings]
   } finally {
     await sinkhole.close()
   }
+}
+
+/**
+ * Reports what `scanFile` finds in the saved file at `path`, and what opening it offline in headless
+ * Chrome shows: each connection and request it attempts, everything its content security policy
+ * blocks, each script Chrome compiles, and each secret in what the page shows or sends. The browser
+ * run ends after a quiet second that follows the load event. It does not observe name lookups, and
+ * misses what waits for a click, a scroll or a longer delay, so an empty list does not show that a
+ * file is inert. Throws when `path` is not a regular file or cannot be opened, the browser or its
+ * page fails, or the page does not load and fall quiet within the time limit. See
+ * `withIsolatedChrome` for what that limit covers.
+ */
+export async function checkOffline(path: string, options: CheckOptions = {}): Promise<Finding[]> {
+  const file = resolve(path)
+  // Chrome would list a folder, load nothing, and so pass it.
+  if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
+  // The browser goes first, so that a file it cannot open fails as such.
+  const seen = await openInChrome(file, options)
+  return [...scanFile(await readFile(file), options.secrets), ...seen]
 }
