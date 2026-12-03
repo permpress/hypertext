@@ -132,6 +132,18 @@ test('a document with web links turns name lookups off in its head', () => {
   for (const html of without) assertReason(scan(html), 'load', 'name lookups')
 })
 
+test('a long run inside an address is trimmed without delay', () => {
+  const spaces = ' '.repeat(1_000_000)
+  assert.deepEqual(scan(shell(`<img src=" #a${spaces}b ">`)), [])
+  const commas = ','.repeat(1_000_000)
+  assert.deepEqual(scan(shell(`<img srcset="#a${commas}b 1x">`)), [])
+})
+
+test('a refused character reference is named as written', () => {
+  for (const written of ['&copy;', '&amp', '&#X41;'])
+    assertReason(scan(shell(`<p>${written} x</p>`)), 'markup', `not accepted: ${written}`)
+})
+
 test('an empty secret is refused', () => {
   assert.throws(() => scanFile(Buffer.from(shell('')), ['']), /empty secret/)
 })

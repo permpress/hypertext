@@ -52,7 +52,7 @@ const NAMED: Record<string, string> = {
   nbsp: '\u00a0',
 }
 const REFERENCE = new RegExp(
-  `&(?=[#A-Za-z0-9])(?:(${Object.keys(NAMED).join('|')}|#\\d{1,7}|#x[\\dA-Fa-f]{1,6});)?`,
+  `&(?=[#A-Za-z0-9])(?:(${Object.keys(NAMED).join('|')}|#\\d{1,7}|#x[\\dA-Fa-f]{1,6});|#?[A-Za-z0-9]*;?)`,
   'g',
 )
 // Elements that leave a browser in the head of a document.
@@ -141,7 +141,7 @@ function decodeReferences(text: string, context: Context): string {
     const printable = code >= 160 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
     if ([9, 10, 13].includes(code) || (code >= 32 && code < 127) || printable)
       return String.fromCodePoint(code)
-    report(context, 'markup', `character reference not accepted: ${whole}`)
+    report(context, 'markup', `character reference not accepted: ${whole.slice(0, 40)}`)
     return whole
   })
 }
@@ -153,9 +153,22 @@ const percentBytes = (text: string): Buffer =>
       .map((part, i) => (i % 2 ? Buffer.from([Number(`0x${part.slice(1)}`)]) : Buffer.from(part))),
   )
 
+// A loop, because a pattern anchored at the end takes quadratic time on a long run inside the text.
+function trimEnd(text: string, isDropped: (character: string) => boolean): string {
+  let end = text.length
+  while (end > 0 && isDropped(text.charAt(end - 1))) end--
+  return text.slice(0, end)
+}
+
+const isSpaceOrControl = (character: string): boolean => character <= ' '
+
 // As a browser does before it reads the scheme.
-const trimAddress = (value: string): string =>
-  value.replace(/[\t\n\r]/g, '').replace(/^[\0- ]+|[\0- ]+$/g, '')
+function trimAddress(value: string): string {
+  const text = value.replace(/[\t\n\r]/g, '')
+  let start = 0
+  while (start < text.length && isSpaceOrControl(text.charAt(start))) start++
+  return trimEnd(text.slice(start), isSpaceOrControl)
+}
 
 function refuseAddress(address: string, context: Context): void {
   const script = /^(javascript|vbscript):/i.test(address)
@@ -298,7 +311,10 @@ function checkSrcset(value: string, context: Context): void {
   let found = matchAt(CANDIDATE, value, 0)
   while (found) {
     const [whole, address = '', rest = ''] = found
-    checkLoad(address.replace(/,+$/, ''), context)
+    checkLoad(
+      trimEnd(address, (character) => character === ','),
+      context,
+    )
     // A trailing comma ends the candidate, so what follows is the next address.
     const next = found.index + whole.length - (address.endsWith(',') ? rest.length : 0)
     found = matchAt(CANDIDATE, value, next)
