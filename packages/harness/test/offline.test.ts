@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createSocket } from 'node:dgram'
-import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -194,9 +194,22 @@ test('a browser that stops answering fails in time and leaves nothing', BROWSER_
   )
 })
 
+test('a folder is refused, with or without a closing slash', BROWSER_TEST, async () => {
+  const folder = join(scratch, 'folder.html')
+  await mkdir(folder)
+  for (const path of [folder, `${folder}/`])
+    await assert.rejects(checkOffline(path), /is not a regular file/)
+})
+
+test('a path with nothing at it is refused', BROWSER_TEST, async () => {
+  await assert.rejects(checkOffline(join(scratch, 'absent.html')), /ENOENT/)
+})
+
 test('a file that cannot be opened fails and leaves nothing', BROWSER_TEST, async () => {
+  const unreadable = await write(page(''))
+  await chmod(unreadable, 0o000)
   await leavesNothingBehind((tempRoot) =>
-    assert.rejects(checkOffline(join(scratch, 'absent.html'), { tempRoot }), /could not open/),
+    assert.rejects(checkOffline(unreadable, { tempRoot }), /could not open/),
   )
 })
 

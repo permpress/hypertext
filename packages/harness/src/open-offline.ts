@@ -2,6 +2,7 @@
 // shows, which are not all of them: see the limits on `checkOffline`. Three signals cover each
 // other: the sinkhole sees connections, the browser's network events see requests that never
 // connect, and its policy issues name what the file's own policy blocked.
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -164,14 +165,18 @@ export interface CheckOptions {
  * it attempts, and everything its content security policy blocks. The run ends after a quiet second
  * that follows the load event. Name lookups are not observed, and a load that waits for a click, a
  * scroll or a longer delay is not seen, so an empty list does not show that a file loads nothing.
- * Throws when the file cannot be opened, the browser or its page fails, or the page does not load
- * and fall quiet within the time limit. See `withIsolatedChrome` for what that limit covers.
+ * Throws when `path` is not a regular file or cannot be opened, the browser or its page fails, or
+ * the page does not load and fall quiet within the time limit. See `withIsolatedChrome` for what
+ * that limit covers.
  */
 export async function checkOffline(
   path: string,
   { timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions = {},
 ): Promise<Finding[]> {
-  const url = pathToFileURL(resolve(path)).href
+  const file = resolve(path)
+  // Chrome would list a folder, load nothing, and so pass it.
+  if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
+  const url = pathToFileURL(file).href
   const sinkhole = await startSinkhole()
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
