@@ -5,7 +5,7 @@
 | ID | `B5` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
-| Depends on | B4 |
+| Depends on | B4b |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `test/b5-fidelity-checks` |
 | PR title | `test(harness): compare saved files with the live page` |
@@ -33,13 +33,13 @@ Compare a live fixture page with a saved file and score text, resources, boxes a
 |---|---|
 | `packages/harness/src/reference.ts` | (new) text, resources and boxes read over the DevTools Protocol |
 | `packages/harness/src/compare.ts` | (new) `compare(reference, saved): Scores` |
-| `packages/harness/fixtures/<name>/saved.html` | (new) hand-written correct file that passes B4 |
+| `packages/harness/fixtures/<name>/saved.html` | (new) hand-written correct file that passes B4b |
 | `packages/harness/src/thresholds.ts` | (new) |
 | `packages/harness/test/compare.test.ts` | (new) |
 
 ## Steps
 
-- [ ] When splitting, make B5a depend on B4's last part and B5b on B5a, and update every `Depends on` that names B5.
+- [ ] When splitting, make B5a depend on B4b and B5b on B5a, and update every `Depends on` that names B5.
 - [ ] Capture the reference at one moment, with animations stopped.
 - [ ] Score visible text kept, extra text and order; missing resources by area; boxes within 2 px; differing pixels.
 - [ ] For each correct file, delete one paragraph, image, font and frame in turn and expect a failure.
