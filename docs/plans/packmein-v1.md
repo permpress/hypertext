@@ -187,7 +187,7 @@ The owner chose the `@packmein` scope and a split, and approved the split below.
 | `@packmein/workers` | Browser Run connection, spooling to storage | Workers | cdp, html | Workers |
 | `@packmein/static` | Capture without a browser, supplied HTML | Node, Bun, Workers | core, html | Without a browser |
 
-The test harness is a private package that is never published. The extension and reader app join later as private packages. Nothing is published unscoped.
+The test harness is a private package that is never published. The extension joins later as a private package. The reader app is built in a separate repository (owner, 2026-12-03) and uses the published packages. Nothing is published unscoped.
 
 ```
 packages/{core,browser,html,cdp,node,cli,workers,static}/   each with src/ and test/
