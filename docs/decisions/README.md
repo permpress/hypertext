@@ -12,3 +12,4 @@ One file per hard-to-reverse decision. Agents must not assume a decision that is
 |---|---|---|---|
 | [0001](0001-record-decisions-as-adrs.md) | Record decisions as ADRs | Accepted | n/a |
 | [0002](0002-mit-clean-implementation.md) | License under MIT and implement page capture from scratch | Accepted (owner, 2026-12-03) | n/a |
+| [0003](0003-read-copyleft-source-for-ideas.md) | Read copyleft source for ideas, and copy none of it | Accepted (owner, 2026-12-03) | [v1](../plans/packmein-v1.md) |

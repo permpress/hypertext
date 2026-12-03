@@ -15,6 +15,7 @@ Add each topic below in the same PR.
 
 | Topic | Summary |
 |---|---|
+| [capture-engine](capture-engine/README.md) | How to design, build and measure the page capture engine. Unreviewed draft, December 2026 |
 
 ## Cite, date, and say what was not verified
 
