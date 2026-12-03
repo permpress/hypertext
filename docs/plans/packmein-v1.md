@@ -1,0 +1,308 @@
+# packmein v1: capture routes feed one packer, and gates prove each step
+
+- **Status:** In progress
+- **Date:** 2026-12-03; revised after review and approved by the owner the same day
+- **Baseline:** `main` at `51d5963`, inspected 2026-12-03
+- **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
+- **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
+- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ready/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ready/E4-large-page-memory.md); build todos follow the experiments
+
+## 1. The goal is one faithful offline file from any route
+
+packmein saves a web page, as rendered, into one HTML file that reads with no network. It runs inside a web page, in Node and Bun, and on Cloudflare Workers. We know it works when the gates in section 8 pass.
+
+### The engine serves a reading product that needs its own plan
+
+The owner's wider idea, recorded here so the engine does not block it:
+
+- Save articles to read offline, such as on a plane: recent saves (the last week) and starred "read later" items.
+- An inbox that receives email newsletters, so they stay out of personal email.
+- A newsletter aggregator where other people find, read and save newsletters.
+- Several users from the start of the design.
+
+Starring, inboxes and discovery belong to the app. The engine must therefore pack HTML it is handed (an email has no address), record the save time, and list each resource by hash so an app can store it once.
+
+**Unresolved:** public newsletter discovery conflicts with private-by-default captures. Newsletter email often carries personal tracking and unsubscribe links. Recommendation: private inboxes first, then a public directory that links to publishers' own pages. Shared copies wait for the deferred legal questions.
+
+## 2. The repository has no engine code yet
+
+As of 2026-12-03 it holds docs and tooling. No capture engine has been run. Experiments on Browser Run are recorded in section 9.1. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
+
+## 3. Existing tools show the hard parts
+
+As of December 2026, in our view:
+
+| Source | Lesson used here |
+|---|---|
+| [SingleFile](https://github.com/gildas-lormeau/SingleFile) (AGPL, GNU Affero General Public License) | The mature saver; lazy content, fonts, frames and huge pages are the hard cases |
+| [`@percy/dom`](https://github.com/percy/cli/tree/master/packages/dom) (MIT) | Serializing styles, shadow trees, canvas and form state |
+| [Monolith](https://github.com/Y2Z/monolith) (public-domain style licenses) | Inlining rules and scrolling limits |
+| [freeze-dry](https://github.com/WebMemex/freeze-dry) (Unlicense) | Copy the page first, then process only the copy |
+| [Heritrix](https://github.com/internetarchive/heritrix3), the Internet Archive's crawler | Budgets, provenance and a status for every file |
+| [Webrecorder](https://github.com/webrecorder/browsertrix-crawler) (AGPL) | Staged waiting and comparing saved pages with live ones (ideas only) |
+
+## 4. The owner has settled these
+
+| ID | Decision | Owner's words or source (2026-12-03) |
+|---|---|---|
+| D1 | MIT license and our own implementation | "it'll be MIT licensed, so we won't use single-file-core" |
+| D2 | Copyleft source may be read for ideas, never copied | "we can also borrow ideas from their code (but not copy)" |
+| D3 | Targets: web page, Node, Bun, Workers; options such as JavaScript and cookies on or off | Owner's requests |
+| D4 | No engine code before this plan is approved, with the tech stack defined | "We'll only build once we have a thorough plan" |
+| D5 | Step order: in-page core, Chrome and command line, Workers, capture without a browser, extension, reader app | Owner replied "yes" to the proposed order |
+| D6 | Raw research notes stay out of the repository | "we'll leave them out" |
+| D7 | Legal questions are deferred | "we'll defer legal questions for now" |
+| D8 | The owner has the paid Workers plan | "yeah, we have workers paid" |
+| D9 | Cloudflare experiments E5 and E6 may run within the limit in section 9.1 | "yes, run them" |
+| D10 | Packages are published under `@packmein` and split by role; see the [package decision](../decisions/0004-split-packages-under-packmein-scope.md) | "the packages will be @packmein namespaced, so we'll split them up appropriately" |
+| D11 | This plan is approved, including sections 5 to 8, the license list and deferring web archive formats | "the plan is approved" |
+| D12 | Throwaway code for E1 to E4; typed text only on request; fonts embedded in personal copies; newsletters private first | "We may proceed with all 4" |
+| D13 | One pnpm workspace | "we'll use a pnpm workspace" |
+
+Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
+
+## 5. The approved design
+
+### 5.1 Each route produces records that one packer turns into a file
+
+Capture routes emit a stream of records: nodes, styles, frozen element state, frames, and resources referred to by handle. One packer rewrites, sanitizes, serializes and verifies. The host supplies hooks to fetch a resource, open a closed shadow root, capture a child frame and turn an element into an image.
+
+| Route | Flow |
+|---|---|
+| In a web page | Optional early hook, optional scrolling, one synchronous copy of live state, fetch resources, pack, verify |
+| Node and Bun | Find or connect to Chrome, new isolated context, attach to every frame, navigate, wait, resolve closed shadow roots, copy state, fetch bytes from Chrome, pack in the host |
+| Workers | Acquire Browser Run through its binding, then as above in chunks; spool large resources to object storage; long jobs run on queues |
+| Without a browser | Check the address, fetch, decode, parse, discover resources, pack; the file is labelled "static" |
+| Supplied HTML | As above, starting from the given HTML, for email and other input without an address |
+| Extension | Copy each frame in a content script, fetch in the background, pack and save |
+
+Early hooks run in the page's own script world, so their results are untrusted. Closed shadow roots are resolved before the synchronous copy. Images taken after it are flagged and checked for change.
+
+### 5.2 Nothing is released before verification passes
+
+The packer writes to a spool, re-parses the result and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
+
+A caller that streams output receives it only after verification. A server that accepts a capture made elsewhere, such as an extension upload, parses and sanitizes it again.
+
+### 5.3 The options say what each route cannot do
+
+A route raises `UNSUPPORTED_OPTION` rather than ignoring an option.
+
+```ts
+interface CaptureOptions {
+  javascript?: boolean                 // true: run page scripts while capturing
+  cookies?: 'isolated' | 'off' | { file: string } | { profile: string }  // 'isolated'
+  viewport?: { width: number; height: number; scale?: number }           // 1280 x 800
+  scroll?: boolean                     // true when driving Chrome, false in a page
+  timeouts?: { totalMs?: number; loadMs?: number; settleMs?: number; scrollMs?: number }
+  formText?: boolean                   // false
+  media?: 'poster' | 'embed'           // 'poster'
+  fonts?: 'embed' | 'local' | 'omit'   // 'embed'
+  limits?: { resourceBytes?: number; totalBytes?: number; nodes?: number; frameDepth?: number }
+  allowPrivateNetwork?: boolean        // false
+  signal?: AbortSignal
+}
+// @packmein/browser:  snapshot(document, options)
+// @packmein/node:     capture(url, options)
+// @packmein/workers:  capture(url, env.BROWSER, options)
+// @packmein/static:   pack(html, { baseUrl? }) and capture(url, options)
+```
+
+| Option | In a page | Driving Chrome | Without a browser |
+|---|---|---|---|
+| `javascript: false` | Unsupported | Yes (experiment E3) | Always off |
+| `cookies: 'off'` | Fetches without credentials | Block sending and storing (experiment E3) | No cookies |
+| Cookie file | Unsupported | Yes | Yes |
+| Browser profile | Unsupported | Node and Bun only | Unsupported |
+| `scroll` | Opt-in, changes the page | Yes | Unsupported |
+
+Saved files never contain scripts, whatever `javascript` is set to. Chrome since version 136 will not be driven on a user's default profile, so `profile` means a dedicated one.
+
+### 5.4 Every capture returns a report, and failures have names
+
+```ts
+interface Report {
+  status: 'complete' | 'partial'
+  route: string; stopReason: string
+  url?: string; finalUrl?: string; capturedAt: string; version: string
+  resources: { url: string; outcome: 'embedded' | 'failed' | 'blocked' | 'oversized'
+               bytes?: number; sha256?: string; via?: string }[]
+  losses: { code: string; detail: string }[]
+}
+```
+
+A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
+
+### 5.5 The command line mirrors the options
+
+```
+packmein <url> -o <file|-> [--no-js] [--cookies isolated|off] [--cookie-file f] [--profile dir]
+  [--endpoint ws] [--browser path] [--viewport 1280x800] [--no-scroll] [--timeout 60s]
+  [--form-text] [--media] [--fonts embed|local|omit] [--report f.json] [--allow-private-network]
+```
+
+Exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
+
+### 5.6 Safety rules cover input, output and network
+
+- **Policy in every file:** a content security policy that blocks scripts and remote loads. It cannot stop a reader following a link.
+- **Secrets, from live state and from markup:** passwords, file inputs, hidden inputs, payment fields, one-time codes and request-forgery tokens are removed. Typed text, including text-area content, is saved only with `formText`.
+- **Addresses:** credentials and known token parameters are removed from the recorded source address and retained links.
+- **Limit of the claim:** tests prove planted secrets are removed. Pages may hold other private data, so a logged-in capture is private.
+- **Server network access:** every request from Chrome or the packer, including frames and sockets, passes a policy that blocks private and local addresses, also after redirects and name re-resolution.
+- **Workers:** the research found no documented way to pin a checked address there, and no documented protection by Browser Run. No service captures other people's URLs until egress tests pass.
+- **Hosted copies** are served from a separate site with sandboxing headers.
+- **Conduct:** no paywall bypass, CAPTCHA solving or crawler impersonation. Automated capture honours robots rules and identifies itself.
+
+## 6. The approved tech stack and layout
+
+Versions are those read in December 2026; recheck them when work starts.
+
+| Concern | Choice | Alternative |
+|---|---|---|
+| Language | TypeScript 7.0, erasable syntax, run directly in development, compiled with `tsc` to publish | TypeScript 6 if a tool needs the compiler interface |
+| Runtimes | Node 24 or later, Bun, the Workers runtime | |
+| Chrome control | Our own small client for the Chrome DevTools Protocol; Chromium only; no bundled browser | `puppeteer-core` |
+| Runtime dependencies | `css-tree` tokenizer in the core; `parse5` in `@packmein/html` only | Verify by re-opening output in Chrome, which needs no parser |
+| Script injected into pages | esbuild bundle in a generated string module | rolldown |
+| Lint and format | Biome | oxlint |
+| Tests | `node:test` under Node and Bun; `playwright-core` for browsers; Cloudflare's Vitest plugin | Vitest everywhere |
+| Command-line arguments | `util.parseArgs` | commander |
+| Repository | One pnpm workspace holding every package | |
+| Checks | knip, jscpd, a license allow-list | |
+| Release | npm trusted and staged publishing, Changesets with one shared version; the owner first publishes each package | Independent versions |
+
+### Packages split by runtime and dependency
+
+The owner chose the `@packmein` scope and a split, and approved the split below. A package exists where the runtime or a dependency differs, so a web page never installs server code.
+
+| Package | Holds | Runs in | Needs | First built in step |
+|---|---|---|---|---|
+| `@packmein/core` | Record and report types, options, errors, packer, CSS rewriting, verification rules | Anywhere | `css-tree` | In-page core |
+| `@packmein/browser` | Page walker, `snapshot()`, the injected script | Web pages | core | In-page core |
+| `@packmein/html` | HTML parsing and the verifier outside browsers | Node, Bun, Workers | core, `parse5` | In-page core |
+| `@packmein/cdp` | Chrome DevTools Protocol client and capture driver over a supplied connection | Anywhere with a connection | core, browser | Chrome and command line |
+| `@packmein/node` | Finding, starting and connecting to Chrome | Node, Bun | cdp, html | Chrome and command line |
+| `@packmein/cli` | The `packmein` command | Node, Bun | node | Chrome and command line |
+| `@packmein/workers` | Browser Run connection, spooling to storage | Workers | cdp, html | Workers |
+| `@packmein/static` | Capture without a browser, supplied HTML | Node, Bun, Workers | core, html | Without a browser |
+
+The test harness is a private package that is never published. The extension and reader app join later as private packages. Nothing is published unscoped.
+
+```
+packages/{core,browser,html,cdp,node,cli,workers,static}/   each with src/ and test/
+packages/harness/                                           fixtures and offline checks, private
+```
+
+`core` imports neither browser nor Node interfaces. Each package declares its allowed imports through its compiler settings, and a check fails on a dependency that points the other way. Create a package only when its step starts.
+
+## 7. Proof comes from a harness that is tested first
+
+Each saved file is opened from disk with the network off and compared with the live page at the moment of capture.
+
+### 7.1 The harness must catch its own blind spots
+
+- It attaches to every frame target. In Chrome 158, a request from a sandboxed frame did not show in the parent page's network events.
+- A request blocked by the file's policy still counts as a failure.
+- A static scan finds remote references, and a network sinkhole catches name lookups and preconnects, which showed no request events.
+- The reference text and state are read through the browser's debugging interface, not by our walker, so the two do not share blind spots.
+- Hand-written correct files must pass every gate. Each planted fault must fail its gate, including faults inside frames and shadow trees.
+
+### 7.2 Gates cover safety, content, appearance and cost
+
+All thresholds are proposals to calibrate against measured noise.
+
+| Measure | Test fixtures | Real pages |
+|---|---|---|
+| Capture succeeds within 60 s | All | At least 99% |
+| Network attempts when opened; scripts; planted secrets | 0 | 0 |
+| Visible text kept; no extra text shown; order | 1.000 each | At least 0.995; 0.99; 0.98 |
+| Missing visual resources, weighted by area | None | At most 1% |
+| Visible boxes within 2 px, by area | All, within 1 px | At least 97% |
+| Declared form, dialog, shadow and canvas state | All | Not applicable |
+| Pixels that differ | Near zero | At most 1%; above 5% always fails; between needs human review |
+| Output size against unique resource bytes | At most 1.6 times plus markup | Reported; median growth over 5% fails a pull request |
+| Time and peak memory | Recorded | Paired time over 20% worse fails a pull request |
+
+Each fixture states, for each route, the content expected or the loss that must be reported. A real page passes when its capture is complete and meets every fidelity row. Safety and isolation must hold on every page, including partial ones.
+
+### 7.3 Real test pages start without stored copies
+
+Until legal advice exists, real-page runs load public pages live, keep only addresses and scores, and use openly licensed pages for anything stored. At least 100 pages, each captured three times. SingleFile runs only as a separate program for comparison.
+
+## 8. Each step must pass its gate
+
+| Step | Work | Needs | Gate | Rough size, pull requests |
+|---|---|---|---|---|
+| Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
+| Harness | Stack setup, fixtures, offline checks | E1 | Section 7.1 holds | 4 to 5 |
+| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
+| Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; 60% of real pages pass | 6 to 9 |
+| Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
+| Without a browser | Static and supplied HTML | In-page core; Chrome step for comparison | Safety and private-network tests; losses against browser capture reported | 4 to 6 |
+| Extension | Browser extension | Chrome step | Logged-in pages, closed shadow trees and permissions on each shipped browser | 5 or more |
+| Reader app | Needs its own plan | Without a browser, extension | Isolation attacks, offline recovery on phones, deletion; 90% of real pages pass | Sized in its plan |
+
+Sizes are guesses to revise after the harness step. Recommendation: the first usable release follows the Chrome and command line step. A step is done when its gate has dated evidence.
+
+Pull requests run `make ci` and fixtures. Nightly jobs run real pages under Node and Bun. A weekly live run reports drift without blocking.
+
+## 9. Experiments come first, and the first todos follow
+
+### 9.1 Each experiment has a pass condition and a fallback
+
+Experiment code lives on `spike/` branches, is never merged, and records results under `docs/research/`. E1 to E4 need throwaway code, including a serializer for E2 and E4. The owner approved it.
+
+| ID | Question | Passes when | If it fails | Blocks |
+|---|---|---|---|---|
+| E1 | Do saved files work offline in Chromium, Firefox and WebKit? | Zero requests; fonts, frames and shadow trees render | Change the output form | Harness |
+| E2 | Can hostile page structures survive saving and re-reading? | No active content appears | Tighten serializer rules | In-page core |
+| E3 | How often can Chrome hand over bytes, with scripts or cookies off? | Share per method recorded; a throwaway isolated-world script still reads the page | Revise the fetch order or options | Chrome step |
+| E4 | Can records and `parse5` handle large pages within limits? | Peak memory recorded for stated page, resource and asset sizes | Change the record format before the core fixes it | In-page core |
+| E5 | Which protocol methods work on Browser Run, and what does egress allow? | Each needed method answers; private addresses unreachable | Redesign the Workers step | Workers |
+| E6 | What is the message size limit there? | A safe chunk size is found | Chunk or storage redesign | Workers |
+
+E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Worker, about 30 browser sessions, under 2 browser hours and at most $10 extra. Estimated extra cost on the paid plan is nothing. **The owner approved this on 2026-12-03:** "yes, run them".
+
+[Results, 2026-12-03](../research/capture-engine/browser-run-experiments.md), using 12 sessions:
+
+- **E5, partly passed:** every protocol call tried was answered. Direct loopback requests were blocked, and three other private addresses returned 403 from an unidentified source. Rebinding, redirects, private names and subresources are untested.
+- **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
+- **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
+
+### 9.2 The first todos
+
+The experiments have todo files. Files for rows 1 onward are created as the experiments finish.
+
+| Order | Pull request | Proof |
+|---|---|---|
+| 0 | Run E1 to E4 on `spike/` branches, one results pull request each | A recorded result or the fallback |
+| 1 | pnpm workspace, `core` package, compiler, Biome, real `check-code` | `make ci` |
+| 2 | knip, jscpd, license check in the CI gate | A forbidden license fails |
+| 3 | Two-origin fixture server and first fixtures | Tests |
+| 4 | Offline opening with request, script and secret checks | Each planted fault fails |
+| 5 | Text, resource, layout and pixel checks | Correct files pass; each deletion fails |
+| 6 | Record and report types in `core` | Typecheck |
+| 7 | Serializer and verifier | Hostile cases from E2 |
+| 8 | Page walker and injected bundle | First fixture passes |
+| 9 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
+
+## 10. Risks and questions
+
+| Risk | Mitigation |
+|---|---|
+| Browser Run lacks a needed method | Calls tried in E5 work; retest frames in the Workers step |
+| Large pages exceed Workers memory | E4 early; stated size limits |
+| A server capture reaches a private network | Egress tests gate the Chrome and Workers steps |
+| Lower fidelity than SingleFile for a long time | Publish scores; compete on license, embedding and loss reports |
+| Copyleft reading weakens the license claim | Proposed safeguards in the source-reading decision; legal advice deferred |
+
+### The owner approved the plan on 2026-12-03
+
+The owner's words: "the plan is approved, we'll use a pnpm workspace, We may proceed with all 4". Our reading (the owner may correct it):
+
+- The design, tech stack, package split and gates are approved; gate values remain starting points to calibrate.
+- Dependencies may use MIT, ISC, BSD, Apache-2.0, 0BSD, CC0 and BlueOak licenses. Unlicense or MPL (Mozilla Public License) packages still need a yes.
+- WARC and WACZ web archive formats are deferred.
+- "All 4" accepts the design approval, the throwaway experiment code, the text and font defaults, and private newsletters before a public directory of publisher links.
+- Legal questions stay deferred, and the safeguards in the source-reading decision stay proposed.

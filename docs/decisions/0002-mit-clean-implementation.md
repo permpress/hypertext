@@ -4,6 +4,7 @@
 - **Date:** 2026-12-03
 - **Plan:** n/a
 - **Amended (2026-12-03):** the owner renamed the project from hypertext to packmein. Read "hypertext" below as packmein.
+- **Amended (2026-12-03):** reading copyleft source for ideas is now allowed; see [0003](0003-read-copyleft-source-for-ideas.md). The ban on copying stays.
 
 ## Context
 

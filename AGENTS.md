@@ -59,7 +59,7 @@ There are no source folders yet.
 
 ## Environment quirks, dated, with the reason
 
-- 2026-12-03, clean implementation: never copy or port code from SingleFile or any AGPL or GPL project, and do not read the source of `single-file-core`. The project is MIT ([ADR 0002](docs/decisions/0002-mit-clean-implementation.md)).
+- 2026-12-03, clean implementation: never copy or port code from SingleFile or any AGPL or GPL project, or add it as a dependency. Reading it for ideas is allowed. Proposed, not yet approved: notes stay in plain language, and code is written from notes and web standards ([ADR 0003](docs/decisions/0003-read-copyleft-source-for-ideas.md)).
 - 2026-12-03, public repo: everything committed here is public. Keep personal data, saved page copies, and private project names out.
 
 ## Run `make check` before every commit

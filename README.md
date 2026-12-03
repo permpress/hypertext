@@ -14,7 +14,7 @@ Save a web page, as rendered, into a single HTML file you can read offline.
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Everything written down lives in [docs/](docs/README.md).
 
-packmein is written from web standards and browser documentation. Please don't copy or port code from AGPL or GPL projects, including SingleFile, and don't add them as dependencies. [The decision record](docs/decisions/0002-mit-clean-implementation.md) explains why.
+packmein's code will be written from web standards, browser documentation and plain-language research notes. Please don't copy or port code from AGPL or GPL projects, including SingleFile, and don't add them as dependencies. The [license decision](docs/decisions/0002-mit-clean-implementation.md) and [source-reading decision](docs/decisions/0003-read-copyleft-source-for-ideas.md) explain why.
 
 ## License
 
