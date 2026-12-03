@@ -112,6 +112,19 @@ test(
   },
 )
 
+test('a negative delay and a cancelled animation do not break the read', BROWSER_TEST, async () => {
+  const head = `<style>
+    @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+    .early { animation: fade 1s -2s forwards }
+    .fading { transition: opacity 5s }</style>`
+  const body = `<p class="early">Early</p><p class="fading" id="gone">Cancelled</p><p>Plain</p>
+    <script>
+      const gone = document.getElementById('gone')
+      requestAnimationFrame(() => { gone.style.opacity = '0'; requestAnimationFrame(() => gone.remove()) })
+    </script>`
+  assert.deepEqual(await textOf(body, head), ['Early', 'Plain'])
+})
+
 test('a path that is no file fails', BROWSER_TEST, async () => {
   await assert.rejects(readSavedText(tmpdir()), /not a regular file/)
 })
