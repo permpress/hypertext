@@ -11,7 +11,7 @@ This guide is for the owner of the `@packmein` npm scope. Only the owner runs th
 
 We recommend `0.0.1` for the first publish, and the manifest holds that number. SemVer treats every `0.y.z` version as [initial development](https://semver.org/#spec-item-4) and suggests starting at `0.1.0`. Our opinion is to keep `0.1.0` for the first release that saves a page. To choose another number, change it in a pull request first.
 
-Run these after the manifest change is on `main`. `make ci` takes several minutes and needs Google Chrome.
+Run these after the manifest change is on `main`. First build and read the tarball, before you log in, so that no build runs while a token is stored. `make ci` takes several minutes and needs Google Chrome.
 
 ```sh
 git clone https://github.com/permpress/packmein.git packmein-release
@@ -19,19 +19,28 @@ cd packmein-release
 make doctor
 make ci
 cd packages/core
-pnpm pack --dry-run              # read the file list; uploads nothing
-pnpm login
-pnpm publish --access public
-pnpm logout                      # revokes the token that login stored
+pnpm pack --pack-destination ../../..    # builds; writes the tarball beside the clone
+cd ../..
+tar -tzf ../packmein-core-0.0.1.tgz      # the file list
+tar -xzOf ../packmein-core-0.0.1.tgz package/package.json
 ```
 
-The list should hold 11 files: `package.json`, `README.md`, `LICENSE`, two sources in `src/` and six built files in `dist/`.
+The list should hold 11 files under `package/`: `package.json`, `README.md`, `LICENSE`, two sources in `src/` and six built files in `dist/`. The manifest should show version `0.0.1` and public access. Then publish that file from the clone:
 
-**Publish with `pnpm`, not `npm publish`.** pnpm adds the repository's root `LICENSE` to the package ([pnpm publish](https://pnpm.io/cli/publish)). A local `npm pack` of the same folder left the license out.
+```sh
+pnpm login
+pnpm publish ../packmein-core-0.0.1.tgz --access public; pnpm logout
+```
 
-- Scoped packages are private unless published as public ([npm: scoped public packages](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages)). The flag repeats the manifest's `publishConfig`.
-- Publishing needs 2FA. pnpm prompts for a one-time password, or prints an address for approval in the browser ([pnpm publish](https://pnpm.io/cli/publish), [pnpm login](https://pnpm.io/cli/login)). [pnpm logout](https://pnpm.io/cli/logout) revokes the token.
-- pnpm refuses to publish unless the tree is clean, on `main` and up to date.
+**Log out after a failure too.** The `;` runs `pnpm logout` whether publishing succeeds or fails. After an interrupted command, run it yourself. [pnpm logout](https://pnpm.io/cli/logout) revokes the token.
+
+The pnpm documentation does not describe publishing a tarball in full, so the first two points come from the pnpm 12.23.0 source.
+
+- Publishing a tarball runs no build or other lifecycle script ([publish command](https://github.com/pnpm/pnpm/blob/v12.23.0/pnpm/crates/cli/src/cli_args/publish.rs)).
+- Git checks still apply to the folder you publish from. pnpm refuses unless that clone is clean, on `main` and up to date ([git checks](https://github.com/pnpm/pnpm/blob/v12.23.0/pnpm/crates/publish/src/git_checks.rs)). A tarball inside the clone would make it unclean.
+- Scoped packages are private unless published as public ([npm: scoped public packages](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages)). Without the flag, pnpm reads `publishConfig.access` from the manifest ([pnpm publish](https://pnpm.io/cli/publish)).
+- Publishing needs 2FA. pnpm prompts for a one-time password, or prints an address for approval in the browser ([pnpm publish](https://pnpm.io/cli/publish), [pnpm login](https://pnpm.io/cli/login)).
+- **Pack with `pnpm`, not `npm`.** pnpm adds the repository's root `LICENSE` to the package ([pnpm publish](https://pnpm.io/cli/publish)). A local `npm pack` of the same folder left the license out.
 
 Then check the result from an empty folder:
 
@@ -39,6 +48,12 @@ Then check the result from an empty folder:
 npm install @packmein/core@0.0.1
 node -e "import('@packmein/core').then((m) => console.log(m.ERROR_CODES))"
 ```
+
+Last, open a pull request that records the release, because these statements are now false:
+
+- the **Install** section of the root [README](../../README.md), which says that nothing is published;
+- "Nothing is released yet" under Releases in [CI and release](../agents/ci-and-release.md);
+- the opening of this guide, which says that nobody has run the publishing steps.
 
 ## Configure the trusted publisher when the release workflow is ready
 
@@ -60,21 +75,44 @@ On npmjs.com, open the settings of `@packmein/core`, find **Trusted Publisher** 
 
 After the first release from CI succeeds, open the package's **Settings**, then **Publishing access**. Select **Require two-factor authentication and disallow tokens** and save. Revoke any npm token you no longer need ([npm: publishing access](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification)).
 
-Each later package needs the same two stages: one publish by hand, because a trusted publisher needs an existing package, then its own configuration.
+Each later package needs the same two stages. Publish it once by hand, because the package must already exist before it can trust a publisher ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)). Then configure its own publisher.
 
 ## These points are unverified
 
 - Whether npm still lets you set up an authenticator app as a new second factor: the pages above mention only security keys.
 - How many trusted publishers a package may have. The trusted publishing page says up to 10, and the `npm trust` page says one.
 - Whether the post-publish install works at once. We have nothing published to try it on.
+- How publishing a tarball behaves in practice. We read the pnpm source and have published nothing.
+- What removing a whole package takes with it. We infer that its trusted publisher and settings go too.
 
-## Roll back by deprecating, or unpublishing within 72 hours
+## Roll back by deprecating the version and publishing a fixed one
 
-A published version number can never be used again, even after unpublishing. Within 72 hours you may unpublish if no public package depends on it. Later, [further conditions](https://docs.npmjs.com/policies/unpublish) apply. After removing every version, wait 24 hours before publishing the package again.
+A published version number can never be used again, even after unpublishing. So leave a bad version in place, fix the fault, and publish the next patch version, such as `0.0.2`. Raise the number in a pull request, then follow the publish steps with the new tarball name. Once the release workflow exists, release through it instead.
+
+Then deprecate the bad version, which stays installable with a warning ([npm: deprecating](https://docs.npmjs.com/deprecating-and-undeprecating-packages-or-package-versions)):
 
 ```sh
-npm deprecate @packmein/core@0.0.1 "Do not use: <reason>"   # keeps it installable, with a warning
-npm unpublish @packmein/core@0.0.1                           # removes it
+npm login
+npm deprecate @packmein/core@0.0.1 "Broken: use 0.0.2"; npm logout
 ```
 
-See [npm: deprecating](https://docs.npmjs.com/deprecating-and-undeprecating-packages-or-package-versions). To stop CI from publishing, delete the trusted publisher in the package's settings.
+`npm` needs its own login. It saves its token in `.npmrc` ([npm login](https://docs.npmjs.com/cli/v11/commands/npm-login)), while `pnpm` saves one in its own `auth.ini` ([pnpm login](https://pnpm.io/cli/login)). [npm logout](https://docs.npmjs.com/cli/v11/commands/npm-logout) ends the token's session.
+
+To stop CI from publishing, delete the trusted publisher in the package's settings.
+
+## Unpublish only to withdraw a leaked secret
+
+**Rotate the secret first, and do it even if unpublishing succeeds.** Anyone may already have downloaded the package. Within 72 hours you may unpublish if no public package depends on it. Later, [further conditions](https://docs.npmjs.com/policies/unpublish) apply.
+
+If you can, publish a fixed version first. Then this command removes the bad version and keeps the package:
+
+```sh
+npm login
+npm unpublish @packmein/core@0.0.1; npm logout
+```
+
+While `0.0.1` is the only version, npm refuses unless you add `--force` ([npm source](https://github.com/npm/cli/blob/latest/lib/commands/unpublish.js)). With `--force`, the registry removes the whole package ([npm unpublish](https://docs.npmjs.com/cli/v11/commands/npm-unpublish)):
+
+- expect to lose its trusted publisher and settings, and to configure them again;
+- you cannot publish the package again for 24 hours;
+- `0.0.1` stays used, so the next publish needs a new number.

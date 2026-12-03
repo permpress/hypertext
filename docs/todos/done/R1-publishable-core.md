@@ -94,4 +94,6 @@ The version of the first publish is the owner's choice; the guide recommends one
 - **Sources ship:** the source maps hold no source text and point at `src/`. `engines` stays at Node 24 or later, the tested floor.
 - **License:** `pnpm pack` adds the root `LICENSE`; a local `npm pack` of the package folder did not, so publishing uses `pnpm`.
 - **Tried by hand:** packing with network denied; type-checking a consumer of the tarball under `nodenext` and `bundler` resolution; running it on Node and Bun.
+- **After the first code review:** test helpers, benchmarks and fixtures under `src/` fail the check, and only `.ts` sources count. CI runs the code checks when a package README changes. `readPackages` moved to `scripts/read-packages.mjs`.
+- **Guide changes from that review:** the tarball is packed and read before login, then published as a file. The default rollback is a fixed version plus deprecation. Unpublishing is kept for a leaked secret.
 - **Still open:** nothing is published. The owner's steps are in the guide, with unverified points listed there. The release workflow is `R2`.
