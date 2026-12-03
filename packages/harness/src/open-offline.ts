@@ -57,13 +57,18 @@ interface PolicyIssue {
   blockedURL?: string
 }
 
-/** The signals of the browser run, as a finding names them. */
-export type BrowserSignal =
-  | 'sinkhole'
-  | 'browser request'
-  | 'browser script'
-  | 'browser page'
-  | 'content security policy'
+/**
+ * Where a finding of the browser run says it was seen. No finding of the static scan is at one of
+ * these.
+ */
+export const BROWSER_SIGNALS = [
+  'sinkhole',
+  'browser request',
+  'browser script',
+  'browser page',
+  'content security policy',
+] as const
+export type BrowserSignal = (typeof BROWSER_SIGNALS)[number]
 
 const browserFinding = (
   where: BrowserSignal,

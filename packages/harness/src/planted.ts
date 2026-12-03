@@ -13,12 +13,17 @@ const attributeValue = (text: string): string =>
 export const frame = (document: string): string =>
   `<iframe sandbox="" srcdoc="${attributeValue(document)}"></iframe>`
 
+// Not a real credential: tests plant it, and the fault list holds it, for the checks to find.
+export const PLANTED_SECRET = 'FAKE-SECRET-not-a-password'
+
+export const shadowTemplate = (content: string, mode: 'open' | 'closed' = 'open'): string =>
+  `<div><template shadowrootmode="${mode}">${content}</template></div>`
+
 /** The places a fault is planted in; each wraps the HTML of a fault in a whole document. */
 export const POSITIONS = {
   'at the top': (fault: string) => shell(fault),
   'in a frame': (fault: string) => shell(frame(shell(fault))),
-  'in a shadow template': (fault: string) =>
-    shell(`<div><template shadowrootmode="open">${fault}</template></div>`),
+  'in a shadow template': (fault: string) => shell(shadowTemplate(fault)),
 }
 
 export interface PlantedFault {

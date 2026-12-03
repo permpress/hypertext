@@ -2,11 +2,17 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { frame, loadPlantedFaults, POSITIONS, shell } from '../src/planted.ts'
+import {
+  frame,
+  loadPlantedFaults,
+  PLANTED_SECRET,
+  POSITIONS,
+  shadowTemplate,
+  shell,
+} from '../src/planted.ts'
 import { type Finding, scanFile } from '../src/scan.ts'
 
-// Not a real credential: tests plant it and expect the scan to find it.
-const SECRETS = ['FAKE-SECRET-not-a-password']
+const SECRETS = [PLANTED_SECRET]
 const files = new URL('../files/', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, files))
 const scan = (html: string) => scanFile(Buffer.from(html), SECRETS)
@@ -150,7 +156,7 @@ test('a frame may not use a bare fragment in an address attribute', () => {
   assert.deepEqual(scan(shell(frame(shell(link('about:srcdoc#t'))))), [])
   const faults = [
     link('#t'),
-    `<div><template shadowrootmode="open">${link('#t')}</template></div>`,
+    shadowTemplate(link('#t')),
     '<svg><a xlink:href=" #t">x</a></svg>',
     '<math><mi href="#t">x</mi></math>',
     '<img src="#t">',
