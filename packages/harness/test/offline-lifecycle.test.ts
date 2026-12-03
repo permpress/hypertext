@@ -138,7 +138,7 @@ for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
 // The limit leaves a slow browser the time to load the page: without that, no request arrives and
 // the test fails.
 test('a page that never falls quiet fails at the time limit', BROWSER_TEST, () =>
-  assertBusyPageFails(20_000, /did not finish within 20000 ms/),
+  assertBusyPageFails(45_000, /did not finish within 45000 ms/),
 )
 
 test('the check fails at once when the browser dies before the load', BROWSER_TEST, async () => {

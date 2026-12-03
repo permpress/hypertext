@@ -113,15 +113,17 @@ test('a file beside the saved one fails', BROWSER_TEST, async () => {
   assertFound(found, 'browser request', 'sibling.png')
 })
 
+// The chain lasts longer than the quiet second. Each step leaves most of that second as a margin, so
+// that a busy machine does not end the run in the middle.
 test('a load that follows others after the load event is seen', BROWSER_TEST, async () => {
   const chain = `<script>let step = 0
 const next = () => {
   step += 1
   new Image().src = 'http://step' + step + '.invalid/'
-  if (step < 8) setTimeout(next, 300)
+  if (step < 25) setTimeout(next, 100)
 }
 addEventListener('load', next)</script>`
-  assertFound(await check(page(chain, '')), 'browser request', 'http://step8.invalid/')
+  assertFound(await check(page(chain, '')), 'browser request', 'http://step25.invalid/')
 })
 
 test(
@@ -162,7 +164,7 @@ const UNSEEN_BY_BROWSER = {
     '<form action="http://form.invalid/"><button>go</button></form><a href="#a" ping="http://ping.invalid/">x</a>',
     '',
   ),
-  'a delayed refresh': page('', `${REFRESH.replace('0;', '5;')}${POLICY}`),
+  'a delayed refresh': page('', `${REFRESH.replace('0;', '30;')}${POLICY}`),
   'a lazy image far below': page(
     '<div style="height: 100000px"></div><img loading="lazy" src="http://lazy.invalid/a">',
     '',

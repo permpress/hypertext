@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { withIsolatedChrome } from '../src/chrome.ts'
-import { watchPage } from '../src/open-offline.ts'
+import { checkOffline, watchPage } from '../src/open-offline.ts'
 import { PLANTED_SECRET, shadowTemplate } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
 import { startSinkhole } from '../src/sinkhole.ts'
@@ -120,6 +120,17 @@ for (const [place, html] of Object.entries(REQUESTED_SECRETS)) {
 }
 
 test(
+  'the browser run finds a secret in the name of a host it connects to',
+  BROWSER_TEST,
+  async () => {
+    // A host name reaches the proxy in lower case, so the secret is written that way.
+    const secret = 'made-up-host-secret'
+    const hint = `<link rel="preconnect" href="https://${secret}.invalid">`
+    assertFound(await check(page(hint, ''), { secrets: [secret] }), 'sinkhole', 'secret 1')
+  },
+)
+
+test(
   'what the scan alone sees and what the browser alone sees are both returned',
   BROWSER_TEST,
   async () => {
@@ -133,6 +144,14 @@ test(
     assertFound(found, 'browser page', 'secret 1')
   },
 )
+
+test('the ISO-2022-JP file fails the check for its encoding', BROWSER_TEST, async () => {
+  const found = await checkOffline(saved('faulty/unreadable.iso-2022-jp.html'))
+  assert.ok(
+    found.some(({ detail }) => detail === 'declared encoding iso-2022-jp'),
+    JSON.stringify(found),
+  )
+})
 
 // The scan fails this file for its declared encoding alone, so only the browser shows that the
 // handler is one.
