@@ -2,7 +2,7 @@
 
 Save a web page, as rendered, into a single HTML file you can read offline.
 
-**Status: early design. Only the error types exist, and nothing saves a page yet.**
+**Status: early design. In the engine only the error types exist, and nothing saves a page yet.**
 
 ## Goals
 
@@ -24,11 +24,11 @@ bun add @packmein/core
 
 ## Runtime support: no runtime can save a page yet
 
-Web pages, Node, Bun and Cloudflare Workers are all targets. As of December 2026, tests cover only the error types, on Node and Bun.
+Web pages, Node, Bun and Cloudflare Workers are all targets. As of December 2026, the engine is only its error types, tested on Node and Bun.
 
 | Runtime | `@packmein/core` today | Main packages planned for saving pages |
 |---|---|---|
-| Node, 24 or later required | Source and built package tested on Node 24 | `@packmein/node` and the command line, `@packmein/cli` |
+| Node, 24 or later required | Source tested and built package import-checked, on Node 24 | `@packmein/node` and the command line, `@packmein/cli` |
 | Bun | Source tested; the built package is not | The same two |
 | Web page | Not tested in a browser | `@packmein/browser`; an extension later |
 | Cloudflare Workers | Not tested | `@packmein/workers` |
