@@ -187,9 +187,12 @@ function trimAddress(value: string): string {
   return trimEnd(text.slice(start), isSpaceOrControl)
 }
 
+/** An address cut to a length that a finding can carry. */
+export const shortAddress = (address: string): string => address.slice(0, 200)
+
 function refuseAddress(address: string, context: Context): void {
   const script = /^(javascript|vbscript):/i.test(address)
-  report(context, script ? 'script' : 'load', `address not allowed: ${address.slice(0, 80)}`)
+  report(context, script ? 'script' : 'load', `address not allowed: ${shortAddress(address)}`)
 }
 
 /** Reports an address attribute that is a bare fragment in a frame; true when it did. */
@@ -198,7 +201,7 @@ function reportFrameFragment(value: string, context: Context): boolean {
   // WebKit resolves a bare fragment link in a frame against the parent file, and loads that file.
   // Every address attribute is held to the same rule, to be safe.
   const isBareInFrame = context.document.framed && address.startsWith('#')
-  if (isBareInFrame) report(context, 'load', `bare fragment in a frame: ${address.slice(0, 80)}`)
+  if (isBareInFrame) report(context, 'load', `bare fragment in a frame: ${shortAddress(address)}`)
   return isBareInFrame
 }
 

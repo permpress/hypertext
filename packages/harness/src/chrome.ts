@@ -74,8 +74,8 @@ export interface DevToolsEvent {
 }
 
 export interface DevTools {
-  /** Sends one command and resolves with its result. */
-  send(method: string, params?: object, sessionId?: string): Promise<unknown>
+  /** Sends one command and resolves with its result, which the caller names the shape of. */
+  send<Result = unknown>(method: string, params?: object, sessionId?: string): Promise<Result>
   listen(listener: (event: DevToolsEvent) => void): void
 }
 
@@ -135,12 +135,12 @@ function connect(browser: ChildProcess): DevTools {
   })
 
   return {
-    send(method, params = {}, sessionId) {
-      if (failure) return Promise.reject(failure)
+    send<Result>(method: string, params: object = {}, sessionId?: string) {
+      if (failure) return Promise.reject<Result>(failure)
       sent += 1
       const id = sent
-      return new Promise((resolve, reject) => {
-        waiting.set(id, { resolve, reject })
+      return new Promise<Result>((resolve, reject) => {
+        waiting.set(id, { resolve: (result) => resolve(result as Result), reject })
         commands.write(`${JSON.stringify({ id, method, params, sessionId })}\0`)
       })
     },
@@ -188,7 +188,7 @@ async function launch(profile: string, proxyPort: number): Promise<ChildProcess>
   })
 }
 
-async function within<T>(timeLimitMs: number, work: Promise<T>): Promise<T> {
+async function withTimeLimit<T>(timeLimitMs: number, work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const expiry = new Promise<never>((_, reject) => {
     const error = new Error(`the browser did not finish within ${timeLimitMs} ms`)
@@ -201,19 +201,26 @@ async function within<T>(timeLimitMs: number, work: Promise<T>): Promise<T> {
   }
 }
 
+export interface IsolatedChromeOptions {
+  proxyPort: number
+  timeLimitMs: number
+  /** The folder that holds the temporary profile; the system's temporary folder if left out. */
+  tempRoot?: string | undefined
+}
+
 /**
  * Runs `use` against a new browser that can connect only to the proxy at `proxyPort`. The browser,
  * its processes and its profile are gone when this settles, also after an error or the time limit.
  */
 export async function withIsolatedChrome<T>(
-  { proxyPort, timeLimitMs }: { proxyPort: number; timeLimitMs: number },
+  { proxyPort, timeLimitMs, tempRoot = tmpdir() }: IsolatedChromeOptions,
   use: (devTools: DevTools) => Promise<T>,
 ): Promise<T> {
-  const profile = await mkdtemp(join(tmpdir(), 'packmein-chrome-'))
+  const profile = await mkdtemp(join(tempRoot, 'packmein-chrome-'))
   let browser: ChildProcess | undefined
   try {
     browser = await launch(profile, proxyPort)
-    return await within(timeLimitMs, use(connect(browser)))
+    return await withTimeLimit(timeLimitMs, use(connect(browser)))
   } finally {
     try {
       if (browser) await stop(browser)

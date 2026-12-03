@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
-import type { Finding } from './scan.ts'
+import { type Finding, shortAddress } from './scan.ts'
 import { startSinkhole } from './sinkhole.ts'
 
 // What a file starts after its load event, such as a refresh without delay, gets this long.
@@ -28,19 +28,26 @@ interface PolicyIssue {
   blockedURL?: string
 }
 
-const load = (where: string, detail: string): Finding => ({ kind: 'load', where, detail })
+/** The three signals of the browser run, as a finding names them. */
+export type BrowserSignal = 'sinkhole' | 'browser request' | 'content security policy'
+
+const loadFinding = (where: BrowserSignal, detail: string): Finding => ({
+  kind: 'load',
+  where,
+  detail,
+})
 
 function requestFindings({ requestId, request }: RequestSent, navigation: string): Finding[] {
   // The request for the file itself carries the identifier of the navigation that asked for it.
   if (requestId === navigation || EMBEDDED.test(request.url)) return []
-  return [load('browser request', `requested ${request.url.slice(0, 200)}`)]
+  return [loadFinding('browser request', `requested ${shortAddress(request.url)}`)]
 }
 
 function policyFindings({ issue }: IssueAdded): Finding[] {
   const policy = issue.details.contentSecurityPolicyIssueDetails
   if (!policy?.blockedURL || EMBEDDED.test(policy.blockedURL)) return []
-  const detail = `${policy.violatedDirective} blocked ${policy.blockedURL.slice(0, 200)}`
-  return [load('content security policy', detail)]
+  const detail = `${policy.violatedDirective} blocked ${shortAddress(policy.blockedURL)}`
+  return [loadFinding('content security policy', detail)]
 }
 
 function eventFindings({ method, params }: DevToolsEvent, navigation: string): Finding[] {
@@ -51,13 +58,13 @@ function eventFindings({ method, params }: DevToolsEvent, navigation: string): F
 }
 
 async function watchPage(devTools: DevTools, url: string): Promise<Finding[]> {
-  const { targetId } = (await devTools.send('Target.createTarget', { url: 'about:blank' })) as {
-    targetId: string
-  }
-  const { sessionId } = (await devTools.send('Target.attachToTarget', {
+  const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
+    url: 'about:blank',
+  })
+  const { sessionId } = await devTools.send<{ sessionId: string }>('Target.attachToTarget', {
     targetId,
     flatten: true,
-  })) as { sessionId: string }
+  })
   for (const domain of ['Page', 'Network', 'Audits'])
     await devTools.send(`${domain}.enable`, {}, sessionId)
   const events: DevToolsEvent[] = []
@@ -67,14 +74,21 @@ async function watchPage(devTools: DevTools, url: string): Promise<Finding[]> {
       if (event.method === 'Page.loadEventFired') done()
     })
   })
-  const { loaderId, errorText } = (await devTools.send('Page.navigate', { url }, sessionId)) as {
-    loaderId: string
-    errorText?: string
-  }
+  const { loaderId, errorText } = await devTools.send<{ loaderId: string; errorText?: string }>(
+    'Page.navigate',
+    { url },
+    sessionId,
+  )
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await loaded
   await sleep(SETTLE_MS)
   return events.flatMap((event) => eventFindings(event, loaderId))
+}
+
+export interface CheckOptions {
+  timeLimitMs?: number
+  /** The folder that holds the browser's temporary profile. */
+  tempRoot?: string
 }
 
 /**
@@ -85,15 +99,16 @@ async function watchPage(devTools: DevTools, url: string): Promise<Finding[]> {
  */
 export async function checkOffline(
   path: string,
-  { timeLimitMs = TIME_LIMIT_MS } = {},
+  { timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions = {},
 ): Promise<Finding[]> {
   const url = pathToFileURL(resolve(path)).href
   const sinkhole = await startSinkhole()
   try {
-    const seen = await withIsolatedChrome({ proxyPort: sinkhole.port, timeLimitMs }, (devTools) =>
-      watchPage(devTools, url),
-    )
-    const connections = sinkhole.attempts().map((to) => load('sinkhole', `connection to ${to}`))
+    const browser = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
+    const seen = await withIsolatedChrome(browser, (devTools) => watchPage(devTools, url))
+    const connections = sinkhole
+      .attempts()
+      .map((to) => loadFinding('sinkhole', `connection to ${to}`))
     return [...connections, ...seen]
   } finally {
     await sinkhole.close()

@@ -57,13 +57,13 @@ export async function startSinkhole(): Promise<Sinkhole> {
   const open = new Set<Socket>()
   const server = createServer((socket) => {
     // Counted on arrival, so a connection that never names a destination is not lost.
-    const number = attempts.push('a connection that named no destination') - 1
+    const attemptIndex = attempts.push('a connection that named no destination') - 1
     open.add(socket)
     socket.on('close', () => open.delete(socket))
     // A browser that is killed resets its connections; the attempt is already counted.
     socket.on('error', () => socket.destroy())
     answer(socket, (target) => {
-      attempts[number] = target
+      attempts[attemptIndex] = target
     })
   })
   await new Promise<void>((resolve, reject) => {

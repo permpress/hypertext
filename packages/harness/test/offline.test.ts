@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { checkOffline } from '../src/open-offline.ts'
+import { type BrowserSignal, type CheckOptions, checkOffline } from '../src/open-offline.ts'
 import type { Finding } from '../src/scan.ts'
 
 const BROWSER = { timeout: 120_000 }
@@ -30,14 +30,14 @@ before(async () => {
 after(() => rm(scratch, { recursive: true, force: true }))
 
 let written = 0
-async function check(html: string, options?: { timeLimitMs: number }): Promise<Finding[]> {
+async function check(html: string, options?: CheckOptions): Promise<Finding[]> {
   written += 1
   const path = join(scratch, `${written}.html`)
   await writeFile(path, html)
   return checkOffline(path, options)
 }
 
-function assertFound(found: Finding[], where: string, detail: string): void {
+function assertFound(found: Finding[], where: BrowserSignal, detail: string): void {
   assert.ok(
     found.some((finding) => finding.where === where && finding.detail.includes(detail)),
     `no finding at "${where}" about "${detail}" in ${JSON.stringify(found)}`,
@@ -83,9 +83,9 @@ test('a correct file with ordinary links passes', BROWSER, async () => {
   assert.deepEqual(await checkOffline(saved('correct/page.html')), [])
 })
 
-for (const [position, plant] of Object.entries({ 'at the top': page, 'in a frame': framed })) {
+for (const [position, pageWith] of Object.entries({ 'at the top': page, 'in a frame': framed })) {
   test(`a remote image that the policy blocks fails ${position}`, BROWSER, async () => {
-    const found = await check(plant('<img src="http://blocked.invalid/a.png">'))
+    const found = await check(pageWith('<img src="http://blocked.invalid/a.png">'))
     assertFound(found, 'content security policy', 'img-src blocked http://blocked.invalid/a.png')
     assertFound(found, 'browser request', 'http://blocked.invalid/a.png')
     assert.deepEqual(
@@ -95,12 +95,12 @@ for (const [position, plant] of Object.entries({ 'at the top': page, 'in a frame
   })
 
   test(`a bare preconnect fails ${position}`, BROWSER, async () => {
-    const found = await check(plant('<link rel="preconnect" href="https://early.invalid">'))
+    const found = await check(pageWith('<link rel="preconnect" href="https://early.invalid">'))
     assertFound(found, 'sinkhole', 'early.invalid:443')
   })
 
   test(`a remote srcset fails ${position}`, BROWSER, async () => {
-    const found = await check(plant('<img srcset="http://set.invalid/b.png 1x">'))
+    const found = await check(pageWith('<img srcset="http://set.invalid/b.png 1x">'))
     assertFound(found, 'browser request', 'http://set.invalid/b.png')
   })
 }
@@ -137,17 +137,10 @@ const processesNaming = (folder: string) =>
     .filter((command) => command.includes(folder))
 
 /** Runs `use` with a new folder for temporary files, then expects it empty and no process on it. */
-async function leavesNothingBehind(use: () => Promise<void>): Promise<void> {
+async function leavesNothingBehind(use: (tempRoot: string) => Promise<void>): Promise<void> {
   // Chrome puts a socket under this folder, and Linux limits the length of a socket's path.
   const folder = await mkdtemp(join(tmpdir(), 'pm-'))
-  const usual = process.env.TMPDIR
-  process.env.TMPDIR = folder
-  try {
-    await use()
-  } finally {
-    if (usual === undefined) delete process.env.TMPDIR
-    else process.env.TMPDIR = usual
-  }
+  await use(folder)
   assert.deepEqual(await readdir(folder), [])
   assert.deepEqual(processesNaming(folder), [])
   await rm(folder, { recursive: true })
@@ -155,13 +148,16 @@ async function leavesNothingBehind(use: () => Promise<void>): Promise<void> {
 
 test('a browser that stops answering fails in time and leaves nothing', BROWSER, async () => {
   const endless = page('<script>for (;;) {}</script>', '')
-  await leavesNothingBehind(() =>
-    assert.rejects(check(endless, { timeLimitMs: 5000 }), /did not finish within 5000 ms/),
+  await leavesNothingBehind((tempRoot) =>
+    assert.rejects(
+      check(endless, { timeLimitMs: 5000, tempRoot }),
+      /did not finish within 5000 ms/,
+    ),
   )
 })
 
 test('a file that cannot be opened fails and leaves nothing', BROWSER, async () => {
-  await leavesNothingBehind(() =>
-    assert.rejects(checkOffline(join(scratch, 'absent.html')), /could not open/),
+  await leavesNothingBehind((tempRoot) =>
+    assert.rejects(checkOffline(join(scratch, 'absent.html'), { tempRoot }), /could not open/),
   )
 })
