@@ -1,8 +1,6 @@
 // Every remote host here ends in ".invalid", which never resolves, and the browser under test can
 // connect only to the sinkhole.
 import assert from 'node:assert/strict'
-import { createSocket } from 'node:dgram'
-import { type AddressInfo, createServer } from 'node:net'
 import { test } from 'node:test'
 import { checkOffline } from '../src/open-offline.ts'
 import { shadowTemplate } from '../src/planted.ts'
@@ -17,6 +15,7 @@ import {
   SECRETS,
   saved,
   scratchPages,
+  withForbiddenListeners,
 } from './offline-helpers.ts'
 
 const { check } = scratchPages()
@@ -25,43 +24,10 @@ test(
   'the browser sends nothing past the sinkhole, whatever a file tries',
   BROWSER_TEST,
   async () => {
-    const reached: string[] = []
-    const web = createServer((socket) => {
-      reached.push('TCP')
-      socket.destroy()
+    await withForbiddenListeners(async ({ markup, destinations }) => {
+      const found = await check(page(markup, ''))
+      for (const to of destinations) assertFound(found, 'sinkhole', to)
     })
-    const datagrams = createSocket('udp4').on('message', () => reached.push('UDP'))
-    await new Promise<void>((done) => web.listen(0, '127.0.0.1', done))
-    await new Promise<void>((done) => datagrams.bind(0, '127.0.0.1', done))
-    try {
-      const { port } = web.address() as AddressInfo
-      const udpPort = datagrams.address().port
-      const found = await check(
-        page(
-          `<img src="http://127.0.0.1:${port}/a"><img src="http://localhost:${port}/b">
-<script>
-fetch('http://fetch.invalid/').catch(() => {})
-new WebSocket('ws://socket.invalid/')
-new WebTransport('https://127.0.0.1:${udpPort}/').ready.catch(() => {})
-const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udpPort}' }] })
-peer.createDataChannel('d')
-peer.createOffer().then((offer) => peer.setLocalDescription(offer))
-</script>`,
-          '',
-        ),
-      )
-      assert.deepEqual(reached, [])
-      for (const to of [
-        `127.0.0.1:${port}`,
-        `localhost:${port}`,
-        'fetch.invalid',
-        'socket.invalid',
-      ])
-        assertFound(found, 'sinkhole', to)
-    } finally {
-      web.close()
-      datagrams.close()
-    }
   },
 )
 
