@@ -22,4 +22,4 @@
 
 ## Releases
 
-Nothing is released yet. Suggested for when it is: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
+Nothing is released yet. Releases will be automatic when the project reaches that stage (owner, 2026-12-03: "We'll also set up the releases to be automatic when we get to that stage"). Suggested for then: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
