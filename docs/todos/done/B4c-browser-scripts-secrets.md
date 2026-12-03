@@ -85,7 +85,7 @@ A script that waits for a click runs only if the harness sends one. The E2 and E
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
 - [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -95,11 +95,11 @@ A script that waits for a click runs only if the harness sends one. The E2 and E
 
 - **Built:** `checkOffline(path, { secrets })` returns the findings of the browser run and of `scanFile`. It refuses an empty secret before it starts a browser.
 - **Scripts:** the Chrome debugger reports each script that Chrome compiles or fails to parse. A script that the file's policy blocks is never compiled, so only the policy finding names it.
-- **Chrome's own scripts:** the error page that replaces a failed navigation runs scripts. The check drops those by the address of what holds them, which a script cannot rename, and drops scripts from isolated worlds.
-- **Secrets:** a snapshot of the page, taken once it is quiet, is searched. It holds attributes, input values, frames, closed shadow roots and the text that CSS generates. Request addresses, headers and bodies, socket addresses and sinkhole destinations are searched too. A body that a request's event leaves out, such as a blob, is asked for, and one that cannot be had is a finding.
+- **Chrome's own scripts:** the error page that replaces a failed navigation runs scripts. The check drops a script from an isolated world, and one whose holding address is the error page's. A file's script cannot rename that address.
+- **Secrets:** a snapshot of the page, taken once it is quiet, is searched. It holds attributes, input values, frames, closed shadow roots and the text that CSS generates. Request addresses, headers and bodies, socket addresses and sinkhole destinations are searched too. The check asks Chrome for a body that a request's event leaves out, such as a blob. A body it cannot fetch is a finding.
 - **Back to front:** each document's joined text is also searched from its end, which finds a bidirectional override over the whole secret and a reversed row of single letters.
 - **Builder:** the planting positions and the reading of `planted.json` moved to `src/planted.ts`.
-- **Tests:** a planted fault is opened only in positions where a test asserts the signals that Chrome shows, none included. The scan's own tests cover every fault in every position, and one test shows that both kinds of finding are returned.
+- **Tests:** a planted fault is opened only in positions where a test asserts what Chrome shows, including positions where it shows nothing. The scan's own tests cover every fault in every position, and one test shows that both kinds of finding are returned.
 - **Runtimes:** Node runs the browser tests, with test files in parallel. Bun skips them except one, which starts Chrome through its pipes.
 - **No dependency added.**
 
@@ -125,6 +125,8 @@ The static scan fails every row. The `noscript` row agrees with E4's untried rea
 
 ### Package tests now run about three times faster on Node
 
+The first review's fixes opened fewer pages and split the browser tests into files that run in parallel. Bun also stopped running most of them.
+
 | Package tests | Before the first review | After its fixes |
 |---|---|---|
 | Node, macOS | 385 to 442 s | 115 s |
@@ -140,15 +142,15 @@ The Ubuntu `code` job fell from 10 minutes 5 seconds, with Chrome 158.0.8127.88,
 - The browser's secret search reads `data:` addresses as written, so a secret in base64 data is left to the scan. The snapshot also lacks template content and CSS that applies to nothing.
 - The page is searched once, after it falls quiet. Content that was removed earlier is missed.
 - A navigation after the load replaces the page before the search. In a one-off probe, a refresh to `about:blank` hid a secret that CSS had put together; the scan still failed the refresh tag.
-- Text that is reordered on screen is found only as above. Bidirectional controls over parts of a secret, CSS `order`, positioning and a reversed row of longer pieces all hide it from the search.
+- The search finds reordered text only when a document's whole joined text reads back to front. Bidirectional controls over parts of a secret, CSS `order`, positioning and a reversed row of longer pieces all hide it from the search.
 - In a one-off probe, the event of a request with a stream as its body named no body, so none is asked for.
 - Scripts in workers and new windows are not watched; the script that starts one is reported.
 - Whether a correct file renders was still not checked.
 
 ### Deviations and reviews
 
-- **Planted faults:** not every fault is opened in every position. 48 faults in three positions make 144 pages, and Chrome opens 55 of them, from the 20 faults of which a test asserts signals. The scan's tests cover all 144. The test that opened every file in `files/faulty/` is gone; its two files, the ISO-2022-JP file included, now each go through `checkOffline` in a test of their own.
-- **Size:** about 1,100 added and 450 removed lines, much of them tests moved between files. The change is far past size M and the limit of about 400, and the todo was not split.
+- **Planted faults:** not every fault is opened in every position. 48 faults in three positions make 144 pages, and Chrome opens 55 of them, from the 20 faults of which a test asserts signals. The scan's tests cover all 144. The test that opened every file in `files/faulty/` is gone. Each of its two files, one of them the ISO-2022-JP file, now goes through `checkOffline` in its own test.
+- **Size:** about 1,100 added and 450 removed lines, many of them tests moved between files. The change is far past size M and the limit of about 400, and the todo was not split.
 - **Files:** no file for the browser run alone was added; those cases are written in the `offline*.test.ts` files. The two corrected inputs are the changes under `files/`.
 - **Interface:** `watchPage` now returns the findings with the texts to search, and `BROWSER_SIGNALS` lists where the browser run's findings are.
-- **Reviews:** a first `/code-review high` with Opus, a `/write-readable-code` review and a second, medium `/code-review` have run, and later commits fix their findings. The readability reader also raised a possible bug: a request reported during the last commands went without its left-out body. It was real and is fixed. The second code review found among other things that losing the page while a body was awaited let the check resolve; it now throws. No third code review follows. `/writing-review` has not yet run.
+- **Reviews:** a first `/code-review high` with Opus, a `/write-readable-code` review and a second, medium `/code-review` have run, and later commits fix their findings. The readability reader also raised a possible bug: a request reported during the last commands went without its left-out body. It was real and is fixed. The second code review found among other things that losing the page while a body was awaited let the check resolve; it now throws. No third code review follows. `/writing-review` then tightened this record and the command notes.
