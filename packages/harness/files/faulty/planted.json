@@ -41,5 +41,8 @@
   "secret in an attribute": ["secret", "secret 1", "<input type='hidden' value='&#70;AKE-SECRET-not-a-password'>"],
   "secret percent-encoded in an address": ["secret", "secret 1", "<a href='https://example.invalid/?t=FAKE%252DSECRET%252Dnot%252Da%252Dpassword'>x</a>"],
   "secret in embedded data": ["secret", "secret 1", "<img src='data:image/png;base64,RkFLRS1TRUNSRVQtbm90LWEtcGFzc3dvcmQ='>"],
-  "secret in css escapes": ["secret", "secret 1", "<style>p::after { content: '\\46 AKE-SECRET-not-a-password' }</style>"]
+  "secret in css escapes": ["secret", "secret 1", "<style>p::after { content: '\\46 AKE-SECRET-not-a-password' }</style>"],
+  "encoding declared on a stylesheet link": ["unreadable", "charset", "<link rel='stylesheet' charset='shift_jis' href='data:text/css,p%7Bcolor%3Ateal%7D'>"],
+  "secret split between css strings": ["secret", "secret 1", "<style>p::after { content: 'FAKE-SECRET' /* */ '-not-a-password' }</style>"],
+  "secret percent-encoded six times": ["secret", "secret 1", "<a href='#a' title='FAKE%25252525252DSECRET%25252525252Dnot%25252525252Da%25252525252Dpassword'>x</a>"]
 }

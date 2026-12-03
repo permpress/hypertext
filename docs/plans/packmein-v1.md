@@ -62,6 +62,7 @@ As of December 2026, in our view:
 | D16 | The stricter page-writing rules from E1 and E2 apply | "recommendations are good" |
 | D17 | "Cookies off" means no cookie is sent or stored, in a browser packmein starts; elsewhere it is unsupported | "recommendations are good" |
 | D18 | Binary data travels in bounded chunks outside records; Workers size limits stay provisional | "recommendations are good" |
+| D19 | How are releases performed? Our reading, which the owner may correct: CI publishes each release with no per-release approval, and staged publishing is dropped | "the pipeline will perform releases" |
 
 D15 to D18 answer four questions asked after the experiments; section 9.3 records each. D14 is taken by an open pull request.
 
@@ -204,7 +205,7 @@ Versions are those read in December 2026; recheck them when work starts.
 | Command-line arguments | `util.parseArgs` | commander |
 | Repository | One pnpm workspace holding every package | |
 | Checks | knip, jscpd, a license allow-list | |
-| Release | CI [publishes automatically](../agents/ci-and-release.md) through npm trusted publishing, with Changesets and one shared version; the owner first publishes each package | Independent versions |
+| Release | CI [publishes automatically](../agents/ci-and-release.md) with no per-release approval (our reading of D19), through npm trusted publishing, with Changesets and one shared version. The owner first publishes each package by hand, which trusted publishing needs | Independent versions |
 
 ### Packages split by runtime and dependency
 

@@ -55,7 +55,7 @@ for (const [name, [kind, detail, fragment]] of Object.entries(planted)) {
 
 test('every faulty file fails for the reason in its name', () => {
   const details: Record<string, string> = {
-    'load.reference-before-policy.html': 'address not allowed',
+    'load.remote-stylesheet.html': 'address not allowed',
     'unreadable.iso-2022-jp.html': 'declared encoding iso-2022-jp',
   }
   const names = readdirSync(new URL('faulty/', files)).filter((name) => name.endsWith('.html'))
@@ -84,6 +84,52 @@ test('input the scan cannot read is a finding', () => {
   for (let depth = 0; depth < 10; depth++)
     nested = `<iframe sandbox="" srcdoc="${attributeValue(nested)}"></iframe>`
   assertReason(scan(shell(nested)), 'unreadable', 'nested too deeply')
+})
+
+test('CSS that never ends is reported without delay', () => {
+  const long = 'a'.repeat(5000)
+  for (const open of [`content:"${long}\n`, `content:'${long}`, `content:"${'\\a'.repeat(2500)}\n`])
+    assertReason(scan(shell(`<style>p{${open}</style>`)), 'unreadable', 'CSS that cannot be read')
+  const spaces = ' '.repeat(100_000)
+  for (const open of [long, spaces, '\\41 '.repeat(1000), `${'\\411111'.repeat(700)} x`])
+    assertReason(scan(shell(`<style>p{background:url(${open}</style>`)), 'unreadable', 'url()')
+})
+
+test('a document declares its encoding once', () => {
+  assertReason(scan(shell('<meta charset="utf-8">')), 'unreadable', 'charset')
+})
+
+test('a secret encoded more often than the scan decodes is not passed', () => {
+  const deep = `<p title="%${'25'.repeat(100)}41">x</p>`
+  assertReason(scan(shell(deep)), 'unreadable', 'percent-encoded too many times')
+})
+
+const LOOKUPS_OFF = '<meta http-equiv="x-dns-prefetch-control" content="off">'
+const page = (head: string, body: string) => shell(body).replace('</head>', `${head}</head>`)
+const frame = (inner: string) => `<iframe sandbox="" srcdoc="${attributeValue(inner)}"></iframe>`
+
+test('a frame may not link to a bare fragment', () => {
+  const link = (address: string) => `<p id="t"><a href="${address}">x</a></p>`
+  assert.deepEqual(scan(shell(link('#t'))), [])
+  assert.deepEqual(scan(shell(frame(shell(link('about:srcdoc#t'))))), [])
+  const shadowed = `<div><template shadowrootmode="open">${link('#t')}</template></div>`
+  for (const inner of [link('#t'), shadowed, '<svg><a xlink:href=" #t">x</a></svg>'])
+    assertReason(scan(shell(frame(shell(inner)))), 'load', 'bare fragment link in a frame')
+})
+
+test('a document with web links turns name lookups off in its head', () => {
+  const web = '<a href="https://example.invalid/">x</a>'
+  assert.deepEqual(scan(page(LOOKUPS_OFF, web)), [])
+  assert.deepEqual(scan(page(LOOKUPS_OFF, frame(page(LOOKUPS_OFF, web)))), [])
+  const without = [
+    shell(web),
+    shell(web.replace('https:', 'HTTP:')),
+    page(LOOKUPS_OFF, frame(shell(web))),
+    page('', LOOKUPS_OFF + web),
+    page(`x${LOOKUPS_OFF}`, web),
+    page(`<template>${LOOKUPS_OFF}</template>`, web),
+  ]
+  for (const html of without) assertReason(scan(html), 'load', 'name lookups')
 })
 
 test('an empty secret is refused', () => {
