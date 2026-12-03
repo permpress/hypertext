@@ -41,7 +41,10 @@ Draft all prose with the `/writing` skill. Prose means text a person reads, such
 
 1. Run `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments. Set `model: opus` and high effort on the reviewer subagents the skill starts.
 2. Fix the findings in new commits; each message lists the findings it fixes and how. A regression test for a finding should fail on the code before the fix.
-3. Run `/write-readable-code <PR#>` if the PR changes code, meaning any changed file other than Markdown prose. Fix or explain each finding, in commits that leave behaviour unchanged and whose messages list findings and fixes. Pass any possible bug it reports to the second code review. A session without the skill reviews names, structure and comments by hand and says so in the PR description.
+3. Run `/write-readable-code <PR#>` if the PR changes code, meaning any changed file other than Markdown prose.
+   - Fix or explain each finding, in commits that leave behaviour unchanged and whose messages list findings and fixes.
+   - Pass any possible bug it reports to the second code review.
+   - Without the skill, review names, structure and comments by hand and say so in the PR description.
 4. Run a second `/code-review`, so it reads every fix so far. Use `medium` if the first review confirmed more than 7 findings, otherwise `low`. A finding shown false does not count.
 5. Fix the second review's findings the same way. No third review follows, except as step 6 says.
 6. Run `/writing-review` on the prose the PR adds or changes, after the code is final. If a writing fix changed code, run one more `low` code review, then stop and list further findings in the PR description as follow-ups.
@@ -51,7 +54,7 @@ Reviewers look at correctness and safety first, then API surface, boundaries and
 ### The owner asked for two code reviews and a writing review (2026-12-03)
 
 - The owner's words, given without a question from us: "we'll make sure to user [sic] /writing for writing and add an additional review /writing-review for any copy add this in addition to the /code-review process that we have - one high (on opus), followed by one medium if there are more than 7 issues or low if there are less than 7 issues".
-- Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and step 5, are our additions.
+- Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and ruling out a third review (step 5), are our additions.
 
 ### The owner added a readability review (2026-12-03)
 
