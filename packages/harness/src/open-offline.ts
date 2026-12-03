@@ -161,7 +161,10 @@ function requestReadings(event: DevToolsEvent, navigationLoaderId: string): Read
 
 type SendToPage = <Result>(method: string, params?: object) => Promise<Result>
 
-/** Asks for each body that its request's event leaves out. One that cannot be had is a finding. */
+/**
+ * Asks for each body that its request's event leaves out. One that cannot be had is a finding.
+ * `events` may grow meanwhile: the loop also reaches the requests reported while a body is awaited.
+ */
 async function readLeftOutBodies(
   events: readonly DevToolsEvent[],
   navigationLoaderId: string,
@@ -295,11 +298,12 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
-  const leftOut = await readLeftOutBodies(events, loaderId, sendToPage)
   // With the debugger off, the script of the next command is not reported as one of the page's.
   await sendToPage('Debugger.disable')
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
   await sendToPage('Runtime.evaluate', { expression: '0' })
+  // The last wait, so that no request reported before the return goes without its body.
+  const leftOut = await readLeftOutBodies(events, loaderId, sendToPage)
   return {
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
     shown: pageReadings(snapshot),

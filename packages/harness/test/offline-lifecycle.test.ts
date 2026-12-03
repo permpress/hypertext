@@ -255,16 +255,16 @@ test('a load event from before the file was asked for does not end the wait', as
   })
 })
 
-/** A stand-in browser whose page sends one body that its event leaves out. */
-function browserWithBody(answer: () => Promise<unknown>): DevTools {
+/**
+ * A stand-in browser whose page sends one body that its event leaves out. The request is reported
+ * when the command `sentDuring` arrives.
+ */
+function browserWithBody(answer: () => Promise<unknown>, sentDuring = 'Page.navigate'): DevTools {
   const request = { url: 'http://body.invalid/', headers: {}, hasPostData: true }
   const requestSent = { method: 'Network.requestWillBeSent', params: { requestId: 'r', request } }
   const devTools = standInBrowser((method, emit) => {
-    if (method === 'Page.navigate')
-      setImmediate(() => {
-        emit(requestSent)
-        emit(LOADED)
-      })
+    if (method === sentDuring) emit(requestSent)
+    if (method === 'Page.navigate') setImmediate(() => emit(LOADED))
     return true
   })
   const send = <Result>(method: string) =>
@@ -282,6 +282,18 @@ test('a body that cannot be read is a finding', async () => {
     JSON.stringify(findings),
   )
 })
+
+// The page is still watched while the last commands are answered, so a request can arrive then.
+for (const command of ['Debugger.disable', 'Runtime.evaluate']) {
+  test(`a body of a request reported during ${command} is read`, async () => {
+    const body = { postData: 'late body', base64Encoded: false }
+    const { sent } = await watch(browserWithBody(async () => body, command))
+    assert.ok(
+      sent.some(({ text }) => text === 'late body'),
+      JSON.stringify(sent),
+    )
+  })
+}
 
 test('a body given in base64 is decoded', async () => {
   const body = { postData: Buffer.from('plain body').toString('base64'), base64Encoded: true }
