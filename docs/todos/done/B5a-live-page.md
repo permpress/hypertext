@@ -126,6 +126,7 @@ The report of the `frames` fixture holds neither inner text nor the request of t
 - A service worker and a worklet sent the page no event in those probes, so their failed loads go unnoticed. [B5d](../ready/B5d-frame-text.md) must make them fail.
 - A fetch whose body the page never reads fails the page, as does a stream it keeps open. No fixture does either.
 - A local load that takes longer than the quiet second fails the page.
+- A WebSocket that the page closes before it connects fails the page, though the page cancelled it. A throwaway probe showed this; no fixture uses one.
 - A redirect by the server keeps the page, and no test serves one.
 - The quiet wait once watched a count of connections that could fall. It now counts arrivals; no run showed a page ending early.
 - A connection that has not said where it goes when Chrome is stopped fails the page, though it may have been bound for a named origin. Nothing shows which, so we kept it; no run showed such a failure.

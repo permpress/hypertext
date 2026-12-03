@@ -157,8 +157,9 @@ export interface LiveOptions {
  * its content security policy blocks something, or a load or handshake has not ended when the
  * snapshot is taken. The last also fails a page that keeps a stream open, one that never reads the
  * body of a fetch, and one that starts a dedicated or shared worker, whose script never ends for the
- * page. A connection that has not yet said where it goes when the browser is stopped counts as
- * asking for something else, as nothing shows that it was not.
+ * page. A WebSocket that the page closes before it connects fails it too, as Chrome reports an error.
+ * A connection that has not yet said where it goes when the browser is stopped counts as asking for
+ * something else, as nothing shows that it was not.
  *
  * What a service worker, a worklet or a frame in another process loads goes unnoticed unless the
  * connection is refused. Also throws for an origin that breaks the rule above, when the browser or
