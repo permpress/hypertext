@@ -4,7 +4,6 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 
 | Todo | What it delivers |
 |---|---|
-| [B4c](B4c-browser-scripts-secrets.md) | Browser checks for script runs and planted secrets |
 | [B5](B5-fidelity-checks.md) | Fidelity measures |
 | [B6](B6-firefox-and-webkit.md) | Offline checks in Firefox and WebKit |
 | [B7](B7-state-and-cost-measures.md) | State, size, time and memory measures |

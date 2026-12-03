@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B4c` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.3 and 9.2 |
 | Depends on | B4b |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
@@ -80,7 +80,7 @@ A script that waits for a click runs only if the harness sends one. The E2 and E
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
