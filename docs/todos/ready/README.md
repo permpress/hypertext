@@ -2,9 +2,10 @@
 
 Todos that can be claimed once everything in their `Depends on` is in `done/`. Copy [../TEMPLATE.md](../TEMPLATE.md) to add one.
 
-| Todo | What it answers |
+| Todo | What it delivers |
 |---|---|
-| [E1](E1-offline-output.md) | Do saved files work offline in Chromium, Firefox and WebKit? |
-| [E2](E2-hostile-round-trip.md) | Can hostile page structures survive saving and re-reading? |
-| [E3](E3-byte-retrieval.md) | How often can Chrome hand over bytes, with scripts or cookies off? |
-| [E4](E4-large-page-memory.md) | Can records and parse5 handle large pages within limits? |
+| [B4](B4-offline-checks.md) | Offline request, script and secret checks |
+| [B5](B5-fidelity-checks.md) | Fidelity measures |
+| [B6](B6-firefox-and-webkit.md) | Offline checks in Firefox and WebKit |
+| [B7](B7-state-and-cost-measures.md) | State, size, time and memory measures |
+| [E7](E7-browserless-verification.md) | Can output be checked without a browser? |

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Shadow tree</title>
+  </head>
+  <body>
+    <div>
+      <template shadowrootmode="open">
+        <style>
+          p {
+            color: rgb(31 78 160);
+          }
+        </style>
+        <p>Text inside the shadow tree.</p>
+        <slot></slot>
+        <div>
+          <template shadowrootmode="open">
+            <p>Text inside a nested shadow tree.</p>
+          </template>
+        </div>
+      </template>
+      <p>Text slotted from the page.</p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+@import url("colours.css");
+
+.note {
+  border: 4px solid var(--accent);
+  padding: 12px;
+  width: 240px;
+}
+
+.gone {
+  display: none;
+}

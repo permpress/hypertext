@@ -1,0 +1,20 @@
+{
+  "entry": "page.html",
+  "routes": {
+    "page": {
+      "text": ["One image from this origin and one from another."],
+      "resources": ["{{ORIGIN_A}}/image/quarters.png"],
+      "losses": ["resource-unreadable"]
+    },
+    "chrome": {
+      "text": ["One image from this origin and one from another."],
+      "resources": ["{{ORIGIN_A}}/image/quarters.png", "{{ORIGIN_B}}/image/stripes.png"],
+      "losses": []
+    },
+    "static": {
+      "text": ["One image from this origin and one from another."],
+      "resources": ["{{ORIGIN_A}}/image/quarters.png", "{{ORIGIN_B}}/image/stripes.png"],
+      "losses": []
+    }
+  }
+}

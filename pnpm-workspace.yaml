@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# Exact versions, and nothing younger than seven days (in minutes).
+savePrefix: ""
+minimumReleaseAge: 10080

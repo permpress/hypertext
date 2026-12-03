@@ -1,0 +1,19 @@
+{
+  "name": "@packmein/harness",
+  "private": true,
+  "description": "Test fixtures and offline checks for packmein",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "assets": "node src/assets.ts",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "smoke": "node -e \"import('@packmein/harness').then(async (m) => { await m.loadFixtures(); await (await m.startFixtureServer()).close() })\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
