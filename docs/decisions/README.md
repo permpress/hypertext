@@ -14,3 +14,4 @@ One file per hard-to-reverse decision. Agents must not assume a decision that is
 | [0002](0002-mit-clean-implementation.md) | License under MIT and implement page capture from scratch | Accepted (owner, 2026-12-03) | n/a |
 | [0003](0003-read-copyleft-source-for-ideas.md) | Read copyleft source for ideas, and copy none of it | Accepted (owner, 2026-12-03) | [v1](../plans/packmein-v1.md) |
 | [0004](0004-split-packages-under-packmein-scope.md) | Publish split packages under the @packmein scope | Accepted (owner, 2026-12-03) | [v1](../plans/packmein-v1.md) |
+| [0005](0005-verify-saved-files-in-a-browser.md) | Verify saved files in a browser, and ship browserless capture only after its checker passes | Accepted (owner, 2026-12-03) | [v1](../plans/packmein-v1.md) |
