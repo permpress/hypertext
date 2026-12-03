@@ -1,0 +1,16 @@
+{
+  "name": "offline-output-spike",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "install-browsers": "playwright install chromium firefox webkit",
+    "run-all": "node run-render.mjs && node run-leaks.mjs && E1_CASES=img,srcset,iframe,preconnect,prefetch,link-ping,frame-img,frame-preconnect node run-leaks.mjs --route && node run-csp.mjs && node run-cdp.mjs && node run-dns.mjs"
+  },
+  "devDependencies": {
+    "css-tree": "3.2.1",
+    "parse5": "8.0.1",
+    "playwright": "1.65.2",
+    "pngjs": "7.0.0"
+  }
+}
