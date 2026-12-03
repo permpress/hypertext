@@ -22,7 +22,7 @@
 
 ## Releases
 
-Nothing is released yet. The owner publishes each package by hand once, following the [first publish guide](../guides/first-publish.md).
+The owner has published `@packmein/core` by hand, and CI releases nothing yet. Each later package also needs one publish by hand, following the [first publish guide](../guides/first-publish.md).
 
 - The owner's words, given without a question from us (2026-12-03): "We'll also set up the releases to be automatic when we get to that stage".
 - Our reading (the owner may correct it): releases become automatic once the project starts releasing, and nothing is built before then.
@@ -30,6 +30,8 @@ Nothing is released yet. The owner publishes each package by hand once, followin
 - Our reading (the owner may correct it): CI publishes each release with nobody approving it. The plan therefore drops staged publishing. A bad version cannot be replaced under the same number, so the release checks must be able to stop it.
 - Asked whether the `@packmein` npm scope is theirs, the owner answered (2026-12-03): "yes, packmein is mine. we'll need to set up the packages".
 - Our reading (the owner may correct it): the owner holds the scope and does everything that needs the npm account. Agents make each existing package ready to publish. A planned package is still created only when its step starts, with no placeholder.
+- The owner reported (2026-12-03): "publishing done".
+- Our reading (the owner may correct it): `@packmein/core` 0.0.1 is on npm. We have not queried the registry to check.
 
 Suggested for then: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
 

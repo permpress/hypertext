@@ -10,17 +10,15 @@ Save a web page, as rendered, into a single HTML file you can read offline.
 - Control how the page is loaded: JavaScript on or off, cookie handling, viewport and more
 - Use it as a library in web pages, Node, Bun and Cloudflare Workers, from the command line, and later as a browser extension
 
-## Install: nothing is published yet
+## Install: only `@packmein/core` is published
 
-No packmein package is released, so do not run these commands yet. They are how `@packmein/core` is meant to install after the first release:
+`@packmein/core` is the one packmein package on npm, and it holds only the error types. Installing it will not let you save a page.
 
 ```sh
 npm install @packmein/core
 pnpm add @packmein/core
 bun add @packmein/core
 ```
-
-`@packmein/core` holds only the error types. Installing it will not let you save a page.
 
 ## Runtime support: no runtime can save a page yet
 
