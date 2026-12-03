@@ -41,7 +41,7 @@ Draft all prose with the `/writing` skill. Prose means text a person reads, such
 
 1. Run `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments. Set `model: opus` and high effort on the reviewer subagents the skill starts.
 2. Fix the findings in new commits; each message lists the findings it fixes and how. A regression test for a finding should fail on the code before the fix.
-3. Run `/writereadablecode` if the PR changes code, and fix its findings in commits that leave behaviour unchanged.
+3. Run `/write-readable-code` if the PR changes code, and fix its findings in commits that leave behaviour unchanged.
 4. Run a second `/code-review`, so it reads every fix so far. Use `medium` if the first review confirmed more than 7 findings, otherwise `low`. A finding shown false does not count.
 5. Fix the second review's findings the same way. No third review follows, except as step 6 says.
 6. Run `/writing-review` on the prose the PR adds or changes, after the code is final. If a writing fix changed code, run one more `low` code review, then stop and list further findings in the PR description as follow-ups.
@@ -56,7 +56,7 @@ Reviewers look at correctness and safety first, then API surface, boundaries and
 ### The owner added a readability review (2026-12-03)
 
 - The owner's words, given without a question from us: "In the review process, we'll also add a /code-readability skill and add this to the global skills and add it to our review process".
-- The owner renamed the skill twice (2026-12-03): "let's rename the skill to readablecode", then "actually rename to /writereadablecode".
+- The owner renamed the skill three times (2026-12-03): "let's rename the skill to readablecode", "actually rename to /writereadablecode", then "rename the skill to be /write-readable-code".
 - Our reading (the owner may correct it): the review covers PRs that change code, runs between the two code reviews, and its findings do not count toward the second review's level. The skill is global, so it lives outside this repository; a contributor without it reviews names, structure and comments by hand and says so.
 
 ## Squash-merge with an explicit body

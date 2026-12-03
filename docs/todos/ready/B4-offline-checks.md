@@ -88,7 +88,7 @@ Firefox and WebKit runs are [B6](B6-firefox-and-webkit.md). Name lookups may not
 - [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writereadablecode` run if code changed; findings fixed
+- [ ] `/write-readable-code` run if code changed; findings fixed
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
