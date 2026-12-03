@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { createServer, type RequestListener, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { extname, join } from 'node:path'
-import { FIXTURES_ROOT, fillOrigins, fixtureNames, listFiles, type Origins } from './manifest.ts'
+import { extname } from 'node:path'
+import { FIXTURES_ROOT, fillOrigins, indexFiles, type Origins, requestPath } from './manifest.ts'
 
 const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -17,23 +17,7 @@ export interface FixtureServer {
   close(): Promise<void>
 }
 
-// A request can only name a file in this index, so no request path ever reaches the file system.
-async function indexFiles(root: string): Promise<Map<string, string>> {
-  const index = new Map<string, string>()
-  for (const name of await fixtureNames(root))
-    for (const path of await listFiles(join(root, name)))
-      index.set(`/${name}/${path}`, join(root, name, path))
-  return index
-}
-
-function requestPath(url: string): string {
-  try {
-    return decodeURIComponent(url.split('?', 1)[0] as string)
-  } catch {
-    return ''
-  }
-}
-
+// A request can only name a file in the index, so no request path ever reaches the file system.
 function serve(files: Map<string, string>, origins: Origins): RequestListener {
   return async (request, response) => {
     const file = files.get(requestPath(request.url ?? ''))

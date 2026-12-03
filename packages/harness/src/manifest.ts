@@ -38,7 +38,7 @@ export function fillOrigins(text: string, origins: Origins): string {
   )
 }
 
-export async function fixtureNames(root: string): Promise<string[]> {
+async function fixtureNames(root: string): Promise<string[]> {
   const entries = await readdir(root, { withFileTypes: true })
   return entries
     .filter((entry) => entry.isDirectory())
@@ -59,6 +59,24 @@ export async function listFiles(folder: string, prefix = ''): Promise<string[]> 
   return found.flat()
 }
 
+/** The files a server offers for `root`, by request path. Nothing else is served. */
+export async function indexFiles(root: string): Promise<Map<string, string>> {
+  const index = new Map<string, string>()
+  for (const name of await fixtureNames(root))
+    for (const path of await listFiles(join(root, name)))
+      index.set(`/${name}/${path}`, join(root, name, path))
+  return index
+}
+
+/** The path an address or request names, decoded and without its query; empty if undecodable. */
+export function requestPath(url: string): string {
+  try {
+    return decodeURIComponent(url.split('?', 1)[0] as string)
+  } catch {
+    return ''
+  }
+}
+
 function fields<K extends string>(
   value: unknown,
   names: readonly K[],
@@ -77,15 +95,22 @@ function fields<K extends string>(
 function strings(value: unknown, where: string): string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string' && item !== ''))
     throw new Error(`${where} must be a list of non-empty strings`)
+  const repeated = value.find((item, index) => value.indexOf(item) !== index)
+  if (repeated !== undefined) throw new Error(`${where} lists "${repeated}" twice`)
   return value
 }
 
-function expectation(value: unknown, where: string): Expectation {
+function expectation(value: unknown, where: string, served: Map<string, string>): Expectation {
   const raw = fields(value, EXPECTATION_FIELDS, where)
   const resources = strings(raw.resources, `${where}.resources`)
-  for (const resource of resources)
-    if (!PLACEHOLDERS.some((placeholder) => resource.startsWith(`${placeholder}/`)))
+  for (const resource of resources) {
+    const placeholder = PLACEHOLDERS.find((start) => resource.startsWith(`${start}/`))
+    if (placeholder === undefined)
       throw new Error(`${where}.resources: "${resource}" must start with an origin placeholder`)
+    // The index holds no dot segments, so a path that has one never matches.
+    if (!served.has(requestPath(resource.slice(placeholder.length))))
+      throw new Error(`${where}.resources: "${resource}" is not a served file`)
+  }
   return {
     text: strings(raw.text, `${where}.text`),
     resources,
@@ -93,32 +118,33 @@ function expectation(value: unknown, where: string): Expectation {
   }
 }
 
-async function read(folder: string): Promise<Omit<Fixture, 'name'>> {
+async function read(folder: string, served: Map<string, string>): Promise<Omit<Fixture, 'name'>> {
   const json: unknown = JSON.parse(await readFile(join(folder, MANIFEST_FILE), 'utf8'))
   const raw = fields(json, FIXTURE_FIELDS, 'the manifest')
   const routes = fields(raw.routes, ROUTES, 'routes')
   const { entry } = raw
   if (typeof entry !== 'string' || !(await listFiles(folder)).includes(entry))
     throw new Error(`entry ${JSON.stringify(entry)} is not a file in the fixture folder`)
-  return {
-    entry,
-    routes: {
-      page: expectation(routes.page, 'routes.page'),
-      chrome: expectation(routes.chrome, 'routes.chrome'),
-      static: expectation(routes.static, 'routes.static'),
-    },
-  }
+  if (!entry.endsWith('.html')) throw new Error(`entry "${entry}" is not an .html file`)
+  const expected = ROUTES.map(
+    (route) => [route, expectation(routes[route], `routes.${route}`, served)] as const,
+  )
+  return { entry, routes: Object.fromEntries(expected) as Record<Route, Expectation> }
 }
 
-export async function loadManifest(name: string, root = FIXTURES_ROOT): Promise<Fixture> {
+async function load(name: string, root: string, served: Map<string, string>): Promise<Fixture> {
   try {
-    return { name, ...(await read(join(root, name))) }
+    return { name, ...(await read(join(root, name), served)) }
   } catch (cause) {
     throw new Error(`fixture "${name}": ${(cause as Error).message}`, { cause })
   }
 }
 
+export async function loadManifest(name: string, root = FIXTURES_ROOT): Promise<Fixture> {
+  return load(name, root, await indexFiles(root))
+}
+
 export async function loadFixtures(root = FIXTURES_ROOT): Promise<Fixture[]> {
-  const names = await fixtureNames(root)
-  return Promise.all(names.map((name) => loadManifest(name, root)))
+  const [names, served] = await Promise.all([fixtureNames(root), indexFiles(root)])
+  return Promise.all(names.map((name) => load(name, root, served)))
 }

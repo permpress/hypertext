@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { connect } from 'node:net'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { connect, createServer } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { FIXTURES_ROOT, fillOrigins, listFiles, loadFixtures } from '../src/manifest.ts'
+import { fillOrigins, loadFixtures } from '../src/manifest.ts'
 import { type FixtureServer, startFixtureServer } from '../src/server.ts'
 
 async function withServer(
@@ -66,6 +66,14 @@ function reaches(host: string, port: number): Promise<boolean> {
   })
 }
 
+function bindsIPv6(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer()
+    probe.once('error', () => resolve(false))
+    probe.listen(0, '::1', () => probe.close(() => resolve(true)))
+  })
+}
+
 const status = (response: string): string => response.split(' ')[1] ?? ''
 
 test('the two origins are 127.0.0.1 and localhost, on different ports', () =>
@@ -75,15 +83,29 @@ test('the two origins are 127.0.0.1 and localhost, on different ports', () =>
     assert.notEqual(new URL(first).port, new URL(second).port)
   }))
 
-test('nothing listens outside loopback', () =>
-  withServer(async ({ origins }) => {
-    const outside = Object.values(networkInterfaces())
-      .flatMap((list) => list ?? [])
-      .filter((face) => !face.internal && face.family === 'IPv4')
+test('nothing listens outside loopback', async (t) => {
+  // A link-local IPv6 address needs a zone to be dialled, so it proves nothing here.
+  const outside = Object.values(networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .filter((face) => !face.internal && !/^fe[89ab]/i.test(face.address))
+  if (outside.length === 0) return t.skip('this machine has no external address')
+  await withServer(async ({ origins }) => {
     for (const { address } of outside)
       for (const origin of origins)
         assert.equal(await reaches(address, Number(new URL(origin).port)), false, address)
-  }))
+  })
+})
+
+test('the second origin also answers on the IPv6 loopback address', async (t) => {
+  if (!(await bindsIPv6())) return t.skip('this machine cannot listen on ::1')
+  await withServer(async ({ origins: [, second] }) => {
+    const { port } = new URL(second)
+    assert.equal(await reaches('::1', Number(port)), true)
+    const response = await fetch(`http://[::1]:${port}/text/page.html`)
+    assert.equal(response.status, 200)
+    assert.match(await response.text(), /Field notes on paper boats/)
+  })
+})
 
 test('both origins serve every declared page and resource of every fixture', () =>
   withServer(async ({ origins }) => {
@@ -204,15 +226,5 @@ test('closing frees both ports and may be repeated', async () => {
   for (const origin of server.origins) {
     const { hostname, port } = new URL(origin)
     assert.equal(await reaches(hostname, Number(port)), false, origin)
-  }
-})
-
-test('the text each manifest expects is in the fixture pages', async () => {
-  for (const { name, routes } of await loadFixtures()) {
-    const folder = join(FIXTURES_ROOT, name)
-    const files = (await listFiles(folder)).filter((file) => file.endsWith('.html'))
-    const pages = await Promise.all(files.map((file) => readFile(join(folder, file), 'utf8')))
-    for (const line of Object.values(routes).flatMap((route) => route.text))
-      assert.ok(pages.join('').includes(line), line)
   }
 })

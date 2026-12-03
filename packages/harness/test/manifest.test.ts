@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fillOrigins, loadFixtures, loadManifest, ROUTES } from '../src/manifest.ts'
+import {
+  type Expectation,
+  fillOrigins,
+  loadFixtures,
+  loadManifest,
+  ROUTES,
+} from '../src/manifest.ts'
 
 const expectation = () => ({
   text: ['Hello'],
@@ -23,6 +29,7 @@ async function withFixture(
   try {
     await mkdir(join(root, 'sample'))
     await writeFile(join(root, 'sample', 'page.html'), 'Hello')
+    await writeFile(join(root, 'sample', 'a.png'), 'not really an image')
     if (content !== undefined) await writeFile(join(root, 'sample', 'fixture.json'), content)
     await run(root)
   } finally {
@@ -98,6 +105,41 @@ test('a value of the wrong kind fails, naming the fixture', async () => {
     JSON.stringify({ ...manifest(), routes: { ...routes, page } }),
     /must start with an origin placeholder/,
   )
+})
+
+const withPage = (change: Partial<Expectation>): string => {
+  const { entry, routes } = manifest()
+  return JSON.stringify({ entry, routes: { ...routes, page: { ...expectation(), ...change } } })
+}
+
+test('an entry that is not an .html file fails', async () => {
+  const { routes } = manifest()
+  await rejects(JSON.stringify({ entry: 'a.png', routes }), /entry "a\.png" is not an \.html file/)
+})
+
+test('a resource that is not a served file fails', async () => {
+  for (const path of [
+    'sample/absent.png',
+    'unknown/a.png',
+    'sample',
+    'sample/./a.png',
+    'sample/../sample/a.png',
+    'sample/%2e%2e/sample/a.png',
+    'sample/%zz',
+  ])
+    await rejects(withPage({ resources: [`{{ORIGIN_A}}/${path}`] }), /is not a served file/)
+})
+
+test('an encoded address or a query still names its file', () =>
+  withFixture(withPage({ resources: ['{{ORIGIN_A}}/sample/%61.png?v=1'] }), async (root) => {
+    await loadManifest('sample', root)
+  }))
+
+test('a repeated entry in a list fails', async () => {
+  const resource = '{{ORIGIN_B}}/sample/a.png'
+  await rejects(withPage({ text: ['Hello', 'Hello'] }), /routes\.page\.text lists "Hello" twice/)
+  await rejects(withPage({ resources: [resource, resource] }), /resources lists ".*a\.png" twice/)
+  await rejects(withPage({ losses: ['gone', 'gone'] }), /routes\.page\.losses lists "gone" twice/)
 })
 
 test('broken JSON or no manifest fails, naming the fixture', async () => {

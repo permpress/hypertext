@@ -48,7 +48,14 @@ function png(width: number, height: number, colour: (x: number, y: number) => Co
   )
   return Buffer.concat([
     Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
-    chunk('IHDR', Buffer.concat([u32(width, height), Buffer.from([8, 2, 0, 0, 0])])),
+    chunk(
+      'IHDR',
+      Buffer.concat([
+        u32(width, height),
+        // Bit depth, colour type (RGB), compression, filter, interlace.
+        Buffer.from([8, 2, 0, 0, 0]),
+      ]),
+    ),
     chunk('IDAT', store(Buffer.concat(rows))),
     chunk('IEND', Buffer.alloc(0)),
   ])
@@ -57,10 +64,15 @@ function png(width: number, height: number, colour: (x: number, y: number) => Co
 // A TrueType outline of one rectangle: one contour of four on-curve points.
 function box(bottom: number, top: number): Buffer {
   return Buffer.concat([
-    u16(1, 100, bottom, 700, top, 3, 0),
-    Buffer.from([1, 1, 1, 1]),
-    u16(100, 0, 600, 0),
-    u16(bottom, top - bottom, 0, bottom - top),
+    u16(
+      1, // numberOfContours
+      ...[100, bottom, 700, top], // xMin, yMin, xMax, yMax
+      3, // endPtsOfContours: the last point's index
+      0, // instructionLength
+    ),
+    Buffer.from([1, 1, 1, 1]), // flags: every point is on the curve
+    u16(100, 0, 600, 0), // x of each point, as steps from the one before
+    u16(bottom, top - bottom, 0, bottom - top), // y of each point, likewise
   ])
 }
 
@@ -69,11 +81,144 @@ function names(values: [id: number, text: string][]): Buffer {
   let offset = 0
   const records = values.map(([id], index) => {
     const length = (texts[index] as Buffer).length
-    const record = u16(3, 1, 0x409, id, length, offset)
+    const record = u16(
+      3, // platformID: Windows
+      1, // encodingID: Unicode BMP
+      0x409, // languageID: English, United States
+      id, // nameID
+      length,
+      offset,
+    )
     offset += length
     return record
   })
+  // Header: version, count, storageOffset.
   return Buffer.concat([u16(0, values.length, 6 + values.length * 12), ...records, ...texts])
+}
+
+function os2Table(): Buffer {
+  return Buffer.concat([
+    u16(
+      4, // version
+      800, // xAvgCharWidth
+      400, // usWeightClass
+      5, // usWidthClass
+      0, // fsType: no embedding limits
+    ),
+    u16(
+      ...[650, 600, 0, 75], // ySubscript XSize, YSize, XOffset, YOffset
+      ...[650, 600, 0, 350], // ySuperscript XSize, YSize, XOffset, YOffset
+      ...[50, 300], // yStrikeoutSize, yStrikeoutPosition
+    ),
+    Buffer.alloc(28), // sFamilyClass (2), panose (10), ulUnicodeRange1 to 4 (16)
+    Buffer.from('NONE', 'latin1'), // achVendID
+    u16(
+      0x40, // fsSelection: regular
+      65, // usFirstCharIndex
+      67, // usLastCharIndex
+      ...[800, -200, 0], // sTypoAscender, sTypoDescender, sTypoLineGap
+      ...[800, 200], // usWinAscent, usWinDescent
+    ),
+    u32(1, 0), // ulCodePageRange1 (Latin 1), ulCodePageRange2
+    u16(
+      500, // sxHeight
+      700, // sCapHeight
+      0, // usDefaultChar
+      32, // usBreakChar
+      0, // usMaxContext
+    ),
+  ])
+}
+
+function headTable(): Buffer {
+  return Buffer.concat([
+    u32(
+      0x10000, // version
+      0x10000, // fontRevision
+      0, // checksumAdjustment, filled in once the file is assembled
+      0x5f0f3cf5, // magicNumber
+    ),
+    u16(
+      3, // flags: baseline and left sidebearing at zero
+      1000, // unitsPerEm
+    ),
+    Buffer.alloc(16), // created, modified: zero, so the bytes never change
+    u16(
+      ...[100, 0, 700, 700], // xMin, yMin, xMax, yMax
+      0, // macStyle
+      8, // lowestRecPPEM
+      2, // fontDirectionHint
+      1, // indexToLocFormat: 32-bit offsets
+      0, // glyphDataFormat
+    ),
+  ])
+}
+
+function hheaTable(): Buffer {
+  return Buffer.concat([
+    u32(0x10000), // version
+    u16(
+      ...[800, -200, 0], // ascender, descender, lineGap
+      800, // advanceWidthMax
+      ...[100, 100, 700], // minLeftSideBearing, minRightSideBearing, xMaxExtent
+      ...[1, 0, 0], // caretSlopeRise, caretSlopeRun, caretOffset
+      ...[0, 0, 0, 0], // reserved
+      0, // metricDataFormat
+      4, // numberOfHMetrics
+    ),
+  ])
+}
+
+// advanceWidth and left sidebearing for .notdef, A, B and C.
+function hmtxTable(): Buffer {
+  return u16(...[800, 0], ...[800, 100], ...[800, 100], ...[800, 100])
+}
+
+function maxpTable(): Buffer {
+  return Buffer.concat([
+    u32(0x10000), // version
+    u16(
+      4, // numGlyphs
+      ...[4, 1], // maxPoints, maxContours
+      ...[0, 0], // maxCompositePoints, maxCompositeContours
+      2, // maxZones
+      0, // maxTwilightPoints
+      ...[0, 0, 0], // maxStorage, maxFunctionDefs, maxInstructionDefs
+      ...[0, 0], // maxStackElements, maxSizeOfInstructions
+      ...[0, 0], // maxComponentElements, maxComponentDepth
+    ),
+  ])
+}
+
+function postTable(): Buffer {
+  return Buffer.concat([
+    u32(0x30000, 0), // version 3 (no glyph names), italicAngle
+    u16(-100, 50), // underlinePosition, underlineThickness
+    u32(0, 0, 0, 0, 0), // isFixedPitch, then four memory hints
+  ])
+}
+
+function cmapTable(): Buffer {
+  return Buffer.concat([
+    u16(
+      0, // version
+      1, // numTables
+      ...[3, 1], // platformID (Windows), encodingID (Unicode BMP)
+    ),
+    u32(12), // offset of the subtable
+    // One segment for A to C, then the closing segment the format requires.
+    u16(
+      4, // format
+      32, // length
+      0, // language
+      ...[4, 4, 1, 0], // segCountX2, searchRange, entrySelector, rangeShift
+      ...[67, 0xffff], // endCode of each segment
+      0, // reservedPad
+      ...[65, 0xffff], // startCode
+      ...[-64, 1], // idDelta: A becomes glyph 1
+      ...[0, 0], // idRangeOffset
+    ),
+  ])
 }
 
 function fontTables(): [tag: string, data: Buffer][] {
@@ -81,43 +226,16 @@ function fontTables(): [tag: string, data: Buffer][] {
   const glyphs = [Buffer.alloc(0), box(0, 700), box(0, 350), box(350, 700)]
   const offsets = [0]
   for (const glyph of glyphs) offsets.push((offsets.at(-1) as number) + glyph.length)
-  const os2 = Buffer.concat([
-    u16(4, 800, 400, 5, 0),
-    u16(650, 600, 0, 75, 650, 600, 0, 350, 50, 300),
-    Buffer.alloc(28),
-    Buffer.from('NONE', 'latin1'),
-    u16(0x40, 65, 67, 800, -200, 0, 800, 200),
-    u32(1, 0),
-    u16(500, 700, 0, 32, 0),
-  ])
-  const head = Buffer.concat([
-    u32(0x10000, 0x10000, 0, 0x5f0f3cf5),
-    u16(3, 1000),
-    Buffer.alloc(16),
-    u16(100, 0, 700, 700, 0, 8, 2, 1, 0),
-  ])
-  // One segment for A to C, then the closing segment the format requires.
-  const cmap = Buffer.concat([
-    u16(0, 1, 3, 1),
-    u32(12),
-    u16(4, 32, 0, 4, 4, 1, 0, 67, 0xffff, 0, 65, 0xffff, -64, 1, 0, 0),
-  ])
   // In tag order, which the table directory requires.
   return [
-    ['OS/2', os2],
-    ['cmap', cmap],
+    ['OS/2', os2Table()],
+    ['cmap', cmapTable()],
     ['glyf', Buffer.concat(glyphs)],
-    ['head', head],
-    [
-      'hhea',
-      Buffer.concat([
-        u32(0x10000),
-        u16(800, -200, 0, 800, 100, 100, 700, 1, 0, 0, 0, 0, 0, 0, 0, 4),
-      ]),
-    ],
-    ['hmtx', u16(800, 0, 800, 100, 800, 100, 800, 100)],
+    ['head', headTable()],
+    ['hhea', hheaTable()],
+    ['hmtx', hmtxTable()],
     ['loca', u32(...offsets)],
-    ['maxp', Buffer.concat([u32(0x10000), u16(4, 4, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0)])],
+    ['maxp', maxpTable()],
     [
       'name',
       names([
@@ -127,7 +245,7 @@ function fontTables(): [tag: string, data: Buffer][] {
         [6, 'PackmeinBoxes-Regular'],
       ]),
     ],
-    ['post', Buffer.concat([u32(0x30000, 0), u16(-100, 50), u32(0, 0, 0, 0, 0)])],
+    ['post', postTable()],
   ]
 }
 
@@ -145,17 +263,20 @@ function font(): Buffer {
   let offset = 12 + tables.length * 16
   let headAt = 0
   const directory = tables.map(([tag, data]) => {
+    // tableTag, then checksum, offset and length.
     const entry = [Buffer.from(tag, 'latin1'), u32(checksum(pad(data)), offset, data.length)]
     if (tag === 'head') headAt = offset
     offset += pad(data).length
     return Buffer.concat(entry)
   })
   const file = Buffer.concat([
-    u32(0x10000),
+    u32(0x10000), // sfntVersion: TrueType outlines
+    // numTables, searchRange, entrySelector, rangeShift.
     u16(tables.length, 128, 3, tables.length * 16 - 128),
     ...directory,
     ...tables.map(([, data]) => pad(data)),
   ])
+  // checksumAdjustment sits eight bytes into the head table.
   file.writeUInt32BE((0xb1b0afba - checksum(file)) >>> 0, headAt + 8)
   return file
 }

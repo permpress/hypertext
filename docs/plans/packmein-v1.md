@@ -26,7 +26,7 @@ Starring, inboxes and discovery belong to the app. The engine must therefore pac
 
 ## 2. The engine holds only error types
 
-As of 2026-12-03 the repository holds docs, tooling, and one package, `core`, with the error types from todo B1. Nothing saves a page yet. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
+As of 2026-12-03 the repository holds docs, tooling and two packages: `core`, with the error types from todo B1, and the private test harness from todo B3. Nothing saves a page yet. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
 
 ## 3. Existing tools show the hard parts
 
