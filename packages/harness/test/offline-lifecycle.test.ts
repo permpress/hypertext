@@ -257,9 +257,12 @@ test('a load event from before the file was asked for does not end the wait', as
 
 /**
  * A stand-in browser whose page sends one body that its event leaves out. The request is reported
- * when the command `sentDuring` arrives.
+ * when the command `sentDuring` arrives. `answer` answers for the body and may send events.
  */
-function browserWithBody(answer: () => Promise<unknown>, sentDuring = 'Page.navigate'): DevTools {
+function browserWithBody(
+  answer: (emit: (event: DevToolsEvent) => void) => Promise<unknown>,
+  sentDuring = 'Page.navigate',
+): DevTools {
   const request = { url: 'http://body.invalid/', headers: {}, hasPostData: true }
   const requestSent = { method: 'Network.requestWillBeSent', params: { requestId: 'r', request } }
   const devTools = standInBrowser((method, emit) => {
@@ -267,11 +270,16 @@ function browserWithBody(answer: () => Promise<unknown>, sentDuring = 'Page.navi
     if (method === 'Page.navigate') setImmediate(() => emit(LOADED))
     return true
   })
+  let emitNow: (event: DevToolsEvent) => void = () => {}
+  const listen: DevTools['listen'] = (listener) => {
+    emitNow = listener
+    devTools.listen(listener)
+  }
   const send = <Result>(method: string) =>
     method === 'Network.getRequestPostData'
-      ? (answer() as Promise<Result>)
+      ? (answer(emitNow) as Promise<Result>)
       : devTools.send<Result>(method)
-  return { ...devTools, send }
+  return { ...devTools, listen, send }
 }
 
 test('a body that cannot be read is a finding', async () => {
@@ -294,6 +302,14 @@ for (const command of ['Debugger.disable', 'Runtime.evaluate']) {
     )
   })
 }
+
+test('a page that crashes while a body is awaited fails the check', async () => {
+  const devTools = browserWithBody((emit) => {
+    setImmediate(() => emit(CRASHED))
+    return new Promise(() => {})
+  })
+  await assert.rejects(watch(devTools), /the page crashed/)
+})
 
 test('a body given in base64 is decoded', async () => {
   const body = { postData: Buffer.from('plain body').toString('base64'), base64Encoded: true }

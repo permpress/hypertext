@@ -162,13 +162,15 @@ function requestReadings(event: DevToolsEvent, navigationLoaderId: string): Read
 type SendToPage = <Result>(method: string, params?: object) => Promise<Result>
 
 /**
- * Asks for each body that its request's event leaves out. One that cannot be had is a finding.
+ * Asks for each body that its request's event leaves out. One that cannot be had is a finding,
+ * unless `watchingFailed` has aborted: then this throws, as the page or the browser is gone.
  * `events` may grow meanwhile: the loop also reaches the requests reported while a body is awaited.
  */
 async function readLeftOutBodies(
   events: readonly DevToolsEvent[],
   navigationLoaderId: string,
   sendToPage: SendToPage,
+  watchingFailed: AbortSignal,
 ): Promise<{ findings: Finding[]; sent: Reading[] }> {
   const findings: Finding[] = []
   const bodies: Reading[] = []
@@ -182,6 +184,7 @@ async function readLeftOutBodies(
       const text = base64Encoded ? Buffer.from(postData, 'base64').toString('utf8') : postData
       bodies.push(browserReading('browser request', text))
     } catch (error) {
+      watchingFailed.throwIfAborted()
       const detail = `could not read the body sent to ${shortAddress(request.url)}: ${error}`
       findings.push(browserFinding('browser request', detail, 'unreadable'))
     }
@@ -303,7 +306,7 @@ export async function watchPage(
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
   await sendToPage('Runtime.evaluate', { expression: '0' })
   // The last wait, so that no request reported before the return goes without its body.
-  const leftOut = await readLeftOutBodies(events, loaderId, sendToPage)
+  const leftOut = await readLeftOutBodies(events, loaderId, sendToPage, watchingFailed)
   return {
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
     shown: pageReadings(snapshot),
