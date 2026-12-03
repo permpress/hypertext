@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `E1` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), section 9.1 |
 | Depends on | None |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0003](../../decisions/0003-read-copyleft-source-for-ideas.md) |
