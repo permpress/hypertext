@@ -22,7 +22,10 @@ function bodyText(html: string): string {
   return (
     withoutValues(read)
       // A template shows nothing unless it declares a shadow tree.
-      .replace(/<template(?![^<>]*\sshadowrootmode)[^<>]*>[\s\S]*?<\/template>/g, ' ')
+      .replace(/<template(?![^<>]*\sshadowrootmode)[^<>]*>([\s\S]*?)<\/template>/g, (_, inner) => {
+        if (inner.includes('<template')) throw new Error('nested <template>')
+        return ' '
+      })
       .replace(HIDDEN, (_, name: string, inner: string) => {
         if (new RegExp(`<${name}[\\s/>]`).test(inner)) throw new Error(`nested hidden <${name}>`)
         return ' '
@@ -61,6 +64,8 @@ test('hidden custom elements and plain templates are left out, and a class is no
 
 test('a hidden element nested in its own kind is refused rather than misread', () => {
   assert.throws(() => bodyText('<body><div hidden><div>a</div>Leak</div></body>'), /nested/)
+  const templates = '<body><template><template></template>Leak</template></body>'
+  assert.throws(() => bodyText(templates), /nested/)
 })
 
 test('lines out of order are noticed', () => {

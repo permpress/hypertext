@@ -68,7 +68,8 @@ function expectation(value: unknown, where: string, served: Map<string, string>)
   // Two spellings of one address, such as an escaped letter or an added query, are one resource.
   const resources = strings(raw.resources, `${where}.resources`, (item) => {
     const placeholder = PLACEHOLDERS.find((start) => item.startsWith(`${start}/`)) ?? ''
-    return placeholder + requestPath(item.slice(placeholder.length))
+    // An undecodable path keeps its own spelling, and then fails as unserved.
+    return placeholder + (requestPath(item.slice(placeholder.length)) || item)
   })
   for (const resource of resources) {
     const placeholder = PLACEHOLDERS.find((start) => resource.startsWith(`${start}/`))
