@@ -285,7 +285,7 @@ How to verify large output is **open, and proposals await the owner:**
 
 Under E2's fallback, the serializer rules in the result page apply to the core. How to verify outside a browser is **open, and proposals await the owner:**
 
-- Require a tree check, a flat tokenizer pass and a canonical-form rule together. This is not proven, and does not catch one `template` difference.
+- Require a tree check, a flat tokenizer pass and a canonical-form rule together. This is not sufficient for arbitrary markup: review passed inputs that made requests or, under another character set, ran code. With an intended tree, it still misses one `template` difference.
 - Verify the bytes to be written, never release a closed declarative shadow root, and rerun differential tests on each Chrome or `parse5` upgrade.
 - Repair nesting HTML cannot express and report the loss, instead of refusing the whole capture. Untested.
 

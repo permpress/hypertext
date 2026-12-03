@@ -76,12 +76,14 @@ Results from local test pages may not hold for real pages.
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record (2026-12-03)
 
 - **Built:** throwaway code on branch `spike/e2-hostile-round-trip`; [results](../../research/capture-engine/hostile-round-trip.md).
 - **Verdict:** partly. Tightened output stayed inert in Chrome; a `parse5` tree check alone is insufficient.
+- **Reviews:** one combined content, writing and adversarial review; its findings are fixed or recorded.
+- **Not run:** the `/code-review high` skill itself; the combined review stood in for it on this documentation change.
 - **Still open:** a proven verifier outside browsers; Firefox, WebKit, Bun and Workers.

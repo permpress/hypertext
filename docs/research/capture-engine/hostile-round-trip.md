@@ -21,7 +21,7 @@ Versions: macOS 27.0.1 on arm64, Google Chrome 158.0.8127.89 headless with tempo
 
 ```sh
 cd spikes/hostile-round-trip
-npm install --save-exact parse5 playwright-core
+npm ci
 node run.mjs --seed 1 --fuzz 10000 --soup 20000 --soupnav 4000 --css 4000   # about 24 minutes
 ```
 
@@ -30,7 +30,7 @@ node run.mjs --seed 1 --fuzz 10000 --soup 20000 --soupnav 4000 --css 4000   # ab
 Three outputs were compared:
 
 - **Naive:** `outerHTML`, as a positive control.
-- **First version:** my literal reading of the serializer rules in the research report.
+- **First version:** a literal reading of the serializer rules in the research report.
 - **Tightened version:** the rules listed below. It records an intended tree beside the string.
 
 A verifier releases a file only if it finds no violation and its parsed tree equals the intended tree. The `parse5` verifier collected violations with scripting both on and off. Chrome was tried as `DOMParser` and as `Document.parseHTMLUnsafe`.
@@ -85,7 +85,7 @@ No marker, request or connection appeared in 10,000 loads. `parse5` released 4,6
 
 Of the 32 false rejections by `parse5`, 31 outputs contained `<select`. The other one differed inside a shadow template.
 
-The first version, on seeds 1 to 2,000, ran no code but made 3 requests. Both main verifiers released 10 files that differed when loaded. The examples shown were lone surrogates: the verifier checked the string in memory, while the file held a replacement character.
+The first version, on seeds 1 to 2,000, ran no code but made 3 requests. Both main verifiers released 10 files that differed when loaded. The eight recorded examples, of ten, were lone surrogates: the verifier checked the string in memory, while the file held a replacement character.
 
 ### Random stylesheets made no request after rewriting
 
@@ -113,7 +113,7 @@ Seeds 1 to 20,000 also built random markup strings.
 
 One of the 4,000 loads failed and was not investigated. "Without `<select`" is a text search, not a diagnosis of each difference. The `DOMParser` violation found without it was a `srcdoc` attribute on `head`, which loads nothing.
 
-## A flat tokenizer pass plus a canonical-form rule closes the safety gap in `parse5`
+## A flat tokenizer pass and a canonical-form rule narrow the `parse5` gap but do not close it
 
 Two extra `parse5` checks were added. The first judges every start tag from the tokenizer alone, so no tree rule can hide a tag. It also scans style text. The second, the canonical-form rule, requires that every `<` able to open markup is a real tag or doctype in that flat reading, with no comments.
 
@@ -122,18 +122,30 @@ Two extra `parse5` checks were added. The first judges every start tag from the 
 - A crafted string, `<textarea><a x="</textarea><select><img src=x onerror=1></select>">`, passed both the tree and tokenizer checks. The canonical-form rule rejected it.
 - The tokenizer pass wrongly flagged 2 of the 7,853 released trees. One was style text starting `&lturl(`; the other was `href` on MathML `annotation-xml`.
 
-Opinion: for a document that obeys the canonical-form rule, the flat reading should include every tag any parser state can produce. That argument is not proven here. It covers safety only, and does not detect the `template` structure difference.
+Opinion: for a document that obeys the canonical-form rule, the flat reading should include every tag any parser state can produce. That argument is not proven here. It covers which tags appear, not how their text and attributes are read, and does not detect the `template` structure difference.
+
+### Review passed inputs that made requests or ran code
+
+Each input below, given to Chrome 158, passed the tree check, the tokenizer pass and the canonical-form rule. Reproduced on 2026-12-03. They had no intended tree, so an exact match against a correct one should reject them.
+
+| Input | Effect when loaded |
+|---|---|
+| SVG `style` text split by a tag, inside `<select>`, also within `iframe srcdoc` | Made a request |
+| SVG `mask` and `cursor` attributes with remote `url()`, inside `<select>` | Made requests |
+| A file declaring the ISO-2022-JP character set, with escape bytes inside attributes | Ran an event handler |
 
 ## The failures imply these rules
 
 ### Verifier rules
 
-1. Verify the encoded bytes that will be written, not the in-memory string.
+Proposed, awaiting the owner. The combination in rule 2 is unproven.
+
+1. Verify the encoded bytes that will be written. Require UTF-8 and the serializer's character set declaration first in `head`, and reject any other declaration. Review ran a handler through an ISO-2022-JP file that passed all three checks; this extra requirement is untested.
 2. Outside browsers, require the tree check, the tokenizer pass and the canonical-form rule. Reason: `parse5` alone missed live handlers.
 3. In a browser, verify with `DOMParser`, which leaves shadow templates visible, and apply the shadow rule yourself. `parseHTMLUnsafe` hid a closed root.
 4. Never emit or accept a closed declarative shadow root.
 5. Release only on an exact tree match, including each `srcdoc` frame.
-6. Never forward an uploaded file's bytes after a `parse5` tree check alone.
+6. Never forward an uploaded file's bytes on the strength of these `parse5` checks.
 7. Add `parse5` and Chrome differences as regression fixtures, and rerun the differential test on every Chrome or `parse5` upgrade.
 
 ### Serializer rules
@@ -145,7 +157,7 @@ Opinion: for a document that obeys the canonical-form rule, the flat reading sho
 | Scan CSS by tokens, with escapes decoded; neutralize `@import`, remote strings, and `var()`, `attr()` or `if()` inside image functions | Pattern replacement let CSS requests through |
 | Leave no `<` in style text that could open markup; write it as a CSS escape | Precaution for parsers that ignore `style` in some position; no tightened-version failure prompted it |
 | Drop `script`, `noscript`, `noembed`, `noframes`; turn `plaintext` and `xmp` into `pre`; emit no `iframe` text | `xmp`, `noembed` and `noframes` breakouts ran code |
-| Reject HTML-namespace `svg`, `math`, `image`, `mglyph` and `malignmark` | The first tightened draft kept HTML `mglyph` under `mtext`; Chrome read it as MathML and ran code when the rejected file was loaded |
+| Reject HTML-namespace `svg`, `math`, `image`, `mglyph` and `malignmark` | The first tightened draft kept HTML `mglyph` under `mtext`; Chrome read it as MathML and ran code when the rejected file was loaded (seen during development, not in the committed run's results) |
 | Allow SVG and MathML elements by list, and only under a parent where the parser can create them | Namespace confusion cases ran code |
 | Check attribute names by case: HTML names lowercase only; drop `on*` in any case | An uppercase `ONERROR` ran code after re-parsing |
 | Derive prefixes from the attribute's namespace, and judge addresses by local name | `zz:href` and `xlink:href` on SVG `image` kept remote addresses |
