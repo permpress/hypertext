@@ -255,6 +255,43 @@ test('a load event from before the file was asked for does not end the wait', as
   })
 })
 
+/** A stand-in browser whose page sends one body that its event leaves out. */
+function browserWithBody(answer: () => Promise<unknown>): DevTools {
+  const request = { url: 'http://body.invalid/', headers: {}, hasPostData: true }
+  const sent = { method: 'Network.requestWillBeSent', params: { requestId: 'r', request } }
+  const devTools = standInBrowser((method, emit) => {
+    if (method === 'Page.navigate')
+      setImmediate(() => {
+        emit(sent)
+        emit(LOADED)
+      })
+    return true
+  })
+  const send = <Result>(method: string) =>
+    method === 'Network.getRequestPostData'
+      ? (answer() as Promise<Result>)
+      : devTools.send<Result>(method)
+  return { ...devTools, send }
+}
+
+test('a body that cannot be read is a finding', async () => {
+  const devTools = browserWithBody(() => Promise.reject(new Error('no body is kept')))
+  const { findings } = await watch(devTools)
+  assert.ok(
+    findings.some(({ kind, detail }) => kind === 'unreadable' && detail.includes('body.invalid')),
+    JSON.stringify(findings),
+  )
+})
+
+test('a body given in base64 is decoded', async () => {
+  const body = { postData: Buffer.from('plain body').toString('base64'), base64Encoded: true }
+  const { sent } = await watch(browserWithBody(async () => body))
+  assert.ok(
+    sent.some(({ text }) => text === 'plain body'),
+    JSON.stringify(sent),
+  )
+})
+
 test('a failure to clean up does not hide why the run failed', BROWSER_TEST, async () => {
   const tempRoot = await mkdtemp(join(tmpdir(), 'pm-'))
   const chromeOptions = { proxyPort: 1, timeLimitMs: 20_000, tempRoot }

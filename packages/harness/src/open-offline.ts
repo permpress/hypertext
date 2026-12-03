@@ -28,7 +28,20 @@ const EMBEDDED = /^(data|about):/
 
 interface RequestSent {
   requestId: string
-  request: { url: string; urlFragment?: string; postData?: string }
+  request: {
+    url: string
+    urlFragment?: string
+    headers: Record<string, string>
+    /** True when the request has a body, which `postData` leaves out for some, such as a blob. */
+    hasPostData?: boolean
+    postData?: string
+  }
+}
+
+/** What `Network.getRequestPostData` answers. */
+interface RequestBody {
+  postData: string
+  base64Encoded: boolean
 }
 
 interface ScriptSeen {
@@ -121,16 +134,57 @@ function eventFindings({ method, params }: DevToolsEvent, navigationLoaderId: st
   return []
 }
 
-/** What an event shows the page sending: addresses, and the body of a request. */
-function requestReadings({ method, params }: DevToolsEvent, navigationLoaderId: string): Reading[] {
-  let sentTexts: string[] = []
-  if (method === 'Network.webSocketCreated') sentTexts = [(params as { url: string }).url]
-  if (method === 'Network.requestWillBeSent') {
-    const sent = params as RequestSent
-    const { url, urlFragment = '', postData = '' } = sent.request
-    if (!isForTheFile(sent, navigationLoaderId)) sentTexts = [url + urlFragment, postData]
+const sentReading = (text: string): Reading => ({
+  where: 'browser request' satisfies BrowserSignal,
+  text,
+})
+
+/** The request that an event reports, unless it is the one for the file itself. */
+function requestOfPage(
+  { method, params }: DevToolsEvent,
+  navigationLoaderId: string,
+): RequestSent | undefined {
+  if (method !== 'Network.requestWillBeSent') return undefined
+  const sent = params as RequestSent
+  return isForTheFile(sent, navigationLoaderId) ? undefined : sent
+}
+
+/** What an event shows the page sending: addresses, headers and the body it holds. */
+function requestReadings(event: DevToolsEvent, navigationLoaderId: string): Reading[] {
+  if (event.method === 'Network.webSocketCreated')
+    return [sentReading((event.params as { url: string }).url)]
+  const sent = requestOfPage(event, navigationLoaderId)
+  if (!sent) return []
+  const { url, urlFragment = '', headers, postData = '' } = sent.request
+  const headerLines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
+  return [url + urlFragment, ...headerLines, postData].map(sentReading)
+}
+
+type SendToPage = <Result>(method: string, params?: object) => Promise<Result>
+
+/** Asks for each body that its request's event leaves out. One that cannot be had is a finding. */
+async function readLeftOutBodies(
+  events: readonly DevToolsEvent[],
+  navigationLoaderId: string,
+  sendToPage: SendToPage,
+): Promise<{ findings: Finding[]; sent: Reading[] }> {
+  const findings: Finding[] = []
+  const bodies: Reading[] = []
+  for (const event of events) {
+    const sent = requestOfPage(event, navigationLoaderId)
+    if (!sent?.request.hasPostData || sent.request.postData !== undefined) continue
+    const { requestId, request } = sent
+    try {
+      const body = await sendToPage<RequestBody>('Network.getRequestPostData', { requestId })
+      const { postData, base64Encoded } = body
+      const text = base64Encoded ? Buffer.from(postData, 'base64').toString('utf8') : postData
+      bodies.push(sentReading(text))
+    } catch (error) {
+      const detail = `could not read the body sent to ${shortAddress(request.url)}: ${error}`
+      findings.push(browserFinding('browser request', detail, 'unreadable'))
+    }
   }
-  return sentTexts.map((text) => ({ where: 'browser request' satisfies BrowserSignal, text }))
+  return { findings, sent: bodies }
 }
 
 /**
@@ -191,7 +245,7 @@ export interface PageReport {
   findings: Finding[]
   /** What the page held once quiet, to be searched for secrets. */
   shown: Reading[]
-  /** The addresses the page asked for and the bodies it sent, to be searched too. */
+  /** The addresses the page asked for, with the headers and bodies it sent, to be searched too. */
   sent: Reading[]
 }
 
@@ -225,7 +279,7 @@ export async function watchPage(
     if (isFileRequested && event.method === 'Page.loadEventFired') loaded.resolve()
   })
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
-  const sendToPage = <Result>(method: string, params: object = {}) =>
+  const sendToPage: SendToPage = <Result>(method: string, params: object = {}) =>
     unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
   for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger'])
     await sendToPage(`${domain}.enable`)
@@ -240,14 +294,15 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  const leftOut = await readLeftOutBodies(events, loaderId, sendToPage)
   // With the debugger off, the script of the next command is not reported as one of the page's.
   await sendToPage('Debugger.disable')
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
   await sendToPage('Runtime.evaluate', { expression: '0' })
   return {
-    findings: events.flatMap((event) => eventFindings(event, loaderId)),
+    findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
     shown: pageReadings(snapshot),
-    sent: events.flatMap((event) => requestReadings(event, loaderId)),
+    sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
   }
 }
 
