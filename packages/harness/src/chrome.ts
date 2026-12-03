@@ -17,6 +17,8 @@ const CHROME_PATHS = [
 const STOP_TIME_LIMIT_MS = 10_000
 // Enough of the end of Chrome's error output to name why it left.
 const KEPT_ERROR_OUTPUT = 4000
+// A helper process that outlives the browser holds the end of that output back.
+const ERROR_OUTPUT_WAIT_MS = 500
 
 // Without these, WebRTC sends UDP packets past the proxy, the browser's own safety check connects
 // to a Google server, and on Linux it fetches a spelling dictionary from one.
@@ -116,10 +118,15 @@ export function connect(browser: ChildProcess): DevTools {
   browser.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
     errorOutput = (errorOutput + chunk).slice(-KEPT_ERROR_OUTPUT)
   })
-  // "close" follows "exit" once the error output has been read to its end.
-  browser.on('close', (code, signal) =>
-    fail(new Error(`Chrome exited early (${signal ?? code}): ${errorOutput}`)),
-  )
+  browser.on('exit', (code, signal) => {
+    const left = () => fail(new Error(`Chrome exited early (${signal ?? code}): ${errorOutput}`))
+    // "close" follows once the error output has been read to its end.
+    const timer = setTimeout(left, ERROR_OUTPUT_WAIT_MS)
+    browser.once('close', () => {
+      clearTimeout(timer)
+      left()
+    })
+  })
   // A pipe breaks when the browser leaves, and "close" then reports why.
   commands.on('error', () => {})
   answers.on('error', () => {})

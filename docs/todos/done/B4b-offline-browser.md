@@ -97,7 +97,7 @@ Firefox and WebKit runs are [B6](../ready/B6-firefox-and-webkit.md). Name lookup
 - **Built:** `checkOffline(path)` starts the installed Google Chrome headless with a new temporary profile and drives it through DevTools Protocol pipes.
 - **Findings:** it reports sinkhole connections, requests and every content security policy issue. Each is a `load` finding, except a blocked script, which is a `script` finding.
 - **End of a run:** after the load event, the run waits until one second passes with no new browser event or connection. The page must then answer a command.
-- **Failures:** the check throws if the browser dies, the page crashes or detaches, or Chrome sends an unreadable message. It also throws if the page does not load and fall quiet within the time limit, 20 seconds by default.
+- **Failures:** the check throws if the browser dies, the page crashes or detaches, or Chrome sends an unreadable message. It also throws if the page does not load and fall quiet within the time limit, 60 seconds by default. The first browser test on a CI run took 17 seconds.
 - **Time limit:** it covers the work with the browser. Writing the profile comes before it, and ending the processes has its own limit of 10 seconds.
 - **No dependency added:** Node's standard library drives Chrome, so `playwright-core` and a browser download are not needed.
 - **Tested:** `make ci` on macOS 27.0.1 with Chrome 158.0.8127.89, Node 24.19.0 and Bun 1.4.4. CI passed on the Ubuntu runner with Chrome 158.
@@ -143,6 +143,6 @@ Tests also show nothing for a refresh delayed by five seconds, or for a lazy ima
 - **Split:** script runs, planted secrets and the planted faults moved to [B4c](../ready/B4c-browser-scripts-secrets.md).
 - **Chrome is not pinned:** the todo before the split asked CI to install a pinned Chromium. CI uses the runner's Google Chrome and prints its version, so a new runner image can change results.
 - **Resolver log:** not read. [B6](../ready/B6-firefox-and-webkit.md) now holds the search for a way to observe lookups.
-- **Size:** about 850 changed lines of code and tests, past the limit of about 400.
+- **Size:** about 900 changed lines of code and tests, past the limit of about 400.
 - **Edge case not met:** `dns-prefetch` does not fail in the browser run. The static scan reports it.
 - **Reviews:** a first `/code-review high` with Opus has run, and later commits fix its findings. The `/write-readable-code` review, the second `/code-review` and the `/writing-review` have not run yet.

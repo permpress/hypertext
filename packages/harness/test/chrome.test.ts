@@ -25,3 +25,14 @@ for (const message of ['not JSON', 'null']) {
     await assert.rejects(devTools.send('Browser.getVersion'), /cannot be read/)
   })
 }
+
+test('a browser that exits fails the commands that wait, though its pipes stay open', {
+  timeout: 5000,
+}, async () => {
+  const { process } = fakeBrowser()
+  const devTools = connect(process)
+  const rejected = assert.rejects(devTools.send('Browser.getVersion'), /Chrome exited early/)
+  // A real process says "close" only once its pipes have ended, which this one never does.
+  process.emit('exit', null, 'SIGKILL')
+  await rejected
+})

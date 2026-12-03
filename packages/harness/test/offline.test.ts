@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from '../src/chrome.ts'
 import {
   type BrowserSignal,
@@ -18,6 +18,7 @@ import {
   watchPage,
 } from '../src/open-offline.ts'
 import type { Finding } from '../src/scan.ts'
+import { startSinkhole } from '../src/sinkhole.ts'
 
 const BROWSER = { timeout: 120_000 }
 const POLICY = `<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'">`
@@ -37,12 +38,15 @@ before(async () => {
 after(() => rm(scratch, { recursive: true, force: true }))
 
 let written = 0
-async function check(html: string, options?: CheckOptions): Promise<Finding[]> {
+async function write(html: string): Promise<string> {
   written += 1
   const path = join(scratch, `${written}.html`)
   await writeFile(path, html)
-  return checkOffline(path, options)
+  return path
 }
+
+const check = async (html: string, options?: CheckOptions): Promise<Finding[]> =>
+  checkOffline(await write(html), options)
 
 function assertFound(found: Finding[], where: BrowserSignal, detail: string): void {
   assert.ok(
@@ -187,42 +191,62 @@ test('a file that cannot be opened fails and leaves nothing', BROWSER, async () 
   )
 })
 
-// Asks for a new image every 100 ms, so the page never falls quiet.
+// Starts to ask for images only once it has loaded, and then never falls quiet.
 const BUSY = page(
-  "<script>setInterval(() => { new Image().src = 'http://busy.invalid/' + Math.random() }, 100)</script>",
+  "<script>addEventListener('load', () => setInterval(() => { new Image().src = 'http://busy.invalid/' + Math.random() }, 100))</script>",
   '',
 )
 
-/** Once the browser under `folder` has run a while, kills those of its processes that match. */
-async function kill(folder: string, matches: (process: Running) => boolean): Promise<void> {
-  let main: Running | undefined
-  while (!main) {
+/** Waits until `look` finds something. */
+async function waitFor<T>(what: string, look: () => T | undefined): Promise<T> {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    const found = look()
+    if (found !== undefined) return found
     await sleep(50)
-    main = processesNaming(folder).find(({ command }) => !command.includes('--type='))
   }
-  await sleep(3000)
+  throw new Error(`waited in vain for ${what}`)
+}
+
+/** Kills the processes that match among those of the browser whose profile is under `folder`. */
+async function killInBrowser(folder: string, matches: (found: Running) => boolean): Promise<void> {
+  // The main process leads the group of the others.
+  const main = await waitFor('a browser', () =>
+    processesNaming(folder).find(({ pid, group }) => pid === group),
+  )
   for (const found of runningProcesses())
     if (found.group === main.pid && matches(found)) process.kill(found.pid, 'SIGKILL')
 }
 
+const isMain = ({ pid, group }: Running) => pid === group
+
 const DEATHS = {
-  'the browser dies': {
-    matches: ({ pid, group }: Running) => pid === group,
-    reason: /Chrome exited early/,
-  },
+  'the browser dies': { matches: isMain, reason: /Chrome exited early/ },
   'the page crashes': {
     matches: ({ command }: Running) => command.includes('--type=renderer'),
     reason: /the page crashed/,
   },
 }
 
+// The sinkhole is the test's own, so that it can tell when the page has loaded.
 for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
   test(`the check fails when ${death} after the page has loaded`, BROWSER, async () => {
-    await leavesNothingBehind(async (tempRoot) => {
-      const rejected = assert.rejects(check(BUSY, { tempRoot }), reason)
-      await kill(tempRoot, matches)
-      await rejected
-    })
+    const url = pathToFileURL(await write(BUSY)).href
+    const sinkhole = await startSinkhole()
+    try {
+      await leavesNothingBehind(async (tempRoot) => {
+        const browser = { proxyPort: sinkhole.port, timeLimitMs: 90_000, tempRoot }
+        const watching = withIsolatedChrome(browser, (devTools) =>
+          watchPage(devTools, url, () => sinkhole.attempts().length),
+        )
+        const rejected = assert.rejects(watching, reason)
+        await waitFor('a request after the load', () => sinkhole.attempts()[0])
+        await killInBrowser(tempRoot, matches)
+        await rejected
+      })
+    } finally {
+      await sinkhole.close()
+    }
   })
 }
 
@@ -230,10 +254,10 @@ test('the check fails at once when the browser dies before the load', BROWSER, a
   const endless = page('<script>for (;;) {}</script>', '')
   await leavesNothingBehind(async (tempRoot) => {
     const rejected = assert.rejects(
-      check(endless, { tempRoot, timeLimitMs: 60_000 }),
+      check(endless, { tempRoot, timeLimitMs: 90_000 }),
       /Chrome exited early/,
     )
-    await kill(tempRoot, ({ pid, group }) => pid === group)
+    await killInBrowser(tempRoot, isMain)
     await rejected
   })
 })
@@ -262,7 +286,10 @@ test('the check fails when the page is detached after the load', async () => {
 })
 
 test('the check fails when the page stops answering after the load', BROWSER, async () => {
-  const stuck = page('<script>setTimeout(() => { for (;;) {} }, 300)</script>', '')
+  const stuck = page(
+    "<script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 100))</script>",
+    '',
+  )
   await assert.rejects(check(stuck, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
 })
 
@@ -275,10 +302,10 @@ test('a load that follows others after the load event is seen', BROWSER, async (
 const next = () => {
   step += 1
   new Image().src = 'http://step' + step + '.invalid/'
-  if (step < 5) setTimeout(next, 600)
+  if (step < 8) setTimeout(next, 300)
 }
 addEventListener('load', next)</script>`
-  assertFound(await check(page(chain, '')), 'browser request', 'http://step5.invalid/')
+  assertFound(await check(page(chain, '')), 'browser request', 'http://step8.invalid/')
 })
 
 test('whatever the policy blocks is reported, also without a remote address', BROWSER, async () => {

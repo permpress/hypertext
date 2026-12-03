@@ -10,7 +10,8 @@ import { startSinkhole } from './sinkhole.ts'
 
 // After the load event, the run goes on until this long has passed with nothing new.
 const QUIET_MS = 1000
-const TIME_LIMIT_MS = 20_000
+// A first start of Chrome on a busy machine has taken 17 seconds.
+const TIME_LIMIT_MS = 60_000
 // Requests for these load nothing from outside the file.
 const EMBEDDED = /^(data|about):/
 
