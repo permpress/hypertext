@@ -4,10 +4,9 @@
     "includes": [
       "*.json",
       "packages/**",
-      "scripts/check-core-references.mjs",
-      "scripts/check-toolchain.mjs",
-      "scripts/test/check-core-references.test.mjs",
-      "scripts/test/check-toolchain.test.mjs",
+      "scripts/check-{core-references,licenses,package-direction,toolchain}.mjs",
+      "scripts/test/check-{core-references,licenses,package-direction,toolchain}.test.mjs",
+      "scripts/license-exceptions.json",
       "!**/dist"
     ]
   },
