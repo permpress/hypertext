@@ -54,6 +54,7 @@ As of December 2026, in our view:
 | D7 | Legal questions are deferred | "we'll defer legal questions for now" |
 | D8 | The owner has the paid Workers plan | "yeah, we have workers paid" |
 | D9 | Cloudflare experiments E5 and E6 may run within the limit in section 9.1 | "yes, run them" |
+| D10 | Packages are published under `@packmein` and split by role; see the [package decision](../decisions/0004-split-packages-under-packmein-scope.md) | "the packages will be @packmein namespaced, so we'll split them up appropriately" |
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -76,7 +77,7 @@ Early hooks run in the page's own script world, so their results are untrusted. 
 
 ### 5.2 Nothing is released before verification passes
 
-The packer writes to a spool, re-parses the result and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`.
+The packer writes to a spool, re-parses the result and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
 
 A caller that streams output receives it only after verification. A server that accepts a capture made elsewhere, such as an extension upload, parses and sanitizes it again.
 
@@ -98,10 +99,10 @@ interface CaptureOptions {
   allowPrivateNetwork?: boolean        // false
   signal?: AbortSignal
 }
-// packmein/browser:  snapshot(document, options)
-// packmein/node:     capture(url, options)
-// packmein/workers:  capture(url, env.BROWSER, options)
-// packmein:          pack(html, { baseUrl? })
+// @packmein/browser:  snapshot(document, options)
+// @packmein/node:     capture(url, options)
+// @packmein/workers:  capture(url, env.BROWSER, options)
+// @packmein/static:   pack(html, { baseUrl? }) and capture(url, options)
 ```
 
 | Option | In a page | Driving Chrome | Without a browser |
@@ -159,23 +160,38 @@ Versions are those read in December 2026; recheck them when work starts.
 | Language | TypeScript 7.0, erasable syntax, run directly in development, compiled with `tsc` to publish | TypeScript 6 if a tool needs the compiler interface |
 | Runtimes | Node 24 or later, Bun, the Workers runtime | |
 | Chrome control | Our own small client for the Chrome DevTools Protocol; Chromium only; no bundled browser | `puppeteer-core` |
-| Runtime dependencies | `css-tree` tokenizer and `parse5` from the in-page core step (`parse5` only outside browsers) | Verify by re-opening output in Chrome, which needs no parser |
+| Runtime dependencies | `css-tree` tokenizer in the core; `parse5` in `@packmein/html` only | Verify by re-opening output in Chrome, which needs no parser |
 | Script injected into pages | esbuild bundle in a generated string module | rolldown |
 | Lint and format | Biome | oxlint |
 | Tests | `node:test` under Node and Bun; `playwright-core` for browsers; Cloudflare's Vitest plugin | Vitest everywhere |
 | Command-line arguments | `util.parseArgs` | commander |
+| Repository | One pnpm workspace holding every package | |
 | Checks | knip, jscpd, a license allow-list | |
-| Release | npm trusted and staged publishing, Changesets; the owner publishes first | Tags and a hand-written changelog |
+| Release | npm trusted and staged publishing, Changesets with one shared version; the owner first publishes each package | Independent versions |
 
-One package, `packmein`, has entry points `.`, `./browser`, `./node` and `./workers` and a command-line binary. Publish unscoped if the name is free (not checked), otherwise under the `@packmein` scope the owner is reserving.
+### Packages split by runtime and dependency
+
+The owner chose the `@packmein` scope and a split. The split below is proposed. A package exists where the runtime or a dependency differs, so a web page never installs server code.
+
+| Package | Holds | Runs in | Needs | First built in step |
+|---|---|---|---|---|
+| `@packmein/core` | Record and report types, options, errors, packer, CSS rewriting, verification rules | Anywhere | `css-tree` | In-page core |
+| `@packmein/browser` | Page walker, `snapshot()`, the injected script | Web pages | core | In-page core |
+| `@packmein/html` | HTML parsing and the verifier outside browsers | Node, Bun, Workers | core, `parse5` | In-page core |
+| `@packmein/cdp` | Chrome DevTools Protocol client and capture driver over a supplied connection | Anywhere with a connection | core, browser | Chrome and command line |
+| `@packmein/node` | Finding, starting and connecting to Chrome | Node, Bun | cdp, html | Chrome and command line |
+| `@packmein/cli` | The `packmein` command | Node, Bun | node | Chrome and command line |
+| `@packmein/workers` | Browser Run connection, spooling to storage | Workers | cdp, html | Workers |
+| `@packmein/static` | Capture without a browser, supplied HTML | Node, Bun, Workers | core, html | Without a browser |
+
+The test harness is a private package that is never published. The extension and reader app join later as private packages. Nothing is published unscoped.
 
 ```
-src/{model,pack,css,walker,cdp,drive,node,workers,cli}/   later src/static/
-test/{unit,fixtures,harness,workers}/
-scripts/build-injected.mjs
+packages/{core,browser,html,cdp,node,cli,workers,static}/   each with src/ and test/
+packages/harness/                                           fixtures and offline checks, private
 ```
 
-`model`, `pack` and `css` import neither browser nor Node interfaces, checked by per-entry compiler settings.
+`core` imports neither browser nor Node interfaces. Each package declares its allowed imports through its compiler settings, and a check fails on a dependency that points the other way. Create a package only when its step starts.
 
 ## 7. Proof comes from a harness that is tested first
 
@@ -258,12 +274,12 @@ Created as files once this plan is approved.
 | Order | Pull request | Proof |
 |---|---|---|
 | 0 | Run E1 to E4 on `spike/` branches, one results pull request each | A recorded result or the fallback |
-| 1 | Package, compiler, Biome, real `check-code` | `make ci` |
+| 1 | pnpm workspace, `core` package, compiler, Biome, real `check-code` | `make ci` |
 | 2 | knip, jscpd, license check in the CI gate | A forbidden license fails |
 | 3 | Two-origin fixture server and first fixtures | Tests |
 | 4 | Offline opening with request, script and secret checks | Each planted fault fails |
 | 5 | Text, resource, layout and pixel checks | Correct files pass; each deletion fails |
-| 6 | Record and report types | Typecheck |
+| 6 | Record and report types in `core` | Typecheck |
 | 7 | Serializer and verifier | Hostile cases from E2 |
 | 8 | Page walker and injected bundle | First fixture passes |
 | 9 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
