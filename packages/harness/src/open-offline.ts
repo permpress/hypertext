@@ -51,10 +51,16 @@ interface ScriptSeen {
 }
 
 /** The part of `DOMSnapshot.captureSnapshot` read here. Texts are indexes into `strings`. */
-interface Snapshot {
+export interface Snapshot {
   strings: string[]
   documents: {
-    nodes: { nodeType: number[]; nodeValue: number[] }
+    nodes: {
+      nodeType: number[]
+      nodeName: number[]
+      nodeValue: number[]
+      /** For each node, the names and values of its attributes in turn. */
+      attributes: number[][]
+    }
     layout: { text: number[] }
   }[]
 }
@@ -254,6 +260,15 @@ export interface PageReport {
   shown: Reading[]
   /** The addresses the page asked for, with the headers and bodies it sent, to be searched too. */
   sent: Reading[]
+  /** The page once quiet, taken at one moment. */
+  snapshot: Snapshot
+  /** The address of the document that took the place of the one asked for, if one did. */
+  replacedBy: string | undefined
+}
+
+/** What `Page.getFrameTree` answers, as far as it is read here. */
+interface FrameTree {
+  frameTree: { frame: { loaderId: string; url: string } }
 }
 
 /**
@@ -301,6 +316,7 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
   await sendToPage('Debugger.disable')
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
@@ -311,6 +327,9 @@ export async function watchPage(
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
     shown: pageReadings(snapshot),
     sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
+    snapshot,
+    // A move within the document, such as to a fragment, keeps its loader.
+    replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
   }
 }
 
