@@ -83,7 +83,7 @@ A script that waits for a click runs only if the harness sends one. The E2 and E
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
@@ -128,10 +128,10 @@ The static scan fails every row. The `noscript` row agrees with E4's untried rea
 |---|---|---|
 | Node, macOS | 385 to 442 s | 115 s |
 | Bun, macOS | 378 to 460 s | 9 s |
-| Node, Ubuntu runner | 289 s | In the pull request |
-| Bun, Ubuntu runner | 295 s | In the pull request |
+| Node, Ubuntu runner | 289 s | 104 s |
+| Bun, Ubuntu runner | 295 s | 8 s |
 
-The Ubuntu `code` job took 10 minutes 5 seconds before the fixes, with Chrome 158.0.8127.88.
+The Ubuntu `code` job fell from 10 minutes 5 seconds, with Chrome 158.0.8127.88, to 2 minutes 8 seconds, with Chrome 158.0.8127.36.
 
 ### Limits
 
@@ -149,4 +149,4 @@ The Ubuntu `code` job took 10 minutes 5 seconds before the fixes, with Chrome 15
 - **Size:** about 1,100 added and 450 removed lines, much of them tests moved between files. The change is far past size M and the limit of about 400, and the todo was not split.
 - **Files:** no file for the browser run alone was added; those cases are written in the `offline*.test.ts` files. The two corrected inputs are the changes under `files/`.
 - **Interface:** `watchPage` now returns the findings with the texts to search, and `BROWSER_SIGNALS` lists where the browser run's findings are.
-- **Reviews:** a first `/code-review high` with Opus has run, and later commits fix its findings. The second `/code-review`, `/write-readable-code` and `/writing-review` have not yet run.
+- **Reviews:** a first `/code-review high` with Opus and a `/write-readable-code` review have run, and later commits fix their findings. The readability reader also raised a possible bug: a request reported during the last commands went without its left-out body. It was real and is fixed. The second `/code-review` and `/writing-review` have not yet run.
