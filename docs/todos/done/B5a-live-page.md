@@ -27,7 +27,7 @@ Open a live page from the fixture server in the isolated headless Chrome, with n
 
 **Out of scope:** visible text and animations ([B5b](../ready/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
 
-Split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
+This todo was split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
 
 ## Target files
 
@@ -87,7 +87,7 @@ A service worker, a worklet or a frame in another process hides its failed loads
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
 - [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -96,10 +96,10 @@ A service worker, a worklet or a frame in another process hides its failed loads
 ### `openLivePage` opens only a whole page, with only the named local origins in reach
 
 - **Built:** `openLivePage(url, localOrigins)` returns what `watchPage` saw of the live page. `checkOffline` and `openLivePage` share `watchIsolated`.
-- **Isolation:** Chrome keeps the switches of the offline run. The sinkhole passes on only a connect request to a named origin, and always dials `127.0.0.1`. A name must be local, with a port that is not the scheme's own.
+- **Isolation:** Chrome keeps the switches of the offline run. The sinkhole passes on only a connect request to a named origin, and always dials `127.0.0.1`. A named origin must be local, with a port that is not the scheme's own.
 - **Proof:** a served page tried other ports on `127.0.0.1` and `localhost`, two remote hosts and UDP. The loopback listeners received nothing, opening failed with the refused destinations, and no process or profile stayed.
 - **Whole pages only:** opening fails on a refused connection, a replaced document, or a load that gets an error status or fails without being cancelled. A load the page's policy blocks fails it too, as does a WebSocket error.
-- **Still loading:** opening fails when a request or a WebSocket handshake has not ended by the snapshot. The request for a frame that moved to another process is left out, since its end is reported there.
+- **Still loading:** opening fails when a request or a WebSocket handshake has not ended by the snapshot. One request is exempt: the one for a frame that moved to another process, because Chrome never tells the page that it ended.
 - **Icon exception:** a page that names no icon may lack `/favicon.ico`, which Chrome asks for on its own. An icon the page asks for itself must load.
 - **Chrome's own traffic:** on a served page with a form, Chrome 158 asked `content-autofill.googleapis.com`. The `AutofillServerCommunication` feature is now off; without that line the form test fails.
 - **Fixture server:** it now lists the paths requested of it.
@@ -119,21 +119,29 @@ A throwaway script opened each of the six fixtures five times on macOS 27.0.1 wi
 
 The report of the `frames` fixture holds neither inner text nor the request of the innermost frame, though the server receives that request. We infer that Chrome runs the middle frame in another process. The proxy still holds that process in, but a failed or unfinished load inside it goes unnoticed. [B5d](../ready/B5d-frame-text.md) must make it fail.
 
-### Limits
+### Some whole pages fail, and some failed loads go unnoticed
 
-- A navigation that starts after the quiet second goes unnoticed.
+These pages fail although a reader might expect them to open:
+
 - A page with a dedicated or shared worker always fails, since Chrome never tells the page that the worker's script ended. Throwaway probes showed this.
-- A service worker and a worklet sent the page no event in those probes, so their failed loads go unnoticed. [B5d](../ready/B5d-frame-text.md) must make them fail.
 - A fetch whose body the page never reads fails the page, as does a stream it keeps open. No fixture does either.
 - A local load that takes longer than the quiet second fails the page.
 - A WebSocket that the page closes before it connects fails the page, though the page cancelled it. A throwaway probe showed this; no fixture uses one.
-- A redirect by the server keeps the page, and no test serves one.
-- The quiet wait once watched a count of connections that could fall. It now counts arrivals; no run showed a page ending early.
 - A connection that has not said where it goes when Chrome is stopped fails the page, though it may have been bound for a named origin. Nothing shows which, so we kept it; no run showed such a failure.
 - A page that adds an icon link by script after Chrome has asked for `/favicon.ico` fails, if the server lacks that file.
 - We expect a report-only policy to fail the page too; no test serves one.
+
+These failures can go unnoticed:
+
+- A navigation that starts after the quiet second goes unnoticed.
+- A service worker and a worklet sent the page no event in those probes, so their failed loads go unnoticed. [B5d](../ready/B5d-frame-text.md) must make them fail.
+
+The rest of the limits concern what this todo leaves out or could not test:
+
 - The live page is compared with nothing yet, and no saved file is read.
 - Animations are not stopped. The 60-second limit and the icon exception are our proposals.
+- A redirect by the server keeps the page, and no test serves one.
+- The quiet wait once watched a count of connections that could fall. It now counts arrivals; no run showed a page ending early.
 - Linux was not run by hand; CI runs the tests there.
 
 ### The todo was split twice to hold the size down
@@ -144,8 +152,8 @@ The report of the `frames` fixture holds neither inner text nor the request of t
 
 ### Reviews and recorded departures
 
-- **Reviews:** a first `/code-review high` with Opus, `/write-readable-code` and a second, medium `/code-review` have run, and later commits fix or explain their findings. No third code review follows, so the fixes for the second have had none. `/writing-review` has not run.
+- **Reviews:** a first `/code-review high` with Opus, `/write-readable-code` and a second, medium `/code-review` have run, and later commits fix or explain their findings. No third code review follows, so the fixes for the second have had none. `/writing-review` then ran over the prose.
 - **Merge, not rebase:** `main` moved and conflicted, and was merged into the branch to avoid a force-push, though the git workflow says to rebase. The squash merge drops the merge commit.
 - **Shared watcher:** `watchPage` and `watchIsolated` stay in `open-offline.ts`, and its header says so. Moving them would have added to the size.
-- **Size:** Code and tests are about 870 changed lines, up from about 300 before the review fixes. The pull request is far past the limit of about 400. Most of the rest is the todo files of the split.
+- **Size:** code and tests are about 870 changed lines, up from about 300 before the review fixes. The pull request is far past the limit of about 400. Most of the rest is the todo files of the split.
 - **Done before review:** this todo moved to `done/` in the last work commit, as the board's rules say, while review boxes were still open on the open pull request.
