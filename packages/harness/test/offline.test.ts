@@ -26,8 +26,8 @@ const POLICY = `<meta http-equiv="content-security-policy" content="default-src 
 const page = (body: string, head = POLICY) =>
   `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
 const attributeValue = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-const framed = (body: string) =>
-  page(`<iframe sandbox="" srcdoc="${attributeValue(page(body))}"></iframe>`)
+const framed = (body: string, head = POLICY, outerHead = POLICY) =>
+  page(`<iframe sandbox="" srcdoc="${attributeValue(page(body, head))}"></iframe>`, outerHead)
 
 const saved = (name: string) => fileURLToPath(new URL(`../files/${name}`, import.meta.url))
 
@@ -136,13 +136,20 @@ test('a reference placed before the policy tag fails', BROWSER_TEST, async () =>
   assertFound(found, 'sinkhole', 'example.invalid:443')
 })
 
+test('a reference placed before the policy tag in a frame fails', BROWSER_TEST, async () => {
+  const early = '<link rel="stylesheet" href="https://early.invalid/a.css">'
+  const found = await check(framed('', `${early}${POLICY}`, ''))
+  assertFound(found, 'sinkhole', 'early.invalid:443')
+})
+
 test('a file beside the saved one fails', BROWSER_TEST, async () => {
   const found = await check(page('<img src="sibling.png">', ''))
   assertFound(found, 'browser request', 'sibling.png')
 })
 
-// Chrome behind a proxy looks no name up early, and it runs no refresh in a sandboxed frame. Only
-// the static scan reports these. A failure here means the browser run now sees more.
+// A dns-prefetch hint gives no signal here, and whether Chrome looks the name up is not known. A
+// refresh in a sandboxed frame gives none either. The static scan reports both. A failure here means
+// the browser run now sees more.
 test('a dns-prefetch hint and a refresh in a frame are not observed', BROWSER_TEST, async () => {
   const hint = '<link rel="dns-prefetch" href="//lookup.invalid">'
   const refresh = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
@@ -233,14 +240,26 @@ async function waitFor<T>(what: string, look: () => T | undefined): Promise<T> {
 // The main process leads the group of the others.
 const isMain = ({ pid, group }: RunningProcess) => pid === group
 
+/** Kills the process; false when it had already left. */
+function kill(pid: number): boolean {
+  try {
+    return process.kill(pid, 'SIGKILL')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false
+    throw error
+  }
+}
+
 /** Kills the processes that match among those of the browser whose profile is under `folder`. */
 async function killInBrowser(
   folder: string,
   matches: (found: RunningProcess) => boolean,
 ): Promise<void> {
   const main = await waitFor('a browser', () => processesNaming(folder).find(isMain))
+  let killedCount = 0
   for (const found of runningProcesses())
-    if (found.group === main.pid && matches(found)) process.kill(found.pid, 'SIGKILL')
+    if (found.group === main.pid && matches(found) && kill(found.pid)) killedCount += 1
+  assert.ok(killedCount > 0, `found nothing to kill in the browser under ${folder}`)
 }
 
 const DEATHS = {
@@ -251,27 +270,45 @@ const DEATHS = {
   },
 }
 
-// The sinkhole is the test's own, so that it can tell when the page has loaded.
-for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
-  test(`the check fails when ${death} after the page has loaded`, BROWSER_TEST, async () => {
-    const url = pathToFileURL(await write(BUSY)).href
-    const sinkhole = await startSinkhole()
-    try {
-      await leavesNothingBehind(async (tempRoot) => {
-        const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs: 90_000, tempRoot }
-        const watching = withIsolatedChrome(chromeOptions, (devTools) =>
-          watchPage(devTools, url, () => sinkhole.attempts().length),
-        )
-        const rejected = assert.rejects(watching, reason)
-        await waitFor('a request after the load', () => sinkhole.attempts()[0])
-        await killInBrowser(tempRoot, matches)
-        await rejected
-      })
-    } finally {
-      await sinkhole.close()
-    }
-  })
+/**
+ * Watches the busy page, runs `afterLoad` once a request shows that it has loaded, and expects the
+ * watch to fail for `reason` and to leave nothing behind.
+ */
+async function assertBusyPageFails(
+  timeLimitMs: number,
+  reason: RegExp,
+  afterLoad: (tempRoot: string) => Promise<void> = async () => {},
+): Promise<void> {
+  const url = pathToFileURL(await write(BUSY)).href
+  // The sinkhole is the test's own, so that it can tell when the page has loaded.
+  const sinkhole = await startSinkhole()
+  try {
+    await leavesNothingBehind(async (tempRoot) => {
+      const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
+      const watching = withIsolatedChrome(chromeOptions, (devTools) =>
+        watchPage(devTools, url, () => sinkhole.attempts().length),
+      )
+      const rejected = assert.rejects(watching, reason)
+      await waitFor('a request after the load', () => sinkhole.attempts()[0])
+      await afterLoad(tempRoot)
+      await rejected
+    })
+  } finally {
+    await sinkhole.close()
+  }
 }
+
+for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
+  test(`the check fails when ${death} after the page has loaded`, BROWSER_TEST, () =>
+    assertBusyPageFails(90_000, reason, (tempRoot) => killInBrowser(tempRoot, matches)),
+  )
+}
+
+// The limit leaves a slow browser the time to load the page: without that, no request arrives and
+// the test fails.
+test('a page that never falls quiet fails at the time limit', BROWSER_TEST, () =>
+  assertBusyPageFails(20_000, /did not finish within 20000 ms/),
+)
 
 test('the check fails at once when the browser dies before the load', BROWSER_TEST, async () => {
   const endless = page('<script>for (;;) {}</script>', '')
@@ -325,6 +362,38 @@ test('the check fails when the page is detached after the load', async () => {
   await assert.rejects(watch(devTools), /the page went away/)
 })
 
+/**
+ * Watches a stand-in browser and expects the watch still to wait when a quiet second after a load
+ * would long have passed. The detachment of the page then ends it.
+ */
+async function assertStillWaiting(react: Parameters<typeof standInBrowser>[0]): Promise<void> {
+  let emitLater: (event: DevToolsEvent) => void = () => {}
+  const devTools = standInBrowser((method, emit) => {
+    emitLater = emit
+    return react(method, emit)
+  })
+  let isSettled = false
+  const watching = watch(devTools).finally(() => {
+    isSettled = true
+  })
+  const rejected = assert.rejects(watching, /the page went away/)
+  await sleep(1500)
+  assert.equal(isSettled, false)
+  emitLater(DETACHED)
+  await rejected
+}
+
+test('a page that stops answering after the load does not pass', async () => {
+  const asked: string[] = []
+  await assertStillWaiting((method, emit) => {
+    asked.push(method)
+    if (method === 'Page.navigate') setImmediate(() => emit(LOADED))
+    return method !== 'Runtime.evaluate'
+  })
+  // The wait was for that answer, and not for the load.
+  assert.equal(asked.at(-1), 'Runtime.evaluate')
+})
+
 for (const command of ['Network.enable', 'Page.navigate']) {
   test(`a page that crashes and leaves ${command} unanswered fails the check at once`, {
     timeout: 5000,
@@ -348,34 +417,10 @@ test('a crash reported while the page is being set up fails the check', async ()
 })
 
 test('a load event from before the file was asked for does not end the wait', async () => {
-  let emitLater: (event: DevToolsEvent) => void = () => {}
-  const devTools = standInBrowser((method, emit) => {
-    emitLater = emit
+  await assertStillWaiting((method, emit) => {
     if (method === 'Page.enable') emit(LOADED)
     return true
   })
-  let isSettled = false
-  const watching = watch(devTools).finally(() => {
-    isSettled = true
-  })
-  const rejected = assert.rejects(watching, /the page went away/)
-  // Longer than the quiet second that would follow a load.
-  await sleep(1500)
-  assert.equal(isSettled, false)
-  emitLater(DETACHED)
-  await rejected
-})
-
-test('the check fails when the page stops answering after the load', BROWSER_TEST, async () => {
-  const stuck = page(
-    "<script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 100))</script>",
-    '',
-  )
-  await assert.rejects(check(stuck, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
-})
-
-test('a page that never falls quiet fails at the time limit', BROWSER_TEST, async () => {
-  await assert.rejects(check(BUSY, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
 })
 
 test('a load that follows others after the load event is seen', BROWSER_TEST, async () => {

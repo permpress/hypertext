@@ -42,7 +42,7 @@ Add script runs and planted secrets to the offline browser run, join it with the
 - [ ] Combine the findings of `scanFile` with those of the browser run.
 - [ ] Report script that Chrome runs; script that the file's policy blocks is already reported.
 - [ ] Search what the browser shows and requests for the planted secrets.
-- [ ] Open each fault in `files/faulty/planted.json` in the three positions that `scan.test.ts` builds; move that builder into `src/`.
+- [ ] Open each fault in `files/faulty/planted.json` in the three positions that `scan.test.ts` builds; move that builder into `src/`, and use it in `offline.test.ts` in place of the copy of its frame wrapper there.
 
 ## Edge cases (must be covered)
 
