@@ -2,13 +2,18 @@ import { readFile } from 'node:fs/promises'
 import { createServer, type RequestListener, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname } from 'node:path'
-import { FIXTURES_ROOT, fillOrigins, indexFiles, type Origins, requestPath } from './manifest.ts'
+import { indexFiles, requestPath } from './files.ts'
+import { FIXTURES_ROOT, fillOrigins, type Origins } from './manifest.ts'
 
 const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml; charset=utf-8',
   '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8',
 }
 
 export interface FixtureServer {
@@ -28,7 +33,8 @@ function serve(files: Map<string, string>, origins: Origins): RequestListener {
     const type = TYPES[extname(file)] ?? 'application/octet-stream'
     try {
       const bytes = await readFile(file)
-      const body = type.startsWith('text/') ? fillOrigins(bytes.toString('utf8'), origins) : bytes
+      // Only the textual types carry a character set, and only they get the origins filled in.
+      const body = type.includes('charset') ? fillOrigins(bytes.toString('utf8'), origins) : bytes
       // Browsers refuse a font from another origin without this header.
       if (type === 'font/ttf') response.setHeader('access-control-allow-origin', '*')
       response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }).end(body)

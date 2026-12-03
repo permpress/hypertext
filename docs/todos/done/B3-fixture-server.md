@@ -9,7 +9,7 @@
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `test/b3-fixture-server` |
 | PR title | `test(harness): add a two-origin fixture server and first fixtures` |
-| Size | M |
+| Size | L (planned as M; not split) |
 | PR | [#12](https://github.com/permpress/packmein/pull/12) |
 
 ## Goal
@@ -78,8 +78,8 @@ None.
 ## Definition of done
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/writing-review` run on any prose
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
@@ -90,7 +90,7 @@ None.
 - **Server:** it indexes the fixture files when it starts and answers only for those paths. The `localhost` origin listens on both loopback addresses, because a client may resolve the name to either.
 - **Manifest:** `entry`, plus `text`, `resources` and `losses` for each of three routes: `page`, `chrome` and `static`. These follow the columns of the plan's options table, section 5.3.
 - **Assets:** code in `src/assets.ts` draws both images and the font.
-- **Deviations:** `startFixtureServer` takes an optional fixtures folder, so tests can use a temporary one. Added `src/index.ts`, `src/assets.ts`, `test/assets.test.ts` and a `*.ttf` line in `.gitattributes`. The change also adds `test/text.test.ts` and `tsconfig.test.json`. At roughly 1,300 changed lines it is far past size M and the git workflow's limit of about 400: the font drawn in code and the tests are much of it, and the todo was not split.
+- **Deviations:** `startFixtureServer` takes an optional fixtures folder, so tests can use a temporary one. Added `src/index.ts`, `src/assets.ts`, `test/assets.test.ts` and a `*.ttf` line in `.gitattributes`. The change also adds `test/text.test.ts`, `src/files.ts` and `tsconfig.test.json`. Manifests also fail for a non-HTML entry, an unserved resource or a repeated list item. At roughly 1,500 changed lines it is far past size M and the git workflow's limit of about 400: the font drawn in code and the tests are much of it, and the todo was not split.
 - **Seen in a browser:** headless Google Chrome 158 on macOS showed all six entry pages from the server. Screenshots showed the cross-origin font, both images, both nested frames, both shadow trees and the imported stylesheet.
 - **Still open:** no packmein capture exists, so the expectations are untested predictions. The loss codes `frame-unreadable` and `resource-unreadable` are proposals until the report types name losses. The retry for a taken `::1` port and the path without IPv6 have no test. Visibility under CSS, text order across frame files and slot order wait for a browser check; the `shadow` fixture is left out of the order check.
-- **Reviews:** one standards review and one task review with a writing check, run by two reviewers; their findings are fixed or recorded here.
+- **Reviews:** two direct reviewers (standards, and the task with a writing check), then `/code-review high` on the pull request, then a lighter second review. Findings are fixed or recorded here and in commit messages. `main` was merged into the branch, not rebased, to avoid a force-push; the squash merge removes that commit.

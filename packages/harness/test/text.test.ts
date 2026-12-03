@@ -2,18 +2,34 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { FIXTURES_ROOT, listFiles, loadFixtures } from '../src/manifest.ts'
+import { listFiles } from '../src/files.ts'
+import { FIXTURES_ROOT, loadFixtures } from '../src/manifest.ts'
 
 // Reads markup only. What styles hide, and the order across files or through a slot, need a browser.
-// The patterns suit these small hand-written pages; they are not an HTML parser.
+// The patterns suit these small hand-written pages; they are not an HTML parser, and they refuse a
+// hidden element that holds another of its own name.
+const HIDDEN = /<([\w-]+)\b[^<>]*\shidden(?=[\s=/>])[^<>]*>([\s\S]*?)<\/\1>/g
+
+// Quoted values go first, so that a class named "hidden" is not read as the attribute.
+const withoutValues = (html: string) =>
+  html.replace(/<[^<>]*>/g, (tag) => tag.replace(/=\s*("[^"]*"|'[^']*')/g, '=""'))
+
 function bodyText(html: string): string {
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1] ?? ''
-  return body
+  const read = body
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ')
-    .replace(/<(\w+)\b[^>]*\shidden(?=[\s=/>])[^>]*>[\s\S]*?<\/\1>/g, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
+  return (
+    withoutValues(read)
+      // A template shows nothing unless it declares a shadow tree.
+      .replace(/<template(?![^<>]*\sshadowrootmode)[^<>]*>[\s\S]*?<\/template>/g, ' ')
+      .replace(HIDDEN, (_, name: string, inner: string) => {
+        if (new RegExp(`<${name}[\\s/>]`).test(inner)) throw new Error(`nested hidden <${name}>`)
+        return ' '
+      })
+      .replace(/<[^<>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+  )
 }
 
 async function pages(name: string): Promise<string[]> {
@@ -35,6 +51,16 @@ test('titles, hidden elements, styles and attributes are not body text', () => {
   const html = `<title>Title</title><body><style>p::after { content: "Style" }</style>
     <p hidden>Hidden <b>words</b></p><!-- Comment --><img alt="Alt"><p>Shown</p></body>`
   assert.equal(bodyText(html).trim(), 'Shown')
+})
+
+test('hidden custom elements and plain templates are left out, and a class is not hidden', () => {
+  const html = `<body><my-el hidden>Custom</my-el><template><p>Inert</p></template>
+    <p class="x hidden ">Shown</p></body>`
+  assert.equal(bodyText(html).trim(), 'Shown')
+})
+
+test('a hidden element nested in its own kind is refused rather than misread', () => {
+  assert.throws(() => bodyText('<body><div hidden><div>a</div>Leak</div></body>'), /nested/)
 })
 
 test('lines out of order are noticed', () => {

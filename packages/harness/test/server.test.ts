@@ -228,3 +228,14 @@ test('closing frees both ports and may be repeated', async () => {
     assert.equal(await reaches(hostname, Number(port)), false, origin)
   }
 })
+
+test('every textual type has its origins filled in, and other files are served as stored', () =>
+  withTree(async (root) => {
+    for (const name of ['a.js', 'a.json', 'a.svg', 'a.txt'])
+      await writeFile(join(root, 'one', name), '{{ORIGIN_A}}')
+    await withServer(async ({ origins }) => {
+      for (const name of ['a.js', 'a.json', 'a.svg', 'a.txt'])
+        assert.equal(await (await fetch(`${origins[0]}/one/${name}`)).text(), origins[0], name)
+      assert.equal(await (await fetch(`${origins[0]}/one/raw.bin`)).text(), '{{ORIGIN_A}}')
+    }, root)
+  }))

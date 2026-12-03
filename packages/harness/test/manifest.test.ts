@@ -140,6 +140,8 @@ test('a repeated entry in a list fails', async () => {
   await rejects(withPage({ text: ['Hello', 'Hello'] }), /routes\.page\.text lists "Hello" twice/)
   await rejects(withPage({ resources: [resource, resource] }), /resources lists ".*a\.png" twice/)
   await rejects(withPage({ losses: ['gone', 'gone'] }), /routes\.page\.losses lists "gone" twice/)
+  for (const spelling of ['{{ORIGIN_B}}/sample/%61.png', `${resource}?v=1`])
+    await rejects(withPage({ resources: [resource, spelling] }), /twice/)
 })
 
 test('broken JSON or no manifest fails, naming the fixture', async () => {

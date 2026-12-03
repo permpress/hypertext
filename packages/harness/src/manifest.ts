@@ -1,6 +1,7 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fixtureNames, indexFiles, listFiles, requestPath } from './files.ts'
 
 export const FIXTURES_ROOT = fileURLToPath(new URL('../fixtures/', import.meta.url))
 
@@ -38,45 +39,6 @@ export function fillOrigins(text: string, origins: Origins): string {
   )
 }
 
-async function fixtureNames(root: string): Promise<string[]> {
-  const entries = await readdir(root, { withFileTypes: true })
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-}
-
-/** Regular files under a folder, as paths with forward slashes. Symbolic links are left out. */
-export async function listFiles(folder: string, prefix = ''): Promise<string[]> {
-  const entries = await readdir(join(folder, prefix), { withFileTypes: true })
-  const found = await Promise.all(
-    entries.map(async (entry) => {
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name
-      if (entry.isDirectory()) return listFiles(folder, path)
-      return entry.isFile() ? [path] : []
-    }),
-  )
-  return found.flat()
-}
-
-/** The files a server offers for `root`, by request path. Nothing else is served. */
-export async function indexFiles(root: string): Promise<Map<string, string>> {
-  const index = new Map<string, string>()
-  for (const name of await fixtureNames(root))
-    for (const path of await listFiles(join(root, name)))
-      index.set(`/${name}/${path}`, join(root, name, path))
-  return index
-}
-
-/** The path an address or request names, decoded and without its query; empty if undecodable. */
-export function requestPath(url: string): string {
-  try {
-    return decodeURIComponent(url.split('?', 1)[0] as string)
-  } catch {
-    return ''
-  }
-}
-
 function fields<K extends string>(
   value: unknown,
   names: readonly K[],
@@ -92,17 +54,22 @@ function fields<K extends string>(
   return value as Record<K, unknown>
 }
 
-function strings(value: unknown, where: string): string[] {
+function strings(value: unknown, where: string, same = (item: string) => item): string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string' && item !== ''))
     throw new Error(`${where} must be a list of non-empty strings`)
-  const repeated = value.find((item, index) => value.indexOf(item) !== index)
+  const keys = value.map(same)
+  const repeated = value.find((_, index) => keys.indexOf(keys[index] as string) !== index)
   if (repeated !== undefined) throw new Error(`${where} lists "${repeated}" twice`)
   return value
 }
 
 function expectation(value: unknown, where: string, served: Map<string, string>): Expectation {
   const raw = fields(value, EXPECTATION_FIELDS, where)
-  const resources = strings(raw.resources, `${where}.resources`)
+  // Two spellings of one address, such as an escaped letter or an added query, are one resource.
+  const resources = strings(raw.resources, `${where}.resources`, (item) => {
+    const placeholder = PLACEHOLDERS.find((start) => item.startsWith(`${start}/`)) ?? ''
+    return placeholder + requestPath(item.slice(placeholder.length))
+  })
   for (const resource of resources) {
     const placeholder = PLACEHOLDERS.find((start) => resource.startsWith(`${start}/`))
     if (placeholder === undefined)
