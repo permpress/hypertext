@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R1` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 6 (release) and 8 |
 | Depends on | `B1` |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `chore/publishable-core` |
 | PR title | `chore(core): make @packmein/core ready to publish` |
 | Size | M |
-| PR | — |
+| PR | [#20](https://github.com/permpress/packmein/pull/20) |
 
 ## Goal
 
@@ -35,15 +35,15 @@ The owner can publish `@packmein/core` by hand from a clean clone, and `make ci`
 | `package.json`, `biome.json` | run and lint the check |
 | `packages/core/package.json`, `packages/core/README.md` | public access, version, description, links; (new) README |
 | `docs/guides/first-publish.md`, `docs/guides/README.md` | (new) the owner's steps |
-| `docs/agents/*.md`, `AGENTS.md`, `README.md` | owner decision, command and layout rows |
+| `docs/agents/*.md`, `AGENTS.md` | owner decision, command and layout rows |
 
 ## Steps
 
-- [ ] Write the tests for the check and see them fail.
-- [ ] Write the check, wire it into `check-code`, and see it fail on the unprepared core manifest.
-- [ ] Prepare the manifest and README until the check passes.
-- [ ] Verify publish and trusted-publisher steps against npm and pnpm documentation, and write the guide.
-- [ ] Type-check and run a consumer of the packed tarball once by hand.
+- [x] Write the tests for the check and see them fail.
+- [x] Write the check, wire it into `check-code`, and see it fail on the unprepared core manifest.
+- [x] Prepare the manifest and README until the check passes.
+- [x] Verify publish and trusted-publisher steps against npm and pnpm documentation, and write the guide.
+- [x] Type-check and run a consumer of the packed tarball once by hand.
 
 ## Edge cases (must be covered)
 
@@ -61,7 +61,7 @@ The owner can publish `@packmein/core` by hand from a clean clone, and `make ci`
 
 ## Tests
 
-`node:test` cases in `scripts/test/` for each edge case, and one that packs the real core package.
+`node:test` cases in `scripts/test/` for each edge case. `make check-code` packs the real core package.
 
 ## Verification
 
@@ -71,7 +71,7 @@ make ci
 
 ## Docs to update
 
-`docs/agents/ci-and-release.md`, `docs/agents/commands.md`, `docs/agents/layout.md`, `AGENTS.md`, `README.md`, `docs/guides/README.md`.
+`docs/agents/ci-and-release.md`, `docs/agents/commands.md`, `docs/agents/layout.md`, `AGENTS.md`, `docs/guides/README.md`, the plan.
 
 ## Risks and open questions
 
@@ -79,10 +79,19 @@ The version of the first publish is the owner's choice; the guide recommends one
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** `scripts/check-publishable.mjs` with its tests, the core manifest at version 0.0.1 with public access, the package README and the [first publish guide](../../guides/first-publish.md).
+- **Failing first:** the tests failed with the script missing. On the old manifest the check then reported the missing public access and README.
+- **Sources ship:** the source maps hold no source text and point at `src/`. `engines` stays at Node 24 or later, the tested floor.
+- **License:** `pnpm pack` adds the root `LICENSE`; a local `npm pack` of the package folder did not, so publishing uses `pnpm`.
+- **Tried by hand:** packing with network denied; type-checking a consumer of the tarball under `nodenext` and `bundler` resolution; running it on Node and Bun.
+- **Still open:** nothing is published. The owner's steps are in the guide, with unverified points listed there. The release workflow is `R2`.

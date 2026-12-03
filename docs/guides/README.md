@@ -4,3 +4,4 @@ Runbooks, setup, and how-tos. Write one when someone would otherwise ask. Each g
 
 | Guide | For |
 |---|---|
+| [first-publish.md](first-publish.md) | The owner: first publish of `@packmein/core`, then trusted publishing |

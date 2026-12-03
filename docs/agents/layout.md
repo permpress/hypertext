@@ -9,7 +9,7 @@ One line per top-level path.
 | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `biome.json`, `knip.json` | Workspace, compiler and lint configuration |
 | `.nvmrc`, `.bun-version` | Pinned tool versions |
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
-| `scripts/` | Repo tooling: todo board, doc-index, fact-log, toolchain, core-reference, license and package-direction checks, license exceptions, tests, worktree helpers |
+| `scripts/` | Repo tooling: todo board, doc-index, fact-log, toolchain, core-reference, license, package-direction and publishable-package checks, license exceptions, tests, worktree helpers |
 | `.github/` | Workflows, dependabot, PR and issue templates |
 | `.agents/skills/` | Skills; `.claude/skills` symlinks here |
 | `.claude/` | Shared agent permission settings and the skills symlink |
