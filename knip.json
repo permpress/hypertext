@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/check-doc-indexes.mjs",
+        "scripts/check-fact-log.mjs",
+        "scripts/check-todos.mjs",
+        "scripts/check-toolchain.mjs",
+        "scripts/test/*.test.mjs"
+      ],
+      "project": ["**/*.{js,mjs,cjs,ts}", "!packages/**"],
+      "includeEntryExports": true
+    },
+    "packages/*": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["**/*.{js,mjs,cjs,ts}", "!dist/**"]
+    }
+  }
+}

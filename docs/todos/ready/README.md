@@ -4,7 +4,6 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 
 | Todo | What it delivers |
 |---|---|
-| [B2](B2-dependency-gates.md) | Unused-code, duplication, license and direction gates |
 | [B4](B4-offline-checks.md) | Offline request, script and secret checks |
 | [B5](B5-fidelity-checks.md) | Fidelity measures |
 | [B6](B6-firefox-and-webkit.md) | Offline checks in Firefox and WebKit |

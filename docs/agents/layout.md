@@ -6,10 +6,10 @@ One line per top-level path.
 |---|---|
 | `packages/` | One folder per package, each with `src/` and `test/`; today `core` and `harness` |
 | `packages/harness/` | Private test tooling, never published; it may depend on any package, and none may depend on it. Each folder in `fixtures/` holds pages and a `fixture.json` of expectations |
-| `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `biome.json` | Workspace, compiler and lint configuration |
+| `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `biome.json`, `knip.json` | Workspace, compiler and lint configuration |
 | `.nvmrc`, `.bun-version` | Pinned tool versions |
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
-| `scripts/` | Repo tooling: todo board, doc-index, fact-log and toolchain checks, their tests, worktree helpers |
+| `scripts/` | Repo tooling: todo board, doc-index, fact-log, toolchain, core-reference, license and package-direction checks, license exceptions, tests, worktree helpers |
 | `.github/` | Workflows, dependabot, PR and issue templates |
 | `.agents/skills/` | Skills; `.claude/skills` symlinks here |
 | `.claude/` | Shared agent permission settings and the skills symlink |
