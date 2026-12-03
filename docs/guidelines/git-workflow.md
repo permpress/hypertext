@@ -41,7 +41,7 @@ Draft all prose with the `/writing` skill. Prose means text a person reads, such
 
 1. Run `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments. Set `model: opus` and high effort on the reviewer subagents the skill starts.
 2. Fix the findings in new commits; each message lists the findings it fixes and how. A regression test for a finding should fail on the code before the fix.
-3. Run `/write-readable-code` if the PR changes code, and fix its findings in commits that leave behaviour unchanged.
+3. Run `/write-readable-code <PR#>` if the PR changes code, meaning any changed file other than Markdown prose. Fix or explain each finding, in commits that leave behaviour unchanged and whose messages list findings and fixes. Pass any possible bug it reports to the second code review. A session without the skill reviews names, structure and comments by hand and says so in the PR description.
 4. Run a second `/code-review`, so it reads every fix so far. Use `medium` if the first review confirmed more than 7 findings, otherwise `low`. A finding shown false does not count.
 5. Fix the second review's findings the same way. No third review follows, except as step 6 says.
 6. Run `/writing-review` on the prose the PR adds or changes, after the code is final. If a writing fix changed code, run one more `low` code review, then stop and list further findings in the PR description as follow-ups.
@@ -51,13 +51,14 @@ Reviewers look at correctness and safety first, then API surface, boundaries and
 ### The owner asked for two code reviews and a writing review (2026-12-03)
 
 - The owner's words, given without a question from us: "we'll make sure to user [sic] /writing for writing and add an additional review /writing-review for any copy add this in addition to the /code-review process that we have - one high (on opus), followed by one medium if there are more than 7 issues or low if there are less than 7 issues".
-- Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and step 4, are our additions.
+- Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and step 5, are our additions.
 
 ### The owner added a readability review (2026-12-03)
 
 - The owner's words, given without a question from us: "In the review process, we'll also add a /code-readability skill and add this to the global skills and add it to our review process".
+- The owner then asked of the skill (2026-12-03): "This /code-readability skill should take best practices when writing code that's readable and add them on how to make the code readable".
 - The owner renamed the skill three times (2026-12-03): "let's rename the skill to readablecode", "actually rename to /writereadablecode", then "rename the skill to be /write-readable-code".
-- Our reading (the owner may correct it): the review covers PRs that change code, runs between the two code reviews, and its findings do not count toward the second review's level. The skill is global, so it lives outside this repository; a contributor without it reviews names, structure and comments by hand and says so.
+- Our reading (the owner may correct it): the review covers PRs that change code, runs between the two code reviews, and its findings do not count toward the second review's level. The skill is global, so it lives outside this repository, and step 3 says what to do without it.
 
 ## Squash-merge with an explicit body
 
