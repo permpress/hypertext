@@ -92,18 +92,20 @@ A script that waits for a click runs only if the harness sends one. The E2 and E
 
 ### `checkOffline` now fails on scripts, secrets and the static findings
 
-- **Built:** `checkOffline(path, { secrets })` returns the findings of the browser run and of `scanFile`.
+- **Built:** `checkOffline(path, { secrets })` returns the findings of the browser run and of `scanFile`. It refuses an empty secret before it starts a browser.
 - **Scripts:** the Chrome debugger reports each script that Chrome compiles or fails to parse. A script that the file's policy blocks is never compiled, so only the policy finding names it.
 - **Chrome's own scripts:** the error page that replaces a failed navigation runs scripts. The check drops those by the address of what holds them, which a script cannot rename, and drops scripts from isolated worlds.
-- **Secrets:** a snapshot of the page, taken once it is quiet, is searched. It holds attributes, input values, frames, closed shadow roots and the text that CSS generates. Request addresses, request bodies, socket addresses and sinkhole destinations are searched too.
+- **Secrets:** a snapshot of the page, taken once it is quiet, is searched. It holds attributes, input values, frames, closed shadow roots and the text that CSS generates. Request addresses, headers and bodies, socket addresses and sinkhole destinations are searched too. A body that a request's event leaves out, such as a blob, is asked for, and one that cannot be had is a finding.
+- **Back to front:** each document's joined text is also searched from its end, which finds a bidirectional override over the whole secret and a reversed row of single letters.
 - **Builder:** the planting positions and the reading of `planted.json` moved to `src/planted.ts`.
-- **Tests:** each planted fault is opened in the three positions, three browsers at a time. On the macOS machine, all package tests then took about seven and a half minutes on Node and as long on Bun.
+- **Tests:** a planted fault is opened only in positions where a test asserts the signals that Chrome shows, none included. The scan's own tests cover every fault in every position, and one test shows that both kinds of finding are returned.
+- **Runtimes:** Node runs the browser tests, with test files in parallel. Bun skips them except one, which starts Chrome through its pipes.
 - **No dependency added.**
 
 ### Two rebuilt inputs could not run code until they were corrected
 
-- **ISO-2022-JP file:** as first rebuilt, the handler stayed inside the `title` value, so no code could run. In the corrected file, Chrome parses an `onmouseover` attribute. A one-off probe sent that event, and Chrome compiled the handler.
-- **Closed shadow root:** its handler waited for an image to load, but the image data is cut short. It now waits for the error, and in a one-off probe Chrome ran it on opening.
+- **ISO-2022-JP file:** as first rebuilt, the handler stayed inside the `title` value, so no code could run. In the corrected file, a test shows that Chrome parses an `onmouseover` attribute. A one-off probe sent that event, and Chrome compiled the handler.
+- **Closed shadow root:** its handler waited for an image to load, but the image data is cut short. It now waits for the error, and a test shows that Chrome runs it on opening.
 
 ### Chrome showed what the earlier results had left untried
 
@@ -120,17 +122,31 @@ A one-off probe, not committed, opened every planted fault in each position and 
 
 The static scan fails every row. The `noscript` row agrees with E4's untried reading that a parser with scripts off treats the content as markup.
 
+### Package tests now run more than three times faster on Node
+
+| Package tests | Before the first review | After its fixes |
+|---|---|---|
+| Node, macOS | 385 to 442 s | 115 s |
+| Bun, macOS | 378 to 460 s | 9 s |
+| Node, Ubuntu runner | 289 s | In the pull request |
+| Bun, Ubuntu runner | 295 s | In the pull request |
+
+The Ubuntu `code` job took 10 minutes 5 seconds before the fixes, with Chrome 158.0.8127.88.
+
 ### Limits
 
 - No click, hover or other event is sent, so a handler that waits for one is left to the static scan.
 - The browser's secret search reads `data:` addresses as written, so a secret in base64 data is left to the scan. The snapshot also lacks template content and CSS that applies to nothing.
-- The page is searched once, after it falls quiet. Content that was removed earlier, or a page that was navigated away from, is not searched.
+- The page is searched once, after it falls quiet. Content that was removed earlier is missed.
+- A navigation after the load replaces the page before the search. In a one-off probe, a refresh to `about:blank` hid a secret that CSS had put together; the scan still failed the refresh tag.
+- Text that is reordered on screen is found only as above. Bidirectional controls over parts of a secret, CSS `order`, positioning and a reversed row of longer pieces all hide it from the search.
+- In a one-off probe, the event of a request with a stream as its body named no body, so none is asked for.
 - Scripts in workers and new windows are not watched; the script that starts one is reported.
 - Whether a correct file renders was still not checked.
 
 ### Deviations and reviews
 
-- **Size:** about 600 changed lines, past size M and the limit of about 400. The todo was not split.
-- **Files:** no file for the browser run alone was added; those cases are written in `offline.test.ts`. The two corrected inputs are the changes under `files/`.
-- **Interface:** `watchPage` now returns the findings with the texts to search.
-- **Reviews:** the two `/code-review` rounds, `/write-readable-code` and `/writing-review` have not yet run.
+- **Size:** about 1,100 added and 450 removed lines, much of them tests moved between files. The change is far past size M and the limit of about 400, and the todo was not split.
+- **Files:** no file for the browser run alone was added; those cases are written in the `offline*.test.ts` files. The two corrected inputs are the changes under `files/`.
+- **Interface:** `watchPage` now returns the findings with the texts to search, and `BROWSER_SIGNALS` lists where the browser run's findings are.
+- **Reviews:** a first `/code-review high` with Opus has run, and later commits fix its findings. The second `/code-review`, `/write-readable-code` and `/writing-review` have not yet run.
