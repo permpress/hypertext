@@ -5,7 +5,7 @@
 | ID | `B6` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7 and 9.2 |
-| Depends on | B4b |
+| Depends on | B4c |
 | ADRs | None |
 | Branch | `test/b6-firefox-webkit` |
 | PR title | `test(harness): run offline checks in Firefox and WebKit` |
@@ -19,6 +19,7 @@ Open every correct and faulty file in the Firefox and WebKit test builds as well
 ## Context
 
 - [Offline output](../../research/capture-engine/offline-output.md): how the engines differ.
+- [Chromium offline run](../done/B4b-offline-browser.md): name lookups could not be observed behind its sinkhole.
 
 ## Scope
 
@@ -38,6 +39,7 @@ Open every correct and faulty file in the Firefox and WebKit test builds as well
 
 - [ ] Restore Firefox speculative connections, which the test build turns off.
 - [ ] Read each engine's console policy messages and, where available, resolver log.
+- [ ] Look for a way to observe Chrome's name lookups without sending any; if none is found, keep the static scan as their only check.
 - [ ] Record every case an engine cannot observe.
 
 ## Edge cases (must be covered)

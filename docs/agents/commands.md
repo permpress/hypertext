@@ -8,13 +8,17 @@
 | `make check` | `check-docs` + `check-code` |
 | `make check-docs` | `scripts/check-todos.mjs` (board consistency), `scripts/check-doc-indexes.mjs` (every doc is indexed), `scripts/check-fact-log.mjs` (fact-check logs are well formed) |
 | `make check-code` | Typechecks, builds and imports every package; then Biome lint, format and size limits, warnings included; then unused files, exports and dependencies (knip) and duplication (jscpd). Last, it rejects reference directives in `core`, package dependencies outside the plan, and licenses not on the allow list |
-| `make test` | The script tests in `scripts/test/`, then package tests on Node and on Bun |
+| `make test` | The script tests in `scripts/test/`, then package tests on Node and on Bun. Some package tests need Google Chrome |
 | `make fmt` | Biome formatting and safe lint fixes |
 | `make todos` | Prints the derived todo board |
 | `make doctor` | Verifies Node, pnpm and Bun against the pinned versions, and that `git` and `gh` exist |
 | `make ci` | `install` + `check` + `test`: everything CI runs |
 
 `pnpm --filter @packmein/core build` emits a package's JavaScript and type declarations.
+
+## Browser tests need an installed Google Chrome
+
+The offline tests start the Google Chrome found at its usual macOS or Linux path, headless, with a temporary profile that is removed afterwards. They never download a browser and never use your profile. Without Chrome they fail instead of skipping.
 
 ## Draw fixture images and fonts with code
 
