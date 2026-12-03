@@ -71,12 +71,16 @@ function switches(profile: string, proxyPort: number): string[] {
 export interface DevToolsEvent {
   method: string
   params: unknown
+  /** The attached target that sent it; absent for the browser itself. */
+  sessionId?: string
 }
 
 export interface DevTools {
   /** Sends one command and resolves with its result, which the caller names the shape of. */
   send<Result = unknown>(method: string, params?: object, sessionId?: string): Promise<Result>
   listen(listener: (event: DevToolsEvent) => void): void
+  /** Aborts, with the reason, once the browser has left or can no longer be understood. */
+  closed: AbortSignal
 }
 
 interface Message extends DevToolsEvent {
@@ -90,7 +94,8 @@ interface Waiting {
   reject(error: Error): void
 }
 
-function connect(browser: ChildProcess): DevTools {
+/** Speaks the DevTools Protocol over the pipes of a started browser. */
+export function connect(browser: ChildProcess): DevTools {
   // Chrome reads commands from file descriptor 3 and writes answers to 4, each ending in a zero.
   const commands = browser.stdio[3] as Writable
   const answers = browser.stdio[4] as Readable
@@ -98,11 +103,12 @@ function connect(browser: ChildProcess): DevTools {
   const listeners: ((event: DevToolsEvent) => void)[] = []
   let sent = 0
   let unfinished = ''
-  let failure: Error | undefined
+  const closed = new AbortController()
 
   const fail = (error: Error) => {
-    failure ??= error
-    for (const command of waiting.values()) command.reject(failure)
+    // Only the first reason is kept; later ones follow from it.
+    closed.abort(error)
+    for (const command of waiting.values()) command.reject(closed.signal.reason)
     waiting.clear()
   }
   browser.on('error', fail)
@@ -131,12 +137,21 @@ function connect(browser: ChildProcess): DevTools {
   answers.setEncoding('utf8').on('data', (chunk: string) => {
     const messages = (unfinished + chunk).split('\0')
     unfinished = messages.pop() ?? ''
-    for (const text of messages) receive(JSON.parse(text))
+    for (const text of messages) {
+      // Thrown from here, an error would end the whole process.
+      try {
+        receive(JSON.parse(text))
+      } catch (cause) {
+        fail(
+          new Error(`Chrome sent a message that cannot be read: ${text.slice(0, 200)}`, { cause }),
+        )
+      }
+    }
   })
 
   return {
     send<Result>(method: string, params: object = {}, sessionId?: string) {
-      if (failure) return Promise.reject<Result>(failure)
+      if (closed.signal.aborted) return Promise.reject<Result>(closed.signal.reason)
       sent += 1
       const id = sent
       return new Promise<Result>((resolve, reject) => {
@@ -147,6 +162,7 @@ function connect(browser: ChildProcess): DevTools {
     listen: (listener) => {
       listeners.push(listener)
     },
+    closed: closed.signal,
   }
 }
 
@@ -201,6 +217,24 @@ async function withTimeLimit<T>(timeLimitMs: number, work: Promise<T>): Promise<
   }
 }
 
+/**
+ * Runs `work`, then `cleanUp` whether or not the work succeeded. When both fail, the error thrown
+ * names the failure of the work first and holds both.
+ */
+async function withCleanUp<T>(work: () => Promise<T>, cleanUp: () => Promise<void>): Promise<T> {
+  let result: T
+  try {
+    result = await work()
+  } catch (error) {
+    await cleanUp().catch((also: unknown) => {
+      throw new AggregateError([error, also], `${error}; then the clean up failed: ${also}`)
+    })
+    throw error
+  }
+  await cleanUp()
+  return result
+}
+
 export interface IsolatedChromeOptions {
   proxyPort: number
   timeLimitMs: number
@@ -210,7 +244,9 @@ export interface IsolatedChromeOptions {
 
 /**
  * Runs `use` against a new browser that can connect only to the proxy at `proxyPort`. The browser,
- * its processes and its profile are gone when this settles, also after an error or the time limit.
+ * its processes and its profile are gone when this settles, also after an error or the time limit;
+ * if one of them cannot be removed, this throws. The time limit covers `use`. Writing the profile
+ * comes before it, and ending the processes afterwards has a limit of its own, 10 seconds.
  */
 export async function withIsolatedChrome<T>(
   { proxyPort, timeLimitMs, tempRoot = tmpdir() }: IsolatedChromeOptions,
@@ -218,14 +254,15 @@ export async function withIsolatedChrome<T>(
 ): Promise<T> {
   const profile = await mkdtemp(join(tempRoot, 'packmein-chrome-'))
   let browser: ChildProcess | undefined
-  try {
+  const run = async () => {
     browser = await launch(profile, proxyPort)
-    return await withTimeLimit(timeLimitMs, use(connect(browser)))
-  } finally {
-    try {
-      if (browser) await stop(browser)
-    } finally {
-      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-    }
+    return withTimeLimit(timeLimitMs, use(connect(browser)))
   }
+  const endProcesses = async () => {
+    if (browser) await stop(browser)
+  }
+  const removeProfile = () =>
+    rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  // The profile is removed even when a process would not end.
+  return withCleanUp(run, () => withCleanUp(endProcesses, removeProfile))
 }

@@ -3,13 +3,20 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createSocket } from 'node:dgram'
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { type BrowserSignal, type CheckOptions, checkOffline } from '../src/open-offline.ts'
+import { type DevTools, type DevToolsEvent, withIsolatedChrome } from '../src/chrome.ts'
+import {
+  type BrowserSignal,
+  type CheckOptions,
+  checkOffline,
+  watchPage,
+} from '../src/open-offline.ts'
 import type { Finding } from '../src/scan.ts'
 
 const BROWSER = { timeout: 120_000 }
@@ -130,20 +137,38 @@ test('a dns-prefetch hint and a refresh in a frame are not observed', BROWSER, a
   assert.deepEqual(await check(framed(refresh)), [])
 })
 
-/** The commands of running processes that name `folder`; each browser process names its profile. */
+interface Running {
+  pid: number
+  group: number
+  command: string
+}
+
+function runningProcesses(): Running[] {
+  const listing = execFileSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,command='], {
+    encoding: 'utf8',
+    maxBuffer: 2 ** 26,
+  })
+  return listing.split('\n').map((line) => {
+    const [, pid, group, command = ''] = /^ *(\d+) +(\d+) (.*)$/.exec(line) ?? []
+    return { pid: Number(pid), group: Number(group), command }
+  })
+}
+
+/** The running processes that name `folder`; a browser's main process names its profile. */
 const processesNaming = (folder: string) =>
-  execFileSync('ps', ['-A', '-ww', '-o', 'command='], { encoding: 'utf8', maxBuffer: 2 ** 26 })
-    .split('\n')
-    .filter((command) => command.includes(folder))
+  runningProcesses().filter(({ command }) => command.includes(folder))
 
 /** Runs `use` with a new folder for temporary files, then expects it empty and no process on it. */
 async function leavesNothingBehind(use: (tempRoot: string) => Promise<void>): Promise<void> {
   // Chrome puts a socket under this folder, and Linux limits the length of a socket's path.
   const folder = await mkdtemp(join(tmpdir(), 'pm-'))
-  await use(folder)
-  assert.deepEqual(await readdir(folder), [])
-  assert.deepEqual(processesNaming(folder), [])
-  await rm(folder, { recursive: true })
+  try {
+    await use(folder)
+    assert.deepEqual(await readdir(folder), [])
+    assert.deepEqual(processesNaming(folder), [])
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
 }
 
 test('a browser that stops answering fails in time and leaves nothing', BROWSER, async () => {
@@ -160,4 +185,129 @@ test('a file that cannot be opened fails and leaves nothing', BROWSER, async () 
   await leavesNothingBehind((tempRoot) =>
     assert.rejects(checkOffline(join(scratch, 'absent.html'), { tempRoot }), /could not open/),
   )
+})
+
+// Asks for a new image every 100 ms, so the page never falls quiet.
+const BUSY = page(
+  "<script>setInterval(() => { new Image().src = 'http://busy.invalid/' + Math.random() }, 100)</script>",
+  '',
+)
+
+/** Once the browser under `folder` has run a while, kills those of its processes that match. */
+async function kill(folder: string, matches: (process: Running) => boolean): Promise<void> {
+  let main: Running | undefined
+  while (!main) {
+    await sleep(50)
+    main = processesNaming(folder).find(({ command }) => !command.includes('--type='))
+  }
+  await sleep(3000)
+  for (const found of runningProcesses())
+    if (found.group === main.pid && matches(found)) process.kill(found.pid, 'SIGKILL')
+}
+
+const DEATHS = {
+  'the browser dies': {
+    matches: ({ pid, group }: Running) => pid === group,
+    reason: /Chrome exited early/,
+  },
+  'the page crashes': {
+    matches: ({ command }: Running) => command.includes('--type=renderer'),
+    reason: /the page crashed/,
+  },
+}
+
+for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
+  test(`the check fails when ${death} after the page has loaded`, BROWSER, async () => {
+    await leavesNothingBehind(async (tempRoot) => {
+      const rejected = assert.rejects(check(BUSY, { tempRoot }), reason)
+      await kill(tempRoot, matches)
+      await rejected
+    })
+  })
+}
+
+test('the check fails at once when the browser dies before the load', BROWSER, async () => {
+  const endless = page('<script>for (;;) {}</script>', '')
+  await leavesNothingBehind(async (tempRoot) => {
+    const rejected = assert.rejects(
+      check(endless, { tempRoot, timeLimitMs: 60_000 }),
+      /Chrome exited early/,
+    )
+    await kill(tempRoot, ({ pid, group }) => pid === group)
+    await rejected
+  })
+})
+
+// No file was found that makes Chrome take its own page away, so a stand-in browser says it did.
+test('the check fails when the page is detached after the load', async () => {
+  let emit: (event: DevToolsEvent) => void = () => {}
+  const devTools: DevTools = {
+    closed: new AbortController().signal,
+    listen: (listener) => {
+      emit = listener
+    },
+    async send<Result>(method: string) {
+      if (method === 'Page.navigate')
+        setImmediate(() => {
+          emit({ method: 'Page.loadEventFired', params: {}, sessionId: 'page' })
+          emit({ method: 'Target.detachedFromTarget', params: { sessionId: 'page' } })
+        })
+      return { targetId: 'target', sessionId: 'page', loaderId: 'load' } as Result
+    },
+  }
+  await assert.rejects(
+    watchPage(devTools, 'file:///saved.html', () => 0),
+    /the page went away/,
+  )
+})
+
+test('the check fails when the page stops answering after the load', BROWSER, async () => {
+  const stuck = page('<script>setTimeout(() => { for (;;) {} }, 300)</script>', '')
+  await assert.rejects(check(stuck, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
+})
+
+test('a page that never falls quiet fails at the time limit', BROWSER, async () => {
+  await assert.rejects(check(BUSY, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
+})
+
+test('a load that follows others after the load event is seen', BROWSER, async () => {
+  const chain = `<script>let step = 0
+const next = () => {
+  step += 1
+  new Image().src = 'http://step' + step + '.invalid/'
+  if (step < 5) setTimeout(next, 600)
+}
+addEventListener('load', next)</script>`
+  assertFound(await check(page(chain, '')), 'browser request', 'http://step5.invalid/')
+})
+
+test('whatever the policy blocks is reported, also without a remote address', BROWSER, async () => {
+  const written = await check(page('<script>ran()</script><p onclick="ran()">x</p>'))
+  assertFound(written, 'content security policy', 'script-src-elem blocked something in the file')
+  const embedded = '<object data="data:text/plain,x"></object>'
+  assertFound(await check(page(embedded)), 'content security policy', 'object-src blocked data')
+})
+
+test('a delayed refresh and a lazy image far below are not observed', BROWSER, async () => {
+  const refresh = '<meta http-equiv="refresh" content="5;url=http://later.invalid/">'
+  assert.deepEqual(await check(page('', `${refresh}${POLICY}`)), [])
+  const lazy =
+    '<div style="height: 100000px"></div><img loading="lazy" src="http://lazy.invalid/a">'
+  assert.deepEqual(await check(page(lazy, '')), [])
+})
+
+test('a failure to clean up does not hide why the run failed', BROWSER, async () => {
+  const tempRoot = await mkdtemp(join(tmpdir(), 'pm-'))
+  const browser = { proxyPort: 1, timeLimitMs: 20_000, tempRoot }
+  try {
+    const run = withIsolatedChrome(browser, async () => {
+      // The profile can then no longer be removed from its folder.
+      await chmod(tempRoot, 0o500)
+      throw new Error('the reason the run failed')
+    })
+    await assert.rejects(run, /the reason the run failed.*clean up/s)
+  } finally {
+    await chmod(tempRoot, 0o700)
+    await rm(tempRoot, { recursive: true, force: true })
+  }
 })
