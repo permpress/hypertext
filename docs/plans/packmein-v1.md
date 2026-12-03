@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ongoing/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ready/E4-large-page-memory.md); build todos follow the experiments
+- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md); build todos follow the experiments
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -269,6 +269,25 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 - **E5, partly passed:** every protocol call tried was answered. Direct loopback requests were blocked, and three other private addresses returned 403 from an unidentified source. Rebinding, redirects, private names and subresources are untested.
 - **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
 - **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
+
+[E4 result, 2026-12-03](../research/capture-engine/large-page-memory.md): **partly.** A spooling packer reached 200 MiB of output. Parsing the whole output with `parse5` did not fit large pages.
+
+E4's fallback requires a record format change: binary data travels as resource handles in bounded chunks, never inside node records.
+
+How to verify large output is **open, and proposals await the owner:**
+
+- Removing base64 from finished output before parsing is unsafe as built: review slipped live handlers past it.
+- Proposed repair, untested: verify the document with the packer's own placeholders, then insert encoded bytes. Hostile cases must prove it before the core depends on it.
+- Proposed: no event-style (SAX) verification; ban `noscript` in output; check markup-bearing data such as SVG before encoding it.
+- Proposed Workers limits, needing a deployed test: 100,000 nodes, and 1 MiB per text node or stylesheet.
+
+[E2 result, 2026-12-03](../research/capture-engine/hostile-round-trip.md): **partly.** Output from a tightened serializer ran no code and made no requests in Chrome 158. A `parse5` tree check alone is not a sufficient verifier: it missed a live handler inside `<select>`.
+
+Under E2's fallback, the serializer rules in the result page apply to the core. How to verify outside a browser is **open, and proposals await the owner:**
+
+- Require a tree check, a flat tokenizer pass and a canonical-form rule together. This is not proven, and does not catch one `template` difference.
+- Verify the bytes to be written, never release a closed declarative shadow root, and rerun differential tests on each Chrome or `parse5` upgrade.
+- Repair nesting HTML cannot express and report the loss, instead of refusing the whole capture. Untested.
 
 ### 9.2 The first todos
 
