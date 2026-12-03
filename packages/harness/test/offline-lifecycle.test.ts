@@ -117,10 +117,10 @@ async function assertBusyPageFails(
     await leavesNothingBehind(async (tempRoot) => {
       const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
       const watching = withIsolatedChrome(chromeOptions, (devTools) =>
-        watchPage(devTools, url, () => sinkhole.attempts().length),
+        watchPage(devTools, url, sinkhole.arrivals),
       )
       const rejected = assert.rejects(watching, reason)
-      await waitFor('a request after the load', () => sinkhole.attempts()[0])
+      await waitFor('a request after the load', () => sinkhole.notPassedOn()[0])
       await afterLoad(tempRoot)
       await rejected
     })
@@ -170,7 +170,8 @@ function standInBrowser(
       const isAnswered = react(method, (event) => emit(event))
       if (!isAnswered) return new Promise<Result>(() => {})
       const answer = { targetId: 'target', sessionId: 'page', loaderId: 'load' }
-      return Promise.resolve({ ...answer, documents: [], strings: [] } as Result)
+      const frameTree = { frame: { loaderId: 'load', url: 'file:///saved.html' } }
+      return Promise.resolve({ ...answer, frameTree, documents: [], strings: [] } as Result)
     },
   }
 }

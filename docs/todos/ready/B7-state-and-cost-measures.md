@@ -5,7 +5,7 @@
 | ID | `B7` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7 and 9.2 |
-| Depends on | B5 |
+| Depends on | B5g |
 | ADRs | None |
 | Branch | `test/b7-state-cost-measures` |
 | PR title | `test(harness): measure state, size, time and memory` |
@@ -14,7 +14,7 @@
 
 ## Goal
 
-Add the plan section 7.2 rows that B5 leaves out.
+Add the plan section 7.2 rows that [B5a](../done/B5a-live-page.md) to [B5g](B5g-pixels.md) leave out.
 
 ## Context
 
