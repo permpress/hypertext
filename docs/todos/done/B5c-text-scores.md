@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B5c` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
 | Depends on | B5b |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
@@ -79,3 +79,14 @@ Thresholds are proposals; record the measured noise.
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Done 2026-12-03.
+
+- **Built:** `src/compare.ts` (`compare(reference, saved): Scores`), `src/thresholds.ts` (fixture and real-page thresholds from plan 7.2, and `failedScores`), `fixtures/text/saved.html` and `fixtures/shadow/saved.html`, and `test/compare.test.ts`.
+- **Measures:** word by word. `kept` is shared words over reference words; `extra` is shared words over saved words, so 1 means nothing was added; `order` is the longest run of words in common order over shared words. A word counts as often as both sides hold it.
+- **Edge values:** two empty texts score 1 everywhere; a saved text with none of the reference's words scores 0 on `order`.
+- **Measured noise:** five fixtures (`text`, `shadow`, `stylesheet`, `image`, `font`) read live three times each: every pair scored 1.000 on all three measures. The real-page thresholds stay unmeasured proposals, as no real page has been read.
+- **Acceptance:** the two saved files pass `checkOffline` with no findings and every fixture score; deleting each of their paragraphs in turn fails one. A paragraph hidden in the saved file counts as lost, an added one fails `extra`, and a moved one fails `order`.
+- **Not covered:** `stylesheet`, `image` and `font` have no saved file, as their saved files need embedded resources ([B5e](B5e-resources.md)); `frames` waits for [B5d](B5d-frame-text.md).
