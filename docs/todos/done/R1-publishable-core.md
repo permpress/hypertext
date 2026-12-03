@@ -81,7 +81,7 @@ The version of the first publish is the owner's choice; the guide recommends one
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
-- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
@@ -97,4 +97,5 @@ The version of the first publish is the owner's choice; the guide recommends one
 - **After the first code review:** test helpers, benchmarks and fixtures under `src/` fail the check, and only `.ts` sources count. CI runs the code checks when a package README changes. `readPackages` moved to `scripts/read-packages.mjs`.
 - **Guide changes from that review:** the tarball is packed and read before login, then published as a file. The default rollback is a fixed version plus deprecation. Unpublishing is kept for a leaked secret.
 - **After the readability review:** names and comments were clarified and the file walk shared. Two faults it raised are fixed with tests: a pull request with no changed file ran the code checks, and output from a prepack script broke the file list. A source named `test-*` fails the check on purpose.
+- **After the second code review:** test code is recognized by more names, in any letter case. They are `test`, `testing`, `spec`, `bench`, `benchmark`, `fixture` and `mock`, with their plurals, alone or last after `.`, `_` or `-`. A `test.`, `test_` or `test-` prefix and `__*__/` folders count too. Other names still pass. Every change under `packages/` runs the code checks. The guide logs in before `npm trust` and can be followed again for a later version.
 - **Still open:** nothing is published. The owner's steps are in the guide, with unverified points listed there. The release workflow is `R2`.

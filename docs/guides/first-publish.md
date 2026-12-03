@@ -13,6 +13,10 @@ We recommend `0.0.1` for the first publish, and the manifest holds that number. 
 
 Run these after the manifest change is on `main`. First build and read the tarball, before you log in, so that no build runs while a token is stored. `make ci` takes several minutes and needs Google Chrome.
 
+**Stop at the first command that fails.** Start in a folder that has no `packmein-release` yet, because `git clone` refuses to reuse one. To use an old clone instead, run `git switch main && git pull --ff-only && make ci` inside it, then continue from `cd packages/core`.
+
+For a later version, replace `0.0.1` wherever these steps use it: the tarball name in `tar` and `pnpm publish`, the manifest check and the install check. The file list grows as sources are added.
+
 ```sh
 git clone https://github.com/permpress/packmein.git packmein-release
 cd packmein-release
@@ -49,7 +53,7 @@ npm install @packmein/core@0.0.1
 node -e "import('@packmein/core').then((m) => console.log(m.ERROR_CODES))"
 ```
 
-Last, open a pull request that records the release, because these statements are now false:
+After the first publish, open a pull request that records the release, because these statements are then false:
 
 - the **Install** section of the root [README](../../README.md), which says that nothing is published;
 - "Nothing is released yet" under Releases in [CI and release](../agents/ci-and-release.md);
@@ -71,7 +75,15 @@ On npmjs.com, open the settings of `@packmein/core`, find **Trusted Publisher** 
 
 - Select `npm publish` because new configurations otherwise allow only staged publishing, where a person approves each release. You said "the pipeline will perform releases", which we read as no per-release approval.
 - Check every field. npm does not verify them when you save, and they are case-sensitive.
-- Instead of the website, `npm trust github @packmein/core --file release.yml --repo permpress/packmein --allow-publish` should do the same. It needs npm 11.15.0 or later and 2FA ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)).
+
+Instead of the website, `npm trust` should do the same. It needs npm 11.15.0 or later and 2FA ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)). Log in with `npm` first, because you logged out after publishing:
+
+```sh
+npm login
+npm trust github @packmein/core --file release.yml --repo permpress/packmein --allow-publish; npm logout
+```
+
+The `;` logs out even when `npm trust` fails. After an interrupted command, run `npm logout` yourself.
 
 After the first release from CI succeeds, open the package's **Settings**, then **Publishing access**. Select **Require two-factor authentication and disallow tokens** and save. Revoke any npm token you no longer need ([npm: publishing access](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification)).
 
@@ -87,9 +99,9 @@ Each later package needs the same two stages. Publish it once by hand, because t
 
 ## Roll back by deprecating the version and publishing a fixed one
 
-A published version number can never be used again, even after unpublishing. So leave a bad version in place, fix the fault, and publish the next patch version, such as `0.0.2`. Raise the number in a pull request, then follow the publish steps with the new tarball name. Once the release workflow exists, release through it instead.
+A published version number can never be used again, even after unpublishing. So leave a bad version in place, fix the fault, and publish the next patch version, such as `0.0.2`. Raise the number in a pull request. After it merges, follow the publish steps from a fresh or updated clone, with the new number in place of `0.0.1`. Once the release workflow exists, release through it instead.
 
-Then deprecate the bad version, which stays installable with a warning ([npm: deprecating](https://docs.npmjs.com/deprecating-and-undeprecating-packages-or-package-versions)):
+The commands below call the bad version `0.0.1` and the fix `0.0.2`, so replace both as needed. Then deprecate the bad version, which stays installable with a warning ([npm: deprecating](https://docs.npmjs.com/deprecating-and-undeprecating-packages-or-package-versions)):
 
 ```sh
 npm login
