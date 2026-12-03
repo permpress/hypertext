@@ -37,6 +37,8 @@ test('every position is clean without a fault', () => {
   for (const plant of Object.values(POSITIONS)) assert.deepEqual(scan(plant('<p>text</p>')), [])
 })
 
+// Each entry of planted.json maps a fault's name to three strings: the kind of finding it must
+// cause, a part of that finding's detail, and the HTML that holds the fault.
 const planted: Record<string, [FindingKind, string, string]> = JSON.parse(
   read('faulty/planted.json').toString(),
 )
@@ -64,22 +66,33 @@ test('every faulty file fails for the reason in its name', () => {
     assertReason(scanFile(read(`faulty/${name}`)), name.split('.')[0] ?? '', details[name] ?? '')
 })
 
-test('input the scan cannot read is a finding', () => {
-  const page = shell('')
-  const cases: [Uint8Array, string][] = [
-    [Buffer.alloc(0), 'does not start'],
-    [Buffer.from(`﻿${page}`), 'does not start'],
-    [Buffer.from(`<p></p>${page}`), 'does not start'],
-    [Buffer.from(page.replace('<html>', `<html class="${'a'.repeat(1100)}">`)), 'does not start'],
-    [Buffer.concat([Buffer.from(page), Buffer.from([0xff])]), 'not valid UTF-8'],
-    [Buffer.from(`${page}\0`), 'control character'],
-    [Buffer.from(shell('<img src="data:image/png;base64,A">')), 'broken base64'],
-    [Buffer.from(shell('<img src="data:image/png">')), 'without a comma'],
-  ]
-  for (const [bytes, detail] of cases) assertReason(scanFile(bytes), 'unreadable', detail)
+test('a file that does not start by declaring UTF-8 is unreadable', () => {
+  const emptyFile = shell('')
+  const longProlog = emptyFile.replace('<html>', `<html class="${'a'.repeat(1100)}">`)
+  for (const html of ['', `\ufeff${emptyFile}`, `<p></p>${emptyFile}`, longProlog])
+    assertReason(scan(html), 'unreadable', 'does not start')
+})
+
+test('bytes that are not plain UTF-8 text are unreadable', () => {
+  const emptyFile = Buffer.from(shell(''))
+  const withByte = (byte: number) => Buffer.concat([emptyFile, Buffer.from([byte])])
+  assertReason(scanFile(withByte(0xff)), 'unreadable', 'not valid UTF-8')
+  assertReason(scanFile(withByte(0)), 'unreadable', 'control character')
+})
+
+test('a data: address that cannot be decoded is unreadable', () => {
+  const image = (address: string) => shell(`<img src="${address}">`)
+  assertReason(scan(image('data:image/png;base64,A')), 'unreadable', 'broken base64')
+  assertReason(scan(image('data:image/png')), 'unreadable', 'without a comma')
+})
+
+test('a tag or "<" that cannot be read is a finding', () => {
   assertReason(scan(shell('<p title="x')), 'markup', 'plain form')
   assertReason(scan(shell('a < b')), 'markup', 'loose "<"')
-  assertReason(scanFile(Buffer.from(`${page}<p`)), 'markup', 'never ends')
+  assertReason(scan(`${shell('')}<p`), 'markup', 'never ends')
+})
+
+test('frames nested too deeply are unreadable', () => {
   let nested = ''
   for (let depth = 0; depth < 10; depth++)
     nested = `<iframe sandbox="" srcdoc="${attributeValue(nested)}"></iframe>`
@@ -105,7 +118,7 @@ test('a secret encoded more often than the scan decodes is not passed', () => {
 })
 
 const LOOKUPS_OFF = '<meta http-equiv="x-dns-prefetch-control" content="off">'
-const page = (head: string, body: string) => shell(body).replace('</head>', `${head}</head>`)
+const withHead = (head: string, body: string) => shell(body).replace('</head>', `${head}</head>`)
 const frame = (inner: string) => `<iframe sandbox="" srcdoc="${attributeValue(inner)}"></iframe>`
 
 test('a frame may not link to a bare fragment', () => {
@@ -119,15 +132,15 @@ test('a frame may not link to a bare fragment', () => {
 
 test('a document with web links turns name lookups off in its head', () => {
   const web = '<a href="https://example.invalid/">x</a>'
-  assert.deepEqual(scan(page(LOOKUPS_OFF, web)), [])
-  assert.deepEqual(scan(page(LOOKUPS_OFF, frame(page(LOOKUPS_OFF, web)))), [])
+  assert.deepEqual(scan(withHead(LOOKUPS_OFF, web)), [])
+  assert.deepEqual(scan(withHead(LOOKUPS_OFF, frame(withHead(LOOKUPS_OFF, web)))), [])
   const without = [
     shell(web),
     shell(web.replace('https:', 'HTTP:')),
-    page(LOOKUPS_OFF, frame(shell(web))),
-    page('', LOOKUPS_OFF + web),
-    page(`x${LOOKUPS_OFF}`, web),
-    page(`<template>${LOOKUPS_OFF}</template>`, web),
+    withHead(LOOKUPS_OFF, frame(shell(web))),
+    withHead('', LOOKUPS_OFF + web),
+    withHead(`x${LOOKUPS_OFF}`, web),
+    withHead(`<template>${LOOKUPS_OFF}</template>`, web),
   ]
   for (const html of without) assertReason(scan(html), 'load', 'name lookups')
 })

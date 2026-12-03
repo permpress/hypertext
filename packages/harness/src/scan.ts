@@ -1,5 +1,5 @@
 // A static scan of a saved file. It accepts only a narrow, plainly written form of HTML, so its own
-// small reader and a browser agree on where every tag is. A tree parser is not used: browsers keep
+// small tokenizer and a browser agree on where every tag is. A tree parser is not used: browsers keep
 // elements that tree parsers drop. Anything outside the form is a finding.
 
 export type FindingKind = 'unreadable' | 'markup' | 'closed-root' | 'script' | 'load' | 'secret'
@@ -17,7 +17,7 @@ interface Scan {
 }
 
 /** What one HTML or SVG document, framed or not, has shown so far. */
-interface Document {
+interface DocumentState {
   framed: boolean
   inHead: boolean
   declaresCharset: boolean
@@ -29,7 +29,7 @@ interface Context {
   scan: Scan
   where: string
   depth: number
-  document: Document
+  document: DocumentState
 }
 
 interface Tag {
@@ -40,17 +40,13 @@ interface Tag {
 }
 
 const MAX_DEPTH = 8
+// A browser looks for the declared encoding in this many bytes at the start of a file.
+const ENCODING_PRESCAN_BYTES = 1024
 // Each decoding shortens the text, so the bound only limits the time a hostile file can take.
 const MAX_DECODINGS = 32
 // Only the named references a serializer needs; a browser knows many more spellings.
-const NAMED: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: '\u00a0',
-}
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
+// "&amp;" or "&#x41;" fills the group. "&copy;", or "&amp" without ";", matches with an empty group.
 const REFERENCE = new RegExp(
   `&(?=[#A-Za-z0-9])(?:(${Object.keys(NAMED).join('|')}|#\\d{1,7}|#x[\\dA-Fa-f]{1,6});|#?[A-Za-z0-9]*;?)`,
   'g',
@@ -58,15 +54,21 @@ const REFERENCE = new RegExp(
 // Elements that leave a browser in the head of a document.
 const IN_HEAD = new Set(['html', 'head', 'meta', 'title', 'style', 'link', 'base'])
 const CONTROL = /(?![\t\n\r])\p{Cc}/u
-// The declared encoding must come first, so that no browser guesses another one.
+// The declared encoding must come first, so that no browser guesses another one. Matches
+// '<!doctype html><html lang="en"><head><meta charset="utf-8">'.
 const PROLOGUE =
   /^<!doctype html>[\t\n\r ]*<html(?:[\t\n\r ]+[^\t\n\r "'<>/=]+(?:="[^"<>]*")?)*[\t\n\r ]*>[\t\n\r ]*<head>[\t\n\r ]*<meta charset="utf-8">/i
+// The start of a tag: "<p" or "</p".
 const OPEN = /<(\/?)([A-Za-z][^\t\n\f\r />]*)/y
+// What may stand between attributes: spaces and "/".
 const BETWEEN = /[\t\n\f\r /]*/y
+// One attribute as a browser reads it: "hidden", 'a="1"', "a='1'" or "a = 1".
 const ATTRIBUTE =
   /([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/y
+// A start tag in the accepted form: '<img src="a" alt=\'b\' />', but not "<p class=a>".
 const PLAIN_START =
   /^<[A-Za-z][A-Za-z0-9-]*(?:[\t\n\r ]+[A-Za-z_:][-A-Za-z0-9_.:]*(?:="[^"]*"|='[^']*')?)*[\t\n\r ]*\/?>$/
+// An end tag in the accepted form: "</p>".
 const PLAIN_END = /^<\/[A-Za-z][A-Za-z0-9-]*[\t\n\r ]*>$/
 // A browser may read the content of these as text or as markup, so it may hold no "<".
 const TEXT_ONLY = new Set(['style', 'title', 'textarea', 'iframe'])
@@ -95,7 +97,7 @@ function report(context: Context, kind: FindingKind, detail: string): void {
   context.scan.findings.push({ kind, where: context.where, detail })
 }
 
-const newDocument = (framed: boolean): Document => ({
+const newDocument = (framed: boolean): DocumentState => ({
   framed,
   inHead: true,
   declaresCharset: false,
@@ -133,19 +135,30 @@ function decodeUtf8(bytes: Uint8Array, context: Context): string {
   return text
 }
 
+function isAcceptedCodePoint(code: number): boolean {
+  const isTabOrLineBreak = [9, 10, 13].includes(code)
+  const isPrintableAscii = code >= 32 && code < 127
+  const isSurrogate = code >= 0xd800 && code <= 0xdfff
+  const isBeyondControls = code >= 160 && code <= 0x10ffff && !isSurrogate
+  return isTabOrLineBreak || isPrintableAscii || isBeyondControls
+}
+
 function decodeReferences(text: string, context: Context): string {
-  return text.replace(REFERENCE, (whole, reference: string | undefined) => {
-    if (reference && !reference.startsWith('#')) return NAMED[reference] ?? whole
-    const digits = reference?.slice(1) ?? ''
+  return text.replace(REFERENCE, (written, accepted: string | undefined) => {
+    const refuse = () => {
+      report(context, 'markup', `character reference not accepted: ${written.slice(0, 40)}`)
+      return written
+    }
+    const isUnlistedSpelling = accepted === undefined
+    if (isUnlistedSpelling) return refuse()
+    if (!accepted.startsWith('#')) return NAMED[accepted as keyof typeof NAMED]
+    const digits = accepted.slice(1)
     const code = digits.startsWith('x') ? parseInt(digits.slice(1), 16) : Number(digits)
-    const printable = code >= 160 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
-    if ([9, 10, 13].includes(code) || (code >= 32 && code < 127) || printable)
-      return String.fromCodePoint(code)
-    report(context, 'markup', `character reference not accepted: ${whole.slice(0, 40)}`)
-    return whole
+    return isAcceptedCodePoint(code) ? String.fromCodePoint(code) : refuse()
   })
 }
 
+// A split on a captured group puts each capture, here a "%41", at an odd index.
 const percentBytes = (text: string): Buffer =>
   Buffer.concat(
     text
@@ -175,7 +188,7 @@ function refuseAddress(address: string, context: Context): void {
   report(context, script ? 'script' : 'load', `address not allowed: ${address.slice(0, 80)}`)
 }
 
-/** An address the reader may follow. It loads nothing by itself. */
+/** An address a person may follow by clicking. It loads nothing by itself. */
 function checkLink(value: string, context: Context): void {
   const address = trimAddress(value)
   if (/^https?:/i.test(address)) context.document.linksToWeb = true
@@ -234,37 +247,67 @@ const unescapeCss = (text: string): string =>
 
 // The patterns that read CSS are unrolled: no text can be matched in two ways, so input that never
 // ends fails in linear time.
-const ESCAPE = String.raw`\\(?:[\dA-Fa-f]{1,6}[\t\n\f\r ]|[^\n\f\r])`
-const WORD = String.raw`[-@\w\u0080-￿]`
-const BARE = String.raw`[^)"'(\\\t\n\f\r ]`
+const ESCAPE = String.raw`\\(?:[\dA-Fa-f]{1,6}[\t\n\f\r ]|[^\n\f\r])` // "\41 " or "\)"
+const WORD = String.raw`[-@\w\u0080-\uffff]` // a character of "url" or "@import"
+const BARE = String.raw`[^)"'(\\\t\n\f\r ]` // a character of the address in "url(a.png)"
 const SPACE = String.raw`[\t\n\f\r ]`
-/** One or more characters of a class or escapes. */
+/** One or more characters of a class or escapes, such as "u\72 l". */
 const run = (plain: string) => `(?:${plain}|${ESCAPE})${plain}*(?:${ESCAPE}${plain}*)*`
+/** A string between two of the mark, such as "a \" b"; the group holds what is between. */
 const quoted = (mark: string) =>
   String.raw`${mark}([^${mark}\\\n\f\r]*(?:\\[\s\S][^${mark}\\\n\f\r]*)*)${mark}`
 const CSS_TOKEN = new RegExp(
   [
-    String.raw`(\/\*[\s\S]*?\*\/|${SPACE}+)`,
-    quoted('"'),
-    quoted("'"),
-    String.raw`(\/\*|["'])`,
-    String.raw`(${run(WORD)})(\()?`,
-    String.raw`([\s\S])`,
+    String.raw`(\/\*[\s\S]*?\*\/|${SPACE}+)`, // a comment "/* a */", or spaces
+    quoted('"'), // "a"
+    quoted("'"), // 'a'
+    String.raw`(\/\*|["'])`, // a comment or string that never ends
+    String.raw`(${run(WORD)})(\()?`, // a word "red", or a function's name and "(" as in "url("
+    String.raw`([\s\S])`, // any other character, such as "{" or ")"
   ].join('|'),
   'y',
 )
+// What follows "url(" when no quote does: "a.png)" or " )".
 const BARE_URL = new RegExp(String.raw`${SPACE}*(?:(${run(BARE)})${SPACE}*)?\)`, 'y')
-const QUOTE_NEXT = /[\t\n\f\r ]*["']/y
+const QUOTE_NEXT = /[\t\n\f\r ]*["']/y // the ' "' in 'url( "a.png")'
+// Functions whose strings are addresses: "url", "image-set", "-webkit-cross-fade".
 const FETCHING = /^(url|src|image|(-webkit-)?(image-set|cross-fade))$/
+
+// The string in type("image/png"), inside image-set(), names a format and is no address.
+const isInFetchingFunction = (openFunctions: readonly string[]): boolean =>
+  openFunctions.at(-1) !== 'type' && openFunctions.some((name) => FETCHING.test(name))
+
+/** Takes in a function that starts at `at`, just past its "("; null when it cannot be read. */
+function openFunction(
+  name: string,
+  source: string,
+  at: number,
+  openFunctions: string[],
+  context: Context,
+): number | null {
+  if (/^(var|attr|if|env)$/.test(name) && isInFetchingFunction(openFunctions))
+    report(context, 'load', `${name}() inside a function that loads`)
+  if (name !== 'url' || matchAt(QUOTE_NEXT, source, at)) {
+    openFunctions.push(name)
+    return at
+  }
+  const bare = matchAt(BARE_URL, source, at)
+  if (!bare) {
+    report(context, 'unreadable', 'CSS url() that cannot be read')
+    return null
+  }
+  checkLoad(unescapeCss(bare[1] ?? ''), context)
+  return at + bare[0].length
+}
 
 function scanCss(source: string, context: Context): void {
   context.scan.readings.push({ where: context.where, text: unescapeCss(source) })
   // Strings that stand side by side, joined as a browser joins the parts of generated content.
-  const joined = { where: context.where, text: '' }
-  context.scan.readings.push(joined)
-  const open: string[] = []
-  const fetching = () => open.at(-1) !== 'type' && open.some((name) => FETCHING.test(name))
-  let imported = false
+  const adjacentStrings = { where: context.where, text: '' }
+  context.scan.readings.push(adjacentStrings)
+  // One name for each "(" still open; empty when no function name stands before it.
+  const openFunctions: string[] = []
+  let expectsImportAddress = false
   let at = 0
   while (at < source.length) {
     const token = matchAt(CSS_TOKEN, source, at)
@@ -273,51 +316,45 @@ function scanCss(source: string, context: Context): void {
       return
     }
     at += token[0].length
-    const [, space, double, single, broken, word, call, other] = token
-    if (space) continue
+    const [, spaceOrComment, double, single, unended, word, parenAfterWord, symbol] = token
+    if (spaceOrComment) continue
     const string = double ?? single
-    joined.text += string === undefined ? '\n' : unescapeCss(string)
+    adjacentStrings.text += string === undefined ? '\n' : unescapeCss(string)
     const name = word ? unescapeCss(word).toLowerCase() : ''
-    if (imported && string === undefined && !(call && name === 'url'))
+    if (expectsImportAddress && string === undefined && !(parenAfterWord && name === 'url'))
       report(context, 'load', '@import of something that is not an address')
-    if (broken || other === '\\') {
+    if (unended || symbol === '\\') {
       report(context, 'unreadable', 'CSS that cannot be read')
       return
     }
-    if (string !== undefined && (imported || fetching())) checkLoad(unescapeCss(string), context)
-    imported = name === '@import'
+    if (string !== undefined && (expectsImportAddress || isInFetchingFunction(openFunctions)))
+      checkLoad(unescapeCss(string), context)
+    expectsImportAddress = name === '@import'
     if (name === '@charset') report(context, 'unreadable', 'CSS declares its own encoding')
-    if (call) {
-      if (/^(var|attr|if|env)$/.test(name) && fetching())
-        report(context, 'load', `${name}() inside a function that loads`)
-      if (name === 'url' && !matchAt(QUOTE_NEXT, source, at)) {
-        const bare = matchAt(BARE_URL, source, at)
-        if (!bare) {
-          report(context, 'unreadable', 'CSS url() that cannot be read')
-          return
-        }
-        at += bare[0].length
-        checkLoad(unescapeCss(bare[1] ?? ''), context)
-      } else open.push(name)
-    } else if (other === '(') open.push('')
-    else if (other === ')') open.pop()
+    if (parenAfterWord) {
+      const next = openFunction(name, source, at, openFunctions, context)
+      if (next === null) return
+      at = next
+    } else if (symbol === '(') openFunctions.push('')
+    else if (symbol === ')') openFunctions.pop()
   }
 }
 
-// An address runs to the next space and may hold commas, as data: addresses do.
-const CANDIDATE = /[\t\n\f\r ,]*([^\t\n\f\r ]+)([^,]*)/y
+// One entry of a srcset, such as ", a.png 2x": an address, then its descriptor. An address runs to
+// the next space and may hold commas, as data: addresses do.
+const SRCSET_ENTRY = /[\t\n\f\r ,]*([^\t\n\f\r ]+)([^,]*)/y
 
 function checkSrcset(value: string, context: Context): void {
-  let found = matchAt(CANDIDATE, value, 0)
+  let found = matchAt(SRCSET_ENTRY, value, 0)
   while (found) {
-    const [whole, address = '', rest = ''] = found
+    const [entry, address = '', descriptor = ''] = found
     checkLoad(
       trimEnd(address, (character) => character === ','),
       context,
     )
-    // A trailing comma ends the candidate, so what follows is the next address.
-    const next = found.index + whole.length - (address.endsWith(',') ? rest.length : 0)
-    found = matchAt(CANDIDATE, value, next)
+    // A trailing comma ends the entry, so what was read as its descriptor is the next entry.
+    const next = found.index + entry.length - (address.endsWith(',') ? descriptor.length : 0)
+    found = matchAt(SRCSET_ENTRY, value, next)
   }
 }
 
@@ -343,12 +380,16 @@ function checkMeta(values: Map<string, string>, context: Context): void {
   if (charset !== undefined && charset.toLowerCase() !== 'utf-8')
     report(context, 'unreadable', `declared encoding ${charset}`)
   const equivalent = values.get('http-equiv')?.toLowerCase()
-  if (equivalent === 'x-dns-prefetch-control' && values.get('content') === 'off')
-    context.document.lookupsOff ||= context.document.inHead
   if (equivalent === undefined || equivalent === 'content-security-policy') return
-  if (equivalent === 'refresh') report(context, 'load', 'refresh tag')
-  else if (equivalent !== 'x-dns-prefetch-control' || values.get('content') !== 'off')
+  if (equivalent === 'refresh') {
+    report(context, 'load', 'refresh tag')
+    return
+  }
+  if (equivalent !== 'x-dns-prefetch-control' || values.get('content') !== 'off') {
     report(context, 'markup', `meta http-equiv ${equivalent}`)
+    return
+  }
+  context.document.lookupsOff ||= context.document.inHead
 }
 
 function checkElement(tag: Tag, context: Context): void {
@@ -378,10 +419,10 @@ function checkElement(tag: Tag, context: Context): void {
     report(context, 'markup', 'frame without an empty sandbox attribute')
 }
 
-/** Reads one tag the way a browser's tokenizer does; null when no complete tag starts here. */
-function readTag(source: string, from: number): Tag | null {
+/** Reads the tag at `from` the way a browser's tokenizer does. */
+function readTag(source: string, from: number): Tag | 'no tag' | 'unterminated' {
   const open = matchAt(OPEN, source, from)
-  if (!open) return null
+  if (!open) return 'no tag'
   const attributes: [string, string][] = []
   let at = from + open[0].length
   while (at < source.length) {
@@ -395,30 +436,45 @@ function readTag(source: string, from: number): Tag | null {
     at += found[0].length
     attributes.push([(found[1] ?? '').toLowerCase(), found[2] ?? found[3] ?? found[4] ?? ''])
   }
-  return null
+  return 'unterminated'
+}
+
+/** Checks what follows the start tag of a text-only element, from `at` to the next "<". */
+function checkTextOnlyContent(tag: Tag, source: string, at: number, context: Context): void {
+  const close = source.indexOf('<', at)
+  const content = source.slice(at, close < 0 ? source.length : close)
+  const closing = new RegExp(`</${tag.name}[\\t\\n\\r ]*>`, 'iy') // "</style >"
+  if (tag.source.endsWith('/>') || close < 0 || !matchAt(closing, source, close))
+    report(context, 'markup', `${tag.name} is not closed right after its text`)
+  if (tag.name !== 'style') return
+  scanCss(content, nest(context, 'style'))
+  // Inside SVG, a browser decodes references in a style element before it reads the CSS.
+  const decoded = decodeReferences(content, context)
+  if (decoded !== content) scanCss(decoded, nest(context, 'style'))
 }
 
 function scanMarkup(source: string, outer: Context, framed = false): void {
   const context = { ...outer, document: newDocument(framed) }
   if (tooDeep(context)) return
-  let shown = ''
-  let textOnly = false
+  let documentText = ''
+  let isTextOnlyContent = false
   let at = /^<!doctype html>/i.exec(source)?.[0].length ?? 0
   while (at < source.length) {
     const next = source.indexOf('<', at)
     const text = decodeReferences(source.slice(at, next < 0 ? source.length : next), context)
-    shown += text
-    // Text outside a title or style element ends the head.
-    if (!textOnly && text.trim()) context.document.inHead = false
-    textOnly = false
+    documentText += text
+    // Text ends the head, unless it is the content of a text-only element: a title or style element
+    // stays in the head, and the start tag of a textarea or iframe has ended it already.
+    if (!isTextOnlyContent && text.trim()) context.document.inHead = false
+    isTextOnlyContent = false
     if (next < 0) break
     const tag = readTag(source, next)
-    if (!tag && matchAt(OPEN, source, next)) {
+    if (tag === 'unterminated') {
       // The rest of the source is inside this tag; reading it again from each "<" takes too long.
       report(context, 'markup', 'a tag never ends')
       break
     }
-    if (!tag) {
+    if (tag === 'no tag') {
       report(
         context,
         'markup',
@@ -435,34 +491,24 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
       continue
     }
     checkElement(tag, context)
-    textOnly = TEXT_ONLY.has(tag.name)
-    if (!textOnly) continue
-    const close = source.indexOf('<', at)
-    const content = source.slice(at, close < 0 ? source.length : close)
-    const closing = new RegExp(`</${tag.name}[\\t\\n\\r ]*>`, 'iy')
-    if (tag.source.endsWith('/>') || close < 0 || !matchAt(closing, source, close))
-      report(context, 'markup', `${tag.name} is not closed right after its text`)
-    if (tag.name === 'style') {
-      scanCss(content, nest(context, 'style'))
-      // Inside SVG, a browser decodes references in a style element before it reads the CSS.
-      const decoded = decodeReferences(content, context)
-      if (decoded !== content) scanCss(decoded, nest(context, 'style'))
-    }
+    isTextOnlyContent = TEXT_ONLY.has(tag.name)
+    if (isTextOnlyContent) checkTextOnlyContent(tag, source, at, context)
   }
   if (context.document.linksToWeb && !context.document.lookupsOff)
     report(context, 'load', 'web link without the meta tag in the head that turns name lookups off')
   // Joined, so that tags in the middle of a word do not hide it.
-  context.scan.readings.push({ where: `${context.where} text`, text: shown })
+  context.scan.readings.push({ where: `${context.where} text`, text: documentText })
 }
 
+// The query of an address may write a space as "+", so the text is searched read that way too.
 const holds = (text: string, secret: string): boolean =>
   text.includes(secret) || text.replaceAll('+', ' ').includes(secret)
 
-function findSecrets(scan: Scan, secrets: readonly string[], context: Context): void {
+function findSecrets(secrets: readonly string[], context: Context): void {
   if (secrets.includes('')) throw new Error('an empty secret would match every file')
   if (secrets.length === 0) return
   const found = new Map<string, string>()
-  for (const { where, text } of scan.readings) {
+  for (const { where, text } of context.scan.readings) {
     let reading = text
     for (let round = 0; ; round++) {
       for (const secret of secrets)
@@ -490,8 +536,8 @@ export function scanFile(bytes: Uint8Array, secrets: readonly string[] = []): Fi
   const scan: Scan = { findings: [], readings: [] }
   const context: Context = { scan, where: 'file', depth: 0, document: newDocument(false) }
   const source = decodeUtf8(bytes, context)
-  const prologue = PROLOGUE.exec(source.slice(0, 1024))?.[0]
-  if (!prologue || Buffer.byteLength(prologue) > 1024)
+  const prologue = PROLOGUE.exec(source.slice(0, ENCODING_PRESCAN_BYTES))?.[0]
+  if (!prologue || Buffer.byteLength(prologue) > ENCODING_PRESCAN_BYTES)
     report(context, 'unreadable', 'does not start by declaring a doctype and UTF-8')
   scan.readings.push({ where: 'file bytes', text: source })
   try {
@@ -501,6 +547,6 @@ export function scanFile(bytes: Uint8Array, secrets: readonly string[] = []): Fi
     if (!(error instanceof RangeError)) throw error
     report(context, 'unreadable', `too large to read: ${error.message}`)
   }
-  findSecrets(scan, secrets, context)
+  findSecrets(secrets, context)
   return scan.findings
 }
