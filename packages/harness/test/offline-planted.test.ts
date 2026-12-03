@@ -67,7 +67,11 @@ test('every fault expected in the browser is a planted one', () => {
 async function assertShows(html: string, position: Position, expected: BrowserSignal[]) {
   const found = await check(POSITIONS[position](html), { secrets: SECRETS })
   const signals = new Set(found.filter(isBrowserFinding).map(({ where }) => where))
-  assert.deepEqual([...signals].sort(), expected, `${position}: ${JSON.stringify(found)}`)
+  assert.deepEqual(
+    [...signals].sort(),
+    [...expected].sort(),
+    `${position}: ${JSON.stringify(found)}`,
+  )
 }
 
 for (const { name, html } of faults) {

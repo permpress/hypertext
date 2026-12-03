@@ -4,7 +4,7 @@ import type { FindingKind } from './scan.ts'
 
 const FAULT_LIST = new URL('../files/faulty/planted.json', import.meta.url)
 
-export const shell = (body: string, head = ''): string =>
+export const htmlDocument = (body: string, head = ''): string =>
   `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
 
 const attributeValue = (text: string): string =>
@@ -21,9 +21,9 @@ export const shadowTemplate = (content: string, mode: 'open' | 'closed' = 'open'
 
 /** The places a fault is planted in; each wraps the HTML of a fault in a whole document. */
 export const POSITIONS = {
-  'at the top': (fault: string) => shell(fault),
-  'in a frame': (fault: string) => shell(frame(shell(fault))),
-  'in a shadow template': (fault: string) => shell(shadowTemplate(fault)),
+  'at the top': (fault: string) => htmlDocument(fault),
+  'in a frame': (fault: string) => htmlDocument(frame(htmlDocument(fault))),
+  'in a shadow template': (fault: string) => htmlDocument(shadowTemplate(fault)),
 }
 
 export type Position = keyof typeof POSITIONS

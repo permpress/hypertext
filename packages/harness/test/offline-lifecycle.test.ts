@@ -258,11 +258,11 @@ test('a load event from before the file was asked for does not end the wait', as
 /** A stand-in browser whose page sends one body that its event leaves out. */
 function browserWithBody(answer: () => Promise<unknown>): DevTools {
   const request = { url: 'http://body.invalid/', headers: {}, hasPostData: true }
-  const sent = { method: 'Network.requestWillBeSent', params: { requestId: 'r', request } }
+  const requestSent = { method: 'Network.requestWillBeSent', params: { requestId: 'r', request } }
   const devTools = standInBrowser((method, emit) => {
     if (method === 'Page.navigate')
       setImmediate(() => {
-        emit(sent)
+        emit(requestSent)
         emit(LOADED)
       })
     return true

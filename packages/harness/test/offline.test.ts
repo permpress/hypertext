@@ -13,6 +13,7 @@ import {
   isBrowserFinding,
   POLICY,
   page,
+  REFRESH,
   SECRETS,
   saved,
   scratchPages,
@@ -136,7 +137,6 @@ test(
 
 // What the browser run shows nothing of, so only the static scan fails it. A failure here means the
 // browser run now sees more.
-const REFRESH = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
 const UNSEEN_BY_BROWSER = {
   'a dns-prefetch hint': page('<link rel="dns-prefetch" href="//lookup.invalid">'),
   'a refresh in a sandboxed frame': framed(REFRESH),

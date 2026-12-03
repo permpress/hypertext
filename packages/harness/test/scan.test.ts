@@ -4,11 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   frame,
+  htmlDocument,
   loadPlantedFaults,
   PLANTED_SECRET,
   POSITIONS,
   shadowTemplate,
-  shell,
 } from '../src/planted.ts'
 import { type Finding, scanFile } from '../src/scan.ts'
 
@@ -78,49 +78,49 @@ test('every faulty file fails for the reason in its name', () => {
 })
 
 test('a file that does not start by declaring UTF-8 is unreadable', () => {
-  const emptyFile = shell('')
+  const emptyFile = htmlDocument('')
   const longProlog = emptyFile.replace('<html>', `<html class="${'a'.repeat(1100)}">`)
   for (const html of ['', `\ufeff${emptyFile}`, `<p></p>${emptyFile}`, longProlog])
     assertReason(scan(html), 'unreadable', 'does not start')
 })
 
 test('bytes that are not plain UTF-8 text are unreadable', () => {
-  const emptyFile = Buffer.from(shell(''))
+  const emptyFile = Buffer.from(htmlDocument(''))
   const withByte = (byte: number) => Buffer.concat([emptyFile, Buffer.from([byte])])
   assertReason(scanFile(withByte(0xff)), 'unreadable', 'not valid UTF-8')
   assertReason(scanFile(withByte(0)), 'unreadable', 'control character')
 })
 
 test('a data: address that cannot be decoded is unreadable', () => {
-  const image = (address: string) => shell(`<img src="${address}">`)
+  const image = (address: string) => htmlDocument(`<img src="${address}">`)
   assertReason(scan(image('data:image/png;base64,A')), 'unreadable', 'broken base64')
   assertReason(scan(image('data:image/png')), 'unreadable', 'without a comma')
 })
 
 test('a tag or "<" that cannot be read is a finding', () => {
-  assertReason(scan(shell('<p title="x')), 'markup', 'plain form')
-  assertReason(scan(shell('a < b')), 'markup', 'loose "<"')
-  assertReason(scan(`${shell('')}<p`), 'markup', 'never ends')
+  assertReason(scan(htmlDocument('<p title="x')), 'markup', 'plain form')
+  assertReason(scan(htmlDocument('a < b')), 'markup', 'loose "<"')
+  assertReason(scan(`${htmlDocument('')}<p`), 'markup', 'never ends')
 })
 
 test('frames nested too deeply are unreadable', () => {
   let nested = ''
   for (let depth = 0; depth < 10; depth++) nested = frame(nested)
-  assertReason(scan(shell(nested)), 'unreadable', 'nested too deeply')
+  assertReason(scan(htmlDocument(nested)), 'unreadable', 'nested too deeply')
 })
 
 test('CSS that never ends is reported without delay', () => {
   const long = 'a'.repeat(5000)
   for (const open of [`content:"${long}\n`, `content:'${long}`, `content:"${'\\a'.repeat(2500)}\n`])
     assertReason(
-      scanInTime(shell(`<style>p{${open}</style>`)),
+      scanInTime(htmlDocument(`<style>p{${open}</style>`)),
       'unreadable',
       'CSS that cannot be read',
     )
   const spaces = ' '.repeat(100_000)
   for (const open of [long, spaces, '\\41 '.repeat(1000), `${'\\411111'.repeat(700)} x`])
     assertReason(
-      scanInTime(shell(`<style>p{background:url(${open}</style>`)),
+      scanInTime(htmlDocument(`<style>p{background:url(${open}</style>`)),
       'unreadable',
       'url()',
     )
@@ -129,31 +129,32 @@ test('CSS that never ends is reported without delay', () => {
 test('deeply nested CSS parentheses are read without delay', () => {
   const depth = 200_000
   for (const css of [`${'('.repeat(depth)}${'""'.repeat(depth)}`, 'var('.repeat(depth)])
-    assert.deepEqual(scanInTime(shell(`<style>${css}</style>`)), [])
+    assert.deepEqual(scanInTime(htmlDocument(`<style>${css}</style>`)), [])
 })
 
 test('a string deep inside a function that loads is still an address', () => {
-  const css = (inner: string) => shell(`<style>p{b:image-set(((${inner})) 1x)}</style>`)
+  const css = (inner: string) => htmlDocument(`<style>p{b:image-set(((${inner})) 1x)}</style>`)
   assertReason(scan(css('"a.png"')), 'load', 'address not allowed')
   assert.deepEqual(scan(css('type("image/png")')), [])
 })
 
 test('a document declares its encoding once', () => {
-  assertReason(scan(shell('<meta charset="utf-8">')), 'unreadable', 'charset')
+  assertReason(scan(htmlDocument('<meta charset="utf-8">')), 'unreadable', 'charset')
 })
 
 test('a secret encoded more often than the scan decodes is not passed', () => {
   const deep = `<p title="%${'25'.repeat(100)}41">x</p>`
-  assertReason(scan(shell(deep)), 'unreadable', 'percent-encoded too many times')
+  assertReason(scan(htmlDocument(deep)), 'unreadable', 'percent-encoded too many times')
 })
 
 const LOOKUPS_OFF = '<meta http-equiv="x-dns-prefetch-control" content="off">'
-const withHead = (head: string, body: string) => shell(body).replace('</head>', `${head}</head>`)
+const withHead = (head: string, body: string) =>
+  htmlDocument(body).replace('</head>', `${head}</head>`)
 
 test('a frame may not use a bare fragment in an address attribute', () => {
   const link = (address: string) => `<p id="t"><a href="${address}">x</a></p>`
-  assert.deepEqual(scan(shell(link('#t'))), [])
-  assert.deepEqual(scan(shell(frame(shell(link('about:srcdoc#t'))))), [])
+  assert.deepEqual(scan(htmlDocument(link('#t'))), [])
+  assert.deepEqual(scan(htmlDocument(frame(htmlDocument(link('about:srcdoc#t'))))), [])
   const faults = [
     link('#t'),
     shadowTemplate(link('#t')),
@@ -165,12 +166,12 @@ test('a frame may not use a bare fragment in an address attribute', () => {
     '<link rel="stylesheet" href="#t">',
   ]
   for (const fault of faults)
-    assertReason(scan(shell(frame(shell(fault)))), 'load', 'bare fragment in a frame')
+    assertReason(scan(htmlDocument(frame(htmlDocument(fault)))), 'load', 'bare fragment in a frame')
 })
 
 test('CSS in a frame may refer to a bare fragment', () => {
   const css = '<style>p{fill:url(#t)}</style><svg><rect fill="url(#t)"/></svg>'
-  assert.deepEqual(scan(shell(frame(shell(css)))), [])
+  assert.deepEqual(scan(htmlDocument(frame(htmlDocument(css)))), [])
 })
 
 test('a document with web links turns name lookups off in its head', () => {
@@ -178,9 +179,9 @@ test('a document with web links turns name lookups off in its head', () => {
   assert.deepEqual(scan(withHead(LOOKUPS_OFF, web)), [])
   assert.deepEqual(scan(withHead(LOOKUPS_OFF, frame(withHead(LOOKUPS_OFF, web)))), [])
   const without = [
-    shell(web),
-    shell(web.replace('https:', 'HTTP:')),
-    withHead(LOOKUPS_OFF, frame(shell(web))),
+    htmlDocument(web),
+    htmlDocument(web.replace('https:', 'HTTP:')),
+    withHead(LOOKUPS_OFF, frame(htmlDocument(web))),
     withHead('', LOOKUPS_OFF + web),
     withHead(`x${LOOKUPS_OFF}`, web),
     withHead(`<template>${LOOKUPS_OFF}</template>`, web),
@@ -193,16 +194,16 @@ test('a document with web links turns name lookups off in its head', () => {
 
 test('a long run inside an address is trimmed without delay', () => {
   const spaces = ' '.repeat(1_000_000)
-  assert.deepEqual(scanInTime(shell(`<img src=" #a${spaces}b ">`)), [])
+  assert.deepEqual(scanInTime(htmlDocument(`<img src=" #a${spaces}b ">`)), [])
   const commas = ','.repeat(1_000_000)
-  assert.deepEqual(scanInTime(shell(`<img srcset="#a${commas}b 1x">`)), [])
+  assert.deepEqual(scanInTime(htmlDocument(`<img srcset="#a${commas}b 1x">`)), [])
 })
 
 test('a refused character reference is named as written', () => {
   for (const written of ['&copy;', '&amp', '&#X41;'])
-    assertReason(scan(shell(`<p>${written} x</p>`)), 'markup', `not accepted: ${written}`)
+    assertReason(scan(htmlDocument(`<p>${written} x</p>`)), 'markup', `not accepted: ${written}`)
 })
 
 test('an empty secret is refused', () => {
-  assert.throws(() => scanFile(Buffer.from(shell('')), ['']), /empty secret/)
+  assert.throws(() => scanFile(Buffer.from(htmlDocument('')), ['']), /empty secret/)
 })

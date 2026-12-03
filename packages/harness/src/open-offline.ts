@@ -94,9 +94,9 @@ const browserFinding = (
 const isForTheFile = ({ requestId }: RequestSent, navigationLoaderId: string): boolean =>
   requestId === navigationLoaderId
 
-function requestFindings(sent: RequestSent, navigationLoaderId: string): Finding[] {
-  const { request } = sent
-  if (isForTheFile(sent, navigationLoaderId) || EMBEDDED.test(request.url)) return []
+function requestFindings(requestSent: RequestSent, navigationLoaderId: string): Finding[] {
+  const { request } = requestSent
+  if (isForTheFile(requestSent, navigationLoaderId) || EMBEDDED.test(request.url)) return []
   return [browserFinding('browser request', `requested ${shortAddress(request.url)}`)]
 }
 
@@ -115,8 +115,9 @@ function scriptFindings(
   { embedderName = '', executionContextAuxData }: ScriptSeen,
   verb: 'compiled' | 'could not parse',
 ): Finding[] {
-  // When a load fails, Chrome shows a page of its own, which runs scripts there and in a world apart
-  // from the page's. No script of a file runs in either.
+  // When a load fails, Chrome puts an error page of its own in place of the page. That page's address
+  // starts with "chrome-error:", and its scripts are Chrome's. Chrome also runs scripts of its own in
+  // isolated worlds, which are script contexts apart from the default one where a page's scripts run.
   const isChromesOwn =
     executionContextAuxData?.isDefault === false || embedderName.startsWith('chrome-error:')
   if (isChromesOwn) return []
@@ -134,10 +135,7 @@ function eventFindings({ method, params }: DevToolsEvent, navigationLoaderId: st
   return []
 }
 
-const sentReading = (text: string): Reading => ({
-  where: 'browser request' satisfies BrowserSignal,
-  text,
-})
+const browserReading = (where: BrowserSignal, text: string): Reading => ({ where, text })
 
 /** The request that an event reports, unless it is the one for the file itself. */
 function requestOfPage(
@@ -145,19 +143,20 @@ function requestOfPage(
   navigationLoaderId: string,
 ): RequestSent | undefined {
   if (method !== 'Network.requestWillBeSent') return undefined
-  const sent = params as RequestSent
-  return isForTheFile(sent, navigationLoaderId) ? undefined : sent
+  const requestSent = params as RequestSent
+  return isForTheFile(requestSent, navigationLoaderId) ? undefined : requestSent
 }
 
 /** What an event shows the page sending: addresses, headers and the body it holds. */
 function requestReadings(event: DevToolsEvent, navigationLoaderId: string): Reading[] {
+  const toReading = (text: string) => browserReading('browser request', text)
   if (event.method === 'Network.webSocketCreated')
-    return [sentReading((event.params as { url: string }).url)]
-  const sent = requestOfPage(event, navigationLoaderId)
-  if (!sent) return []
-  const { url, urlFragment = '', headers, postData = '' } = sent.request
+    return [toReading((event.params as { url: string }).url)]
+  const requestSent = requestOfPage(event, navigationLoaderId)
+  if (!requestSent) return []
+  const { url, urlFragment = '', headers, postData = '' } = requestSent.request
   const headerLines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
-  return [url + urlFragment, ...headerLines, postData].map(sentReading)
+  return [url + urlFragment, ...headerLines, postData].map(toReading)
 }
 
 type SendToPage = <Result>(method: string, params?: object) => Promise<Result>
@@ -171,14 +170,14 @@ async function readLeftOutBodies(
   const findings: Finding[] = []
   const bodies: Reading[] = []
   for (const event of events) {
-    const sent = requestOfPage(event, navigationLoaderId)
-    if (!sent?.request.hasPostData || sent.request.postData !== undefined) continue
-    const { requestId, request } = sent
+    const requestSent = requestOfPage(event, navigationLoaderId)
+    if (!requestSent?.request.hasPostData || requestSent.request.postData !== undefined) continue
+    const { requestId, request } = requestSent
     try {
       const body = await sendToPage<RequestBody>('Network.getRequestPostData', { requestId })
       const { postData, base64Encoded } = body
       const text = base64Encoded ? Buffer.from(postData, 'base64').toString('utf8') : postData
-      bodies.push(sentReading(text))
+      bodies.push(browserReading('browser request', text))
     } catch (error) {
       const detail = `could not read the body sent to ${shortAddress(request.url)}: ${error}`
       findings.push(browserFinding('browser request', detail, 'unreadable'))
@@ -198,14 +197,13 @@ function pageReadings({ documents, strings }: Snapshot): Reading[] {
   // An index of -1 stands for no text.
   const join = (indexes: number[]) => indexes.map((index) => strings[index] ?? '').join('')
   const documentTexts = documents.flatMap(({ nodes, layout }) => [
-    join(nodes.nodeValue.filter((_, node) => nodes.nodeType[node] === TEXT_NODE)),
+    join(nodes.nodeValue.filter((_, nodeIndex) => nodes.nodeType[nodeIndex] === TEXT_NODE)),
     // Only the laid-out text holds what CSS adds.
     join(layout.text),
   ])
-  return [...strings, ...documentTexts, ...documentTexts.map(backToFront)].map((text) => ({
-    where: 'browser page' satisfies BrowserSignal,
-    text,
-  }))
+  return [...strings, ...documentTexts, ...documentTexts.map(backToFront)].map((text) =>
+    browserReading('browser page', text),
+  )
 }
 
 /** Why the page of this session can no longer be watched, if the event says so. */
@@ -244,7 +242,7 @@ async function fallQuiet(count: () => number, signal: AbortSignal): Promise<void
 }
 
 export interface PageReport {
-  /** The requests, scripts and policy issues of the page. */
+  /** The requests, scripts and policy issues of the page, and each body that could not be read. */
   findings: Finding[]
   /** What the page held once quiet, to be searched for secrets. */
   shown: Reading[]
@@ -321,7 +319,7 @@ export interface CheckOptions {
   tempRoot?: string
 }
 
-async function openInChrome(
+async function checkInChrome(
   file: string,
   { secrets = [], timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions,
 ): Promise<Finding[]> {
@@ -336,10 +334,7 @@ async function openInChrome(
     const connectionFindings = connections.map((to) =>
       browserFinding('sinkhole', `connection to ${to}`),
     )
-    const connectionReadings = connections.map((text) => ({
-      where: 'sinkhole' satisfies BrowserSignal,
-      text,
-    }))
+    const connectionReadings = connections.map((to) => browserReading('sinkhole', to))
     // Searched apart, so that a secret the page both shows and sends is reported as both.
     const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
       findSecrets(secrets, readings),
@@ -365,7 +360,7 @@ export async function checkOffline(path: string, options: CheckOptions = {}): Pr
   const file = resolve(path)
   // Chrome would list a folder, load nothing, and so pass it.
   if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
-  // The browser goes first, so that a file it cannot open fails as such.
-  const seen = await openInChrome(file, options)
-  return [...scanFile(await readFile(file), options.secrets), ...seen]
+  // An unreadable file must fail with "could not open", so the browser goes before readFile.
+  const browserFindings = await checkInChrome(file, options)
+  return [...scanFile(await readFile(file), options.secrets), ...browserFindings]
 }

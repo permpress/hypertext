@@ -15,14 +15,13 @@ import {
   framed,
   isBrowserFinding,
   page,
+  REFRESH,
   SECRETS,
   saved,
   scratchPages,
 } from './offline-helpers.ts'
 
 const { folder: scratch, check } = scratchPages()
-
-const REFRESH = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
 
 const closedRoot = (content: string) => shadowTemplate(content, 'closed')
 
@@ -51,10 +50,10 @@ for (const [place, html] of Object.entries(SCRIPT_PLACES)) {
 const ranScripts = (found: Finding[]) => found.filter(({ where }) => where === 'browser script')
 
 test('a script that does not run is left to the policy and the scan', BROWSER_TEST, async () => {
-  const handler = '<script>1</script><img src="data:," onerror="1">'
+  const scriptAndHandler = '<script>1</script><img src="data:," onerror="1">'
   for (const html of [
-    page(handler),
-    framed(handler, '', ''),
+    page(scriptAndHandler),
+    framed(scriptAndHandler, '', ''),
     page('<a href="javascript:1">x</a>', ''),
   ]) {
     const found = await check(html)

@@ -565,23 +565,23 @@ export function findSecrets(secrets: readonly string[], readings: readonly Readi
   refuseEmptySecret(secrets)
   if (secrets.length === 0) return []
   const findings: Finding[] = []
-  const found = new Map<string, string>()
+  const foundAt = new Map<string, string>()
   for (const { where, text } of readings) {
-    let reading = text
+    let decoded = text
     for (let round = 0; ; round++) {
       for (const secret of secrets)
-        if (!found.has(secret) && holds(reading, secret)) found.set(secret, where)
-      const next = percentBytes(reading).toString('utf8')
-      if (next === reading) break
+        if (!foundAt.has(secret) && holds(decoded, secret)) foundAt.set(secret, where)
+      const next = percentBytes(decoded).toString('utf8')
+      if (next === decoded) break
       if (round === MAX_DECODINGS) {
         findings.push({ kind: 'unreadable', where, detail: 'percent-encoded too many times' })
         break
       }
-      reading = next
+      decoded = next
     }
   }
   secrets.forEach((secret, number) => {
-    const where = found.get(secret)
+    const where = foundAt.get(secret)
     if (where) findings.push({ kind: 'secret', where, detail: `secret ${number + 1}` })
   })
   return findings

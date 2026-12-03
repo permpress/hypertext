@@ -13,7 +13,7 @@ import {
   type CheckOptions,
   checkOffline,
 } from '../src/open-offline.ts'
-import { frame, PLANTED_SECRET, shell } from '../src/planted.ts'
+import { frame, htmlDocument, PLANTED_SECRET } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
 
 /**
@@ -26,11 +26,13 @@ export const BROWSER_TEST = {
 }
 export const POLICY = `<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'">`
 
-export const page = (body: string, head = POLICY) => shell(body, head)
+export const page = (body: string, head = POLICY) => htmlDocument(body, head)
 export const framed = (body: string, head = POLICY, outerHead = POLICY) =>
   page(frame(page(body, head)), outerHead)
 
 export const SECRETS = [PLANTED_SECRET]
+
+export const REFRESH = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
 
 export const saved = (name: string) => fileURLToPath(new URL(`../files/${name}`, import.meta.url))
 
