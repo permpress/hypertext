@@ -118,31 +118,34 @@ export async function watchPage(
     targetId,
     flatten: true,
   })
-  for (const domain of ['Inspector', 'Page', 'Network', 'Audits'])
-    await devTools.send(`${domain}.enable`, {}, sessionId)
   const pageLost = new AbortController()
   const watchingFailed = AbortSignal.any([devTools.closed, pageLost.signal])
   const events: DevToolsEvent[] = []
   const loaded = Promise.withResolvers<void>()
+  let isFileRequested = false
+  // Listening starts before the domains are enabled, so that no report of the page's loss is missed.
   devTools.listen((event) => {
     const failure = pageFailure(event, sessionId)
     if (failure) pageLost.abort(new Error(failure))
     events.push(event)
-    if (event.method === 'Page.loadEventFired') loaded.resolve()
+    // A load event from before the file was asked for belongs to the empty page.
+    if (isFileRequested && event.method === 'Page.loadEventFired') loaded.resolve()
   })
-  const { loaderId, errorText } = await devTools.send<{ loaderId: string; errorText?: string }>(
+  // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
+  const sendToPage = <Result>(method: string, params: object = {}) =>
+    unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
+  for (const domain of ['Inspector', 'Page', 'Network', 'Audits'])
+    await sendToPage(`${domain}.enable`)
+  isFileRequested = true
+  const { loaderId, errorText } = await sendToPage<{ loaderId: string; errorText?: string }>(
     'Page.navigate',
     { url },
-    sessionId,
   )
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
-  await unlessAborted(
-    watchingFailed,
-    devTools.send('Runtime.evaluate', { expression: '0' }, sessionId),
-  )
+  await sendToPage('Runtime.evaluate', { expression: '0' })
   return events.flatMap((event) => eventFindings(event, loaderId))
 }
 

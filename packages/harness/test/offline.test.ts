@@ -272,27 +272,85 @@ test('the check fails at once when the browser dies before the load', BROWSER_TE
   })
 })
 
-// No file was found that makes Chrome take its own page away, so a stand-in browser says it did.
-test('the check fails when the page is detached after the load', async () => {
+/**
+ * Stands in for a browser with one page. `react` runs as each command arrives and may send events;
+ * a command it answers false to never gets an answer.
+ */
+function standInBrowser(
+  react: (method: string, emit: (event: DevToolsEvent) => void) => boolean,
+): DevTools {
   let emit: (event: DevToolsEvent) => void = () => {}
-  const devTools: DevTools = {
+  return {
     closed: new AbortController().signal,
     listen: (listener) => {
       emit = listener
     },
-    async send<Result>(method: string) {
-      if (method === 'Page.navigate')
-        setImmediate(() => {
-          emit({ method: 'Page.loadEventFired', params: {}, sessionId: 'page' })
-          emit({ method: 'Target.detachedFromTarget', params: { sessionId: 'page' } })
-        })
-      return { targetId: 'target', sessionId: 'page', loaderId: 'load' } as Result
+    send<Result>(method: string) {
+      const isAnswered = react(method, (event) => emit(event))
+      if (!isAnswered) return new Promise<Result>(() => {})
+      return Promise.resolve({ targetId: 'target', sessionId: 'page', loaderId: 'load' } as Result)
     },
   }
-  await assert.rejects(
-    watchPage(devTools, 'file:///saved.html', () => 0),
-    /the page went away/,
-  )
+}
+
+const LOADED = { method: 'Page.loadEventFired', params: {}, sessionId: 'page' }
+const CRASHED = { method: 'Inspector.targetCrashed', params: {}, sessionId: 'page' }
+const DETACHED = { method: 'Target.detachedFromTarget', params: { sessionId: 'page' } }
+
+const watch = (devTools: DevTools) => watchPage(devTools, 'file:///saved.html', () => 0)
+
+// No file was found that makes Chrome take its own page away, so a stand-in browser says it did.
+test('the check fails when the page is detached after the load', async () => {
+  const devTools = standInBrowser((method, emit) => {
+    if (method === 'Page.navigate')
+      setImmediate(() => {
+        emit(LOADED)
+        emit(DETACHED)
+      })
+    return true
+  })
+  await assert.rejects(watch(devTools), /the page went away/)
+})
+
+for (const command of ['Network.enable', 'Page.navigate']) {
+  test(`a page that crashes and leaves ${command} unanswered fails the check at once`, {
+    timeout: 5000,
+  }, async () => {
+    const devTools = standInBrowser((method, emit) => {
+      if (method !== command) return true
+      setImmediate(() => emit(CRASHED))
+      return false
+    })
+    await assert.rejects(watch(devTools), /the page crashed/)
+  })
+}
+
+test('a crash reported while the page is being set up fails the check', async () => {
+  const devTools = standInBrowser((method, emit) => {
+    if (method === 'Network.enable') emit(CRASHED)
+    if (method === 'Page.navigate') setImmediate(() => emit(LOADED))
+    return true
+  })
+  await assert.rejects(watch(devTools), /the page crashed/)
+})
+
+test('a load event from before the file was asked for does not end the wait', async () => {
+  let emitLater: (event: DevToolsEvent) => void = () => {}
+  const devTools = standInBrowser((method, emit) => {
+    emitLater = emit
+    if (method === 'Page.enable') emit(LOADED)
+    return true
+  })
+  let isSettled = false
+  const watching = watch(devTools).finally(() => {
+    isSettled = true
+  })
+  const rejected = assert.rejects(watching, /the page went away/)
+  // Longer than the quiet second that would follow a load.
+  await sleep(1500)
+  assert.equal(isSettled, false)
+  emitLater(DETACHED)
+  await rejected
 })
 
 test('the check fails when the page stops answering after the load', BROWSER_TEST, async () => {
