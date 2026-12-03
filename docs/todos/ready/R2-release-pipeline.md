@@ -35,7 +35,6 @@ Merging a version pull request publishes the changed packages from GitHub Action
 | `.changeset/config.json`, `package.json`, `pnpm-lock.yaml` | (new) Changesets, exact pin at least seven days old; public access; every `@packmein` package shares one version; the private harness is never published |
 | `.github/workflows/release.yml`, `.github/workflows/actions.lock` | (new) version pull request and publish jobs |
 | `scripts/check-publishable.mjs` | expect `CHANGELOG.md` if it is packed |
-| `.github/workflows/ci.yml` | run the code checks when a package README changes |
 | `docs/agents/ci-and-release.md`, `docs/guidelines/git-workflow.md`, `docs/agents/layout.md` | describe the pipeline |
 
 ## Steps
@@ -55,7 +54,6 @@ Merging a version pull request publishes the changed packages from GitHub Action
 | A failing check | Nothing is published |
 | A rerun after a partial publish | Published versions are skipped |
 | A pull request from a fork | The publish job cannot run |
-| A pull request that changes only a package README | The packed-file check still runs |
 
 ## Acceptance criteria
 
@@ -73,7 +71,7 @@ make ci
 
 ## Docs to update
 
-`docs/agents/ci-and-release.md`, `docs/agents/layout.md`, `docs/guidelines/git-workflow.md` (releases).
+`README.md` (install), `docs/agents/ci-and-release.md`, `docs/agents/layout.md`, `docs/guidelines/git-workflow.md` (releases).
 
 ## Risks and open questions
 

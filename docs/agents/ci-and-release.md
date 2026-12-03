@@ -36,3 +36,5 @@ Suggested for then: a changelog entry for each user-visible change, publishing t
 ## `make check-code` checks what each package would publish
 
 `scripts/check-publishable.mjs` lists the publishable packages and packs each one without uploading it. A tarball must hold the manifest, README, license, sources and built files, and nothing else. The sources ship because the source maps point at them. Every other manifest must stay private.
+
+A source named like a test, test helper, benchmark or fixture fails the check if packed. A helper with any other name passes, so keep test code out of `src/`. A pull request that changes a package README runs the code checks, because the README ships.

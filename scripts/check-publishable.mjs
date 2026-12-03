@@ -11,12 +11,17 @@ import { readPackages } from './check-package-direction.mjs'
 export const PUBLISHABLE = ['core']
 // Trusted publishing refuses a package whose repository address differs from the building one.
 const REPOSITORY = 'git+https://github.com/permpress/packmein.git'
-const TEST_FILE = /\.(test|spec)\.ts$/
+// A declaration file compiles to nothing, and .mts and .cts sources are not expected either.
+const SOURCE = /(?<!\.d)\.ts$/
+// The compiler builds these too, but they serve tests and benchmarks, so none may ship.
+const TEST_FILE = /\.(test|spec|bench)\.ts$|(^|\/)test-/
+const TEST_FOLDER = /(^|\/)(tests?|fixtures|__[^/]+__)\//
 
 // The sources ship beside the build, because the source maps point at them.
 function expectedFiles(sources) {
   const built = sources
-    .filter((source) => source.endsWith('.ts') && !TEST_FILE.test(source))
+    .filter((source) => SOURCE.test(source))
+    .filter((source) => !TEST_FILE.test(source) && !TEST_FOLDER.test(source))
     .flatMap((source) => {
       const stem = source.slice(0, -'.ts'.length)
       return [`src/${source}`, `dist/${stem}.js`, `dist/${stem}.js.map`, `dist/${stem}.d.ts`]

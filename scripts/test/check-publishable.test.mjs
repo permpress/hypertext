@@ -46,12 +46,27 @@ test('a packed test or configuration file fails and is named', () => {
   }
 })
 
-test('a test file among the sources may not be packed', () => {
-  const found = check({
-    sources: ['index.ts', 'index.test.ts'],
-    packed: [...packed, 'src/index.test.ts'],
-  })
-  assert.deepEqual(found, ['@packmein/core: should not be packed: src/index.test.ts'])
+test('a test file, helper or fixture among the sources may not be packed', () => {
+  const strays = [
+    'index.test.ts',
+    'index.spec.ts',
+    'index.bench.ts',
+    'test-helpers.ts',
+    '__mocks__/page.ts',
+    'fixtures/page.ts',
+    'test/page.ts',
+  ]
+  for (const stray of strays) {
+    const found = check({ sources: ['index.ts', stray], packed: [...packed, `src/${stray}`] })
+    assert.deepEqual(found, [`@packmein/core: should not be packed: src/${stray}`])
+  }
+})
+
+test('only a .ts source is expected to be built', () => {
+  for (const other of ['globals.d.ts', 'legacy.mts', 'legacy.cts']) {
+    const found = check({ sources: ['index.ts', other], packed: [...packed, `src/${other}`] })
+    assert.deepEqual(found, [`@packmein/core: should not be packed: src/${other}`])
+  }
 })
 
 test('an exports target that is not packed fails', () => {
@@ -62,15 +77,22 @@ test('an exports target that is not packed fails', () => {
 })
 
 test('a publishable package must be public, MIT and point at its own folder', () => {
+  const { repository } = manifest
   const faults = [
-    { private: true },
-    { publishConfig: undefined },
-    { license: 'ISC' },
-    { repository: { ...manifest.repository, url: 'git+https://github.com/other/fork.git' } },
-    { repository: { ...manifest.repository, directory: 'packages/browser' } },
+    [{ private: true }, 'is publishable, so it may not be private'],
+    [{ publishConfig: undefined }, 'needs publishConfig.access "public"'],
+    [{ license: 'ISC' }, 'needs license "MIT"'],
+    [
+      { repository: { ...repository, url: 'git+https://github.com/other/fork.git' } },
+      `needs repository.url ${repository.url}`,
+    ],
+    [
+      { repository: { ...repository, directory: 'packages/browser' } },
+      'needs repository.directory packages/core',
+    ],
   ]
-  for (const fault of faults)
-    assert.equal(check({ manifest: { ...manifest, ...fault } }).length, 1, JSON.stringify(fault))
+  for (const [fault, message] of faults)
+    assert.deepEqual(check({ manifest: { ...manifest, ...fault } }), [`@packmein/core: ${message}`])
 })
 
 test('the root and every package outside the publish list must stay private', () => {
