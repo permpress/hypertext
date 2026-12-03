@@ -82,7 +82,7 @@ A frame in another process hides its failed loads.
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
@@ -118,6 +118,7 @@ The report of the `frames` fixture holds neither inner text nor the request of t
 
 - A navigation that starts after the quiet second goes unnoticed.
 - A redirect by the server keeps the page, and no test serves one.
+- The quiet wait once watched a count of connections that could fall. It now counts arrivals; no run showed a page ending early.
 - A connection that has not said where it goes when Chrome is stopped fails the page, though it may have been bound for a named origin. Nothing shows which, so we kept it; no run showed such a failure.
 - A page that adds an icon link by script after Chrome has asked for `/favicon.ico` fails, if the server lacks that file.
 - We expect a report-only policy to fail the page too; no test serves one.
@@ -133,6 +134,7 @@ The report of the `frames` fixture holds neither inner text nor the request of t
 
 ### Reviews and recorded departures
 
-- **Reviews:** the first `/code-review high`, with Opus, has run, and later commits fix or explain its findings. The second round, `/write-readable-code` and `/writing-review` have not run.
-- **Size:** Code and tests are about 670 changed lines, up from about 300 before the review fixes. The pull request is far past the limit of about 400. Most of the rest is the todo files of the split.
+- **Reviews:** the first `/code-review high`, with Opus, and `/write-readable-code` have run, and later commits fix or explain their findings. The second code review and `/writing-review` have not run.
+- **Shared watcher:** `watchPage` and `watchIsolated` stay in `open-offline.ts`, and its header says so. Moving them would have added to the size.
+- **Size:** Code and tests are about 720 changed lines, up from about 300 before the review fixes. The pull request is far past the limit of about 400. Most of the rest is the todo files of the split.
 - **Done before review:** this todo moved to `done/` in the last work commit, as the board's rules say, while its review boxes stay open on the open pull request.
