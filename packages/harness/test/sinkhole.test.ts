@@ -19,10 +19,11 @@ async function withNamedServer(
   use: (sinkhole: Sinkhole, port: number, received: () => string) => Promise<void>,
 ) {
   let received = ''
+  // It hangs up once it has received a full stop.
   const server = createServer((socket) => {
     socket.on('data', (chunk) => {
       received += chunk
-      socket.end()
+      if (received.endsWith('.')) socket.end()
     })
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
@@ -36,18 +37,28 @@ async function withNamedServer(
   }
 }
 
-/** Sends the pieces to the sinkhole, one write each, and resolves with its answer once it closes. */
-function exchange({ port }: Sinkhole, ...pieces: Buffer[]): Promise<Buffer> {
+// The answer to a greeting takes 2 bytes, and the answer to a request 10.
+const BOTH_ANSWERS_LENGTH = 12
+
+/**
+ * Sends `atOnce` to the sinkhole, and `afterAnswer`, if given, once the request has been answered.
+ * Resolves with all that came back once the connection closes.
+ */
+function exchange({ port }: Sinkhole, atOnce: Buffer, afterAnswer?: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const answer: Buffer[] = []
-    const socket = connect(port, '127.0.0.1', () => {
-      for (const piece of pieces) socket.write(piece)
+    let answer = Buffer.alloc(0)
+    let isSent = false
+    const socket = connect(port, '127.0.0.1', () => socket.write(atOnce))
+    socket.on('data', (chunk) => {
+      answer = Buffer.concat([answer, chunk])
+      if (afterAnswer === undefined || isSent || answer.length < BOTH_ANSWERS_LENGTH) return
+      isSent = true
+      socket.write(afterAnswer)
     })
-    socket.on('data', (chunk) => answer.push(chunk))
     // A connection left open would keep the sinkhole, and so the test run, alive.
     socket.setTimeout(3000, () => socket.destroy(new Error('the connection stayed open')))
     socket.on('error', reject)
-    socket.on('close', () => resolve(Buffer.concat(answer)))
+    socket.on('close', () => resolve(answer))
   })
 }
 
@@ -67,13 +78,13 @@ for (const origin of [
   })
 }
 
-test('bytes sent with and after the request reach the named server', {
+test('bytes sent with the request and after its answer reach the named server', {
   timeout: 5000,
 }, async () => {
   await withNamedServer(async (sinkhole, port, received) => {
     const early = Buffer.concat([socksBytes(CONNECT, port), Buffer.from('early ')])
-    await exchange(sinkhole, early)
-    assert.equal(received(), 'early ')
+    await exchange(sinkhole, early, Buffer.from('late.'))
+    assert.equal(received(), 'early late.')
     assert.deepEqual(sinkhole.notPassedOn(), [])
   })
 })
@@ -81,7 +92,7 @@ test('bytes sent with and after the request reach the named server', {
 // The quiet wait compares counts, so one that fell could hide something new that came meanwhile.
 test('a connection that is passed on still counts as arrived', { timeout: 5000 }, async () => {
   await withNamedServer(async (sinkhole, port) => {
-    await exchange(sinkhole, socksBytes(CONNECT, port), Buffer.from('payload'))
+    await exchange(sinkhole, Buffer.concat([socksBytes(CONNECT, port), Buffer.from('payload.')]))
     assert.equal(sinkhole.arrivals(), 1)
     assert.deepEqual(sinkhole.notPassedOn(), [])
   })
