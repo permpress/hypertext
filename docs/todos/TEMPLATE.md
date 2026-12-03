@@ -69,6 +69,7 @@ Plans, ADR status, `AGENTS.md`, `docs/agents/`, READMEs, guidelines.
 - [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines
 - [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/code-readability` run if code changed; findings fixed
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
