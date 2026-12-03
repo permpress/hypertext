@@ -27,7 +27,7 @@ Given the bytes of a saved file, report every script, remote reference and plant
 
 **In scope:** static scan, hand-written correct and faulty files.
 
-**Out of scope:** sinkhole and browser opening ([B4b](../ongoing/B4b-offline-browser.md)), fidelity measures (B5) and the packer.
+**Out of scope:** sinkhole and browser opening ([B4b](B4b-offline-browser.md)), fidelity measures (B5) and the packer.
 
 ## Target files
 

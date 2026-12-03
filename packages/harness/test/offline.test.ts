@@ -21,6 +21,8 @@ const attributeValue = (text: string) => text.replaceAll('&', '&amp;').replaceAl
 const framed = (body: string) =>
   page(`<iframe sandbox="" srcdoc="${attributeValue(page(body))}"></iframe>`)
 
+const saved = (name: string) => fileURLToPath(new URL(`../files/${name}`, import.meta.url))
+
 let scratch = ''
 before(async () => {
   scratch = await mkdtemp(join(tmpdir(), 'packmein-offline-test-'))
@@ -78,8 +80,7 @@ peer.createOffer().then((offer) => peer.setLocalDescription(offer))
 })
 
 test('a correct file with ordinary links passes', BROWSER, async () => {
-  const correct = fileURLToPath(new URL('../files/correct/page.html', import.meta.url))
-  assert.deepEqual(await checkOffline(correct), [])
+  assert.deepEqual(await checkOffline(saved('correct/page.html')), [])
 })
 
 for (const [position, plant] of Object.entries({ 'at the top': page, 'in a frame': framed })) {
@@ -111,9 +112,8 @@ test('a refresh tag fails', BROWSER, async () => {
 })
 
 test('a reference placed before the policy tag fails', BROWSER, async () => {
-  const early = '<link rel="stylesheet" href="http://before.invalid/a.css">'
-  const found = await check(page('', `${early}${POLICY}`))
-  assertFound(found, 'sinkhole', 'before.invalid:80')
+  const found = await checkOffline(saved('faulty/load.remote-stylesheet.html'))
+  assertFound(found, 'sinkhole', 'example.invalid:443')
 })
 
 test('a file beside the saved one fails', BROWSER, async () => {

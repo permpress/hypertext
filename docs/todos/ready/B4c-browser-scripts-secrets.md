@@ -20,7 +20,7 @@ Add script runs and planted secrets to the offline browser run, join it with the
 
 - [Hostile round trip](../../research/capture-engine/hostile-round-trip.md): hostile inputs to plant.
 - [Static scan](../done/B4a-static-scan.md): the scan and the files it already judges.
-- [B4b](../ongoing/B4b-offline-browser.md): the isolated browser run.
+- [B4b](../done/B4b-offline-browser.md): the isolated browser run, and what it cannot see.
 - [Plan](../../plans/packmein-v1.md), section 7.1.
 
 ## Scope
@@ -51,6 +51,7 @@ Add script runs and planted secrets to the offline browser run, join it with the
 | Script, event handler or `javascript:` address, including inside `srcdoc` | Fails |
 | Planted secret in text, an attribute or percent-encoded in an address | Fails |
 | E2's `<select>` inputs, the ISO-2022-JP file, a closed shadow root, both E4 inputs | Fail, by the scan or the browser run |
+| `dns-prefetch`, which the browser run cannot see | Fails by the scan |
 | A correct file with ordinary links | Passes |
 
 ## Acceptance criteria
@@ -73,7 +74,7 @@ make ci
 
 ## Risks and open questions
 
-A script that waits for a click runs only if the harness sends one.
+A script that waits for a click runs only if the harness sends one. The E2 and E4 inputs in `files/` are rebuilt from descriptions, and no browser has run them.
 
 ## Definition of done
 
