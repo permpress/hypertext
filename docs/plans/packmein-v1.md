@@ -1,11 +1,11 @@
 # packmein v1: capture routes feed one packer, and gates prove each step
 
-- **Status:** Draft
-- **Date:** 2026-12-03, revised after review the same day
+- **Status:** In progress
+- **Date:** 2026-12-03; revised after review and approved by the owner the same day
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** none yet; section 9 lists the first ones
+- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ready/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ready/E4-large-page-memory.md); build todos follow the experiments
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -55,10 +55,13 @@ As of December 2026, in our view:
 | D8 | The owner has the paid Workers plan | "yeah, we have workers paid" |
 | D9 | Cloudflare experiments E5 and E6 may run within the limit in section 9.1 | "yes, run them" |
 | D10 | Packages are published under `@packmein` and split by role; see the [package decision](../decisions/0004-split-packages-under-packmein-scope.md) | "the packages will be @packmein namespaced, so we'll split them up appropriately" |
+| D11 | This plan is approved, including sections 5 to 8, the license list and deferring web archive formats | "the plan is approved" |
+| D12 | Throwaway code for E1 to E4; typed text only on request; fonts embedded in personal copies; newsletters private first | "We may proceed with all 4" |
+| D13 | One pnpm workspace | "we'll use a pnpm workspace" |
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
-## 5. Proposed design, awaiting approval
+## 5. The approved design
 
 ### 5.1 Each route produces records that one packer turns into a file
 
@@ -151,7 +154,7 @@ Exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
 - **Hosted copies** are served from a separate site with sandboxing headers.
 - **Conduct:** no paywall bypass, CAPTCHA solving or crawler impersonation. Automated capture honours robots rules and identifies itself.
 
-## 6. Proposed tech stack and layout
+## 6. The approved tech stack and layout
 
 Versions are those read in December 2026; recheck them when work starts.
 
@@ -171,7 +174,7 @@ Versions are those read in December 2026; recheck them when work starts.
 
 ### Packages split by runtime and dependency
 
-The owner chose the `@packmein` scope and a split. The split below is proposed. A package exists where the runtime or a dependency differs, so a web page never installs server code.
+The owner chose the `@packmein` scope and a split, and approved the split below. A package exists where the runtime or a dependency differs, so a web page never installs server code.
 
 | Package | Holds | Runs in | Needs | First built in step |
 |---|---|---|---|---|
@@ -248,7 +251,7 @@ Pull requests run `make ci` and fixtures. Nightly jobs run real pages under Node
 
 ### 9.1 Each experiment has a pass condition and a fallback
 
-Experiment code lives on `spike/` branches, is never merged, and records results under `docs/research/`. E1 to E4 need throwaway code, including a serializer for E2 and E4, which needs your yes under D4.
+Experiment code lives on `spike/` branches, is never merged, and records results under `docs/research/`. E1 to E4 need throwaway code, including a serializer for E2 and E4. The owner approved it.
 
 | ID | Question | Passes when | If it fails | Blocks |
 |---|---|---|---|---|
@@ -269,7 +272,7 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 
 ### 9.2 The first todos
 
-Created as files once this plan is approved.
+The experiments have todo files. Files for rows 1 onward are created as the experiments finish.
 
 | Order | Pull request | Proof |
 |---|---|---|
@@ -294,14 +297,12 @@ Created as files once this plan is approved.
 | Lower fidelity than SingleFile for a long time | Publish scores; compete on license, embedding and loss reports |
 | Copyleft reading weakens the license claim | Proposed safeguards in the source-reading decision; legal advice deferred |
 
-### Approval asked of the owner
+### The owner approved the plan on 2026-12-03
 
-| Question | Recommendation | Alternative | Cost of changing later |
-|---|---|---|---|
-| Design in section 5? | Approve | Change named parts | High: it shapes all code |
-| Tech stack in section 6? | Approve | The listed alternatives | Medium |
-| Gates in section 7? | Approve as starting values | Stricter or looser | Low |
-| Throwaway code for E1 to E4? | Yes | Wait | Steps start later |
-| Typed form text and fonts? | Text off; fonts embedded for personal copies | Text on; local fonts | Low |
-| Licenses accepted for dependencies? | MIT, ISC, BSD, Apache-2.0, 0BSD, CC0, BlueOak; ask for Unlicense or MPL (Mozilla Public License) | Narrower list | Medium |
-| WARC and WACZ web archive formats? | Defer | Add early | Low |
+The owner's words: "the plan is approved, we'll use a pnpm workspace, We may proceed with all 4". Our reading (the owner may correct it):
+
+- The design, tech stack, package split and gates are approved; gate values remain starting points to calibrate.
+- Dependencies may use MIT, ISC, BSD, Apache-2.0, 0BSD, CC0 and BlueOak licenses. Unlicense or MPL (Mozilla Public License) packages still need a yes.
+- WARC and WACZ web archive formats are deferred.
+- "All 4" accepts the design approval, the throwaway experiment code, the text and font defaults, and private newsletters before a public directory of publisher links.
+- Legal questions stay deferred, and the safeguards in the source-reading decision stay proposed.
