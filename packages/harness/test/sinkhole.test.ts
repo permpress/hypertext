@@ -78,6 +78,15 @@ test('bytes sent with and after the request reach the named server', {
   })
 })
 
+// The quiet wait compares counts, so one that fell could hide something new that came meanwhile.
+test('a connection that is passed on still counts as arrived', { timeout: 5000 }, async () => {
+  await withNamedServer(async (sinkhole, port) => {
+    await exchange(sinkhole, socksBytes(CONNECT, port), Buffer.from('payload'))
+    assert.equal(sinkhole.arrivals(), 1)
+    assert.deepEqual(sinkhole.notPassedOn(), [])
+  })
+})
+
 for (const [command, name] of [
   [2, 'bind'],
   [3, 'associate UDP'],

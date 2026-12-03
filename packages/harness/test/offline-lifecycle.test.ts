@@ -117,7 +117,7 @@ async function assertBusyPageFails(
     await leavesNothingBehind(async (tempRoot) => {
       const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
       const watching = withIsolatedChrome(chromeOptions, (devTools) =>
-        watchPage(devTools, url, () => sinkhole.notPassedOn().length),
+        watchPage(devTools, url, sinkhole.arrivals),
       )
       const rejected = assert.rejects(watching, reason)
       await waitFor('a request after the load', () => sinkhole.notPassedOn()[0])

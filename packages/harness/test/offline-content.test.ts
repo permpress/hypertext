@@ -161,7 +161,7 @@ test('Chrome reads a handler in the ISO-2022-JP file', BROWSER_TEST, async () =>
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs: 60_000 }
     const { shown } = await withIsolatedChrome(chromeOptions, (devTools) =>
-      watchPage(devTools, url, () => sinkhole.notPassedOn().length),
+      watchPage(devTools, url, sinkhole.arrivals),
     )
     // An attribute's name and value are strings of their own; inside another value they are not.
     const strings = shown.map(({ text }) => text)

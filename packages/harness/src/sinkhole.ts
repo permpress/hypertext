@@ -19,6 +19,8 @@ export interface Sinkhole {
    * none was named. A connection leaves the list when it is passed on.
    */
   notPassedOn(): string[]
+  /** How many connections have arrived so far, those passed on included; it never falls. */
+  arrivals(): number
   close(): Promise<void>
 }
 
@@ -135,6 +137,7 @@ export async function startSinkhole(localOrigins: readonly string[] = []): Promi
   return {
     port: (server.address() as AddressInfo).port,
     notPassedOn: () => [...notPassedOn.values()],
+    arrivals: () => arrived,
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())

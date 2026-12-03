@@ -276,7 +276,8 @@ interface FrameTree {
 
 /**
  * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
- * helps to tell when the page has fallen quiet; reporting the connections is the caller's job.
+ * helps to tell when the page has fallen quiet, so its count must never fall; reporting the
+ * connections is the caller's job.
  */
 export async function watchPage(
   devTools: DevTools,
@@ -372,7 +373,7 @@ export async function watchIsolated(
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
     const page = await withIsolatedChrome(chromeOptions, (devTools) => {
       if (listen) devTools.listen(listen)
-      return watchPage(devTools, url, () => sinkhole.notPassedOn().length)
+      return watchPage(devTools, url, sinkhole.arrivals)
     })
     return { page, notPassedOn: sinkhole.notPassedOn() }
   } finally {
