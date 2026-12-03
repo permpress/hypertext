@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/ready/E7-browserless-verification.md); build: [B1](../todos/ongoing/B1-workspace-and-core.md), [B2](../todos/ready/B2-dependency-gates.md), [B3](../todos/ready/B3-fixture-server.md), [B4](../todos/ready/B4-offline-checks.md), [B5](../todos/ready/B5-fidelity-checks.md), [B6](../todos/ready/B6-firefox-and-webkit.md), [B7](../todos/ready/B7-state-and-cost-measures.md)
+- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/ready/E7-browserless-verification.md); build: [B1](../todos/done/B1-workspace-and-core.md), [B2](../todos/ready/B2-dependency-gates.md), [B3](../todos/ready/B3-fixture-server.md), [B4](../todos/ready/B4-offline-checks.md), [B5](../todos/ready/B5-fidelity-checks.md), [B6](../todos/ready/B6-firefox-and-webkit.md), [B7](../todos/ready/B7-state-and-cost-measures.md)
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -26,7 +26,7 @@ Starring, inboxes and discovery belong to the app. The engine must therefore pac
 
 ## 2. The repository has no engine code yet
 
-As of 2026-12-03 it holds docs and tooling. No capture engine exists. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
+As of 2026-12-03 it holds docs and tooling. No capture engine exists. Experiments E1 to E6 ran throwaway code, and section 9.1 records them. Todo B1 added the workspace and an empty core. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
 
 ## 3. Existing tools show the hard parts
 
@@ -327,7 +327,7 @@ Rows 1 to 7 and E7 have todo files. Rows 8 onward get theirs when the harness wo
 | Order | Pull request | Proof |
 |---|---|---|
 | 0 | Run E1 to E4: done | The four result pages |
-| 1 | [B1](../todos/ongoing/B1-workspace-and-core.md): pnpm workspace, `core` package, compiler, Biome, real `check-code` | `make ci` |
+| 1 | [B1](../todos/done/B1-workspace-and-core.md): pnpm workspace, `core` package, compiler, Biome, real `check-code` | `make ci` |
 | 2 | [B2](../todos/ready/B2-dependency-gates.md): knip, jscpd, license check in the CI gate | A forbidden license fails |
 | 3 | [B3](../todos/ready/B3-fixture-server.md): two-origin fixture server and first fixtures | Tests |
 | 4 | [B4](../todos/ready/B4-offline-checks.md): offline opening with request, script and secret checks | Each planted fault fails |

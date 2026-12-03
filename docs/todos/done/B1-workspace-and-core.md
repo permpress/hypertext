@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `B1` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 6 and 9.2 |
 | Depends on | None |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `build/b1-workspace-core` |
 | PR title | `build: add the pnpm workspace, core package and code checks` |
 | Size | M |
-| PR | — |
+| PR | [#10](https://github.com/permpress/packmein/pull/10) |
 
 ## Goal
 
@@ -44,12 +44,12 @@ Replace the stub code checks with a pnpm workspace that typechecks, lints and te
 
 ## Steps
 
-- [ ] Read current releases of TypeScript, Biome, pnpm and Bun; pin exact versions at least a week old and record them in the pull request.
-- [ ] Add the root files and `packages/core`.
-- [ ] Export `ERROR_CODES` (the eight codes in plan section 5.4), the type `ErrorCode`, and `class PackmeinError extends Error { readonly code: ErrorCode }`.
-- [ ] Compile core with `lib` limited to the language, so that `document` and `process` fail to typecheck.
-- [ ] Wire `check-code` to `tsc` and Biome, and `test` to `node --test` plus `bun test` for packages, keeping the script tests.
-- [ ] Update CI so the `code` job installs the toolchain and runs both targets.
+- [x] Read current releases of TypeScript, Biome, pnpm and Bun; pin exact versions at least a week old and record them in the pull request.
+- [x] Add the root files and `packages/core`.
+- [x] Export `ERROR_CODES` (the eight codes in plan section 5.4), the type `ErrorCode`, and `class PackmeinError extends Error { readonly code: ErrorCode }`.
+- [x] Compile core with `lib` limited to the language, so that `document` and `process` fail to typecheck.
+- [x] Wire `check-code` to `tsc` and Biome, and `test` to `node --test` plus `bun test` for packages, keeping the script tests.
+- [x] Update CI so the `code` job installs the toolchain and runs both targets.
 
 ## Edge cases (must be covered)
 
@@ -86,8 +86,16 @@ TypeScript 7.0 may not yet suit a tool; the plan names TypeScript 6 as the fallb
 ## Definition of done
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** the pnpm workspace, `@packmein/core` with `PackmeinError`, Biome with size limits, real make targets, `scripts/check-toolchain.mjs` and CI setup.
+- **Pins:** pnpm 12.23.0, TypeScript 7.0.2, Biome 2.6.9, `@types/node` 24.19.4, Bun 1.4.4, Node 24 or later; `pnpm/action-setup` 6.1.1, `oven-sh/setup-bun` 2.2.0.
+- **Deviations:** no `.npmrc`; pnpm reads these settings from `pnpm-workspace.yaml`. `make ci` now installs first.
+- **Tried by hand:** `document`, `process`, a `node:fs` import, an `enum` and a parameter property in core each failed the typecheck; `make doctor` without Bun named it; a 103-line function failed lint.
+- **Still open:** future core types such as `AbortSignal` are not in the language library and need a declared choice. `scripts/` is not typechecked or linted.

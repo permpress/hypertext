@@ -1,10 +1,12 @@
 # One task entry point. CI runs these targets; `make ci` runs all of them locally.
-# check-code and fmt are stubs until the stack is decided.
 
-.PHONY: help check check-docs check-code fmt test todos doctor ci
+.PHONY: help install check check-docs check-code fmt test todos doctor ci
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+
+install: ## Install the pinned dependencies
+	pnpm install --frozen-lockfile
 
 check: check-docs check-code ## Docs and code checks
 
@@ -13,23 +15,24 @@ check-docs: ## Todo board, doc index, and fact-check log checks (no network, no 
 	node scripts/check-doc-indexes.mjs
 	node scripts/check-fact-log.mjs
 
-check-code: ## STUB: typecheck + lint + duplication + dead-code for your stack
-	@echo "check-code: not configured yet. Add your stack's gates here (see docs/guidelines/maintainability.md)."
+check-code: ## Typecheck every package, then lint and check formatting
+	pnpm run check-code
 
-fmt: ## STUB: format the code
-	@echo "fmt: not configured yet."
+fmt: ## Format and apply safe lint fixes
+	pnpm run fmt
 
-test: ## Repo script tests; STUB for your stack's tests
+test: ## Script tests, then package tests on Node and on Bun
 	node --test scripts/test/*.test.mjs
-	@echo "test: add your stack's tests here."
+	node --test "packages/*/test/**/*.test.ts"
+	bun test ./packages
 
 todos: ## Print the todo board (derived, never committed)
 	node scripts/check-todos.mjs --board
 
-doctor: ## Check that required tools are installed
+doctor: ## Check that required tools are installed at the pinned versions
 	@command -v git >/dev/null || (echo "missing: git" && exit 1)
 	@command -v gh  >/dev/null || (echo "missing: gh (GitHub CLI)" && exit 1)
-	@command -v node >/dev/null || (echo "missing: node (needed by scripts/)" && exit 1)
-	@echo "ok"
+	@command -v node >/dev/null || (echo "missing: node $$(cat .nvmrc) or later" && exit 1)
+	@node scripts/check-toolchain.mjs
 
-ci: check test ## The whole fast lane locally
+ci: install check test ## Everything CI runs

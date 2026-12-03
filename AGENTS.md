@@ -6,7 +6,7 @@ This file holds what every session needs. Detail lives in `docs/agents/`, one fi
 
 ## What this project is
 
-packmein saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from the command line, from Node or Bun, and later from a browser extension. The repo holds the docs and tooling; there is no engine code yet.
+packmein saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from the command line, from Node or Bun, and later from a browser extension. The engine is at its start: `packages/core` holds only the error types, and nothing saves a page yet.
 
 Decisions are recorded as ADRs (architecture decision records) in `docs/decisions/`. Do not assume a decision that is not written there.
 
@@ -35,11 +35,10 @@ Makefile                            single task entry point; CI runs its targets
 docs/                               everything written down; every folder has a README index
   agents/ decisions/ plans/ todos/{ready,ongoing,done}/ bugs/
   research/ guidelines/ standards/ guides/ reference/
-scripts/                            repo tooling (todo, doc-index and fact-log checks, fact-log tests, worktree helpers)
+packages/                           one folder per package (src/ and test/)
+scripts/                            repo tooling (todo, doc-index, fact-log and toolchain checks, worktree helpers)
 .github/                            workflows, dependabot, PR and issue templates
 ```
-
-There are no source folders yet.
 
 ## Thirteen working agreements
 
@@ -68,10 +67,11 @@ There are no source folders yet.
 `make help` lists everything. The ones you will use:
 
 ```
-make check     # docs checks + code gates (still a stub)
+make install   # install the pinned dependencies
+make check     # docs checks, typecheck and lint
 make todos     # print the todo board (derived; never committed)
 make doctor    # are the required tools installed?
-make ci        # check + test: everything CI runs
+make ci        # install, check and test: everything CI runs
 ```
 
 Detail: `docs/agents/commands.md`.

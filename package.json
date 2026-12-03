@@ -1,0 +1,19 @@
+{
+  "name": "packmein-workspace",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check-code": "pnpm -r run typecheck && biome check",
+    "fmt": "biome check --write"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}
