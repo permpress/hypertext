@@ -4,7 +4,7 @@
 - **Date:** 2026-12-03, revised after review the same day
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
-- **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
+- **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
 - **Todos:** none yet; section 9 lists the first ones
 
 ## 1. The goal is one faithful offline file from any route
@@ -26,7 +26,7 @@ Starring, inboxes and discovery belong to the app. The engine must therefore pac
 
 ## 2. The repository has no engine code yet
 
-As of 2026-12-03 it holds docs and tooling. No capture engine has been run. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
+As of 2026-12-03 it holds docs and tooling. No capture engine has been run. Experiments on Browser Run are recorded in section 9.1. Reviewers ran a few throwaway checks in Chrome 158, Node 24 and Bun 1.4; section 7 uses their results.
 
 ## 3. Existing tools show the hard parts
 
@@ -245,6 +245,12 @@ Experiment code lives on `spike/` branches, is never merged, and records results
 
 E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Worker, about 30 browser sessions, under 2 browser hours and at most $10 extra. Estimated extra cost on the paid plan is nothing. **The owner approved this on 2026-12-03:** "yes, run them".
 
+[Results, 2026-12-03](../research/capture-engine/browser-run-experiments.md), using 12 sessions:
+
+- **E5, partly passed:** every protocol call tried worked, and direct requests to six private addresses were refused. Rebinding, redirects, private names and subresources are untested.
+- **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
+- **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
+
 ### 9.2 The first todos
 
 Created as files once this plan is approved.
@@ -265,7 +271,7 @@ Created as files once this plan is approved.
 
 | Risk | Mitigation |
 |---|---|
-| Browser Run lacks a needed method | E5 before the Workers step |
+| Browser Run lacks a needed method | Calls tried in E5 work; retest frames in the Workers step |
 | Large pages exceed Workers memory | E4 early; stated size limits |
 | A server capture reaches a private network | Egress tests gate the Chrome and Workers steps |
 | Lower fidelity than SingleFile for a long time | Publish scores; compete on license, embedding and loss reports |
