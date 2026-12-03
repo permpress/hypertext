@@ -1,0 +1,9 @@
+{
+  "name": "e2-hostile-round-trip",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "parse5": "8.1.1",
+    "playwright-core": "1.65.2"
+  }
+}
