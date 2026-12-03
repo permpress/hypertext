@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `E4` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), section 9.1 |
 | Depends on | None |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0003](../../decisions/0003-read-copyleft-source-for-ideas.md) |
 | Branch | `docs/e4-large-page-memory` |
 | PR title | `docs(research): record E4 large page memory results` |
 | Size | M |
-| PR | — |
+| PR | [#7](https://github.com/permpress/packmein/pull/7) |
 
 ## Goal
 
@@ -35,9 +35,9 @@ Answer one question: Can records and parse5 handle large pages within limits?
 
 ## Steps
 
-- [ ] Build local test pages and the smallest code that answers the question.
-- [ ] Run it, and record versions, commands, results and what was not tested.
-- [ ] Link the results from the research README and update the plan.
+- [x] Build local test pages and the smallest code that answers the question.
+- [x] Run it, and record versions, commands, results and what was not tested.
+- [x] Link the results from the research README and update the plan.
 
 ## Edge cases (must be covered)
 
@@ -79,3 +79,9 @@ Results from local test pages may not hold for real pages.
 - [ ] `/writing-review` run on any prose
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** throwaway code on branch `spike/e4-large-page-memory`; [results](../../research/capture-engine/large-page-memory.md).
+- **Verdict:** partly. Peak memory was recorded; the record format and verifier change.
+- **Still open:** memory, time and request limits on deployed Workers; real pages.

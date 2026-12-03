@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ready/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/ongoing/E4-large-page-memory.md); build todos follow the experiments
+- **Todos:** [E1](../todos/ready/E1-offline-output.md), [E2](../todos/ready/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md); build todos follow the experiments
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -80,7 +80,7 @@ Early hooks run in the page's own script world, so their results are untrusted. 
 
 ### 5.2 Nothing is released before verification passes
 
-The packer writes to a spool, re-parses the result and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
+The packer writes to a spool, re-parses the result with base64 removed, and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
 
 A caller that streams output receives it only after verification. A server that accepts a capture made elsewhere, such as an extension upload, parses and sanitizes it again.
 
@@ -269,6 +269,16 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 - **E5, partly passed:** every protocol call tried was answered. Direct loopback requests were blocked, and three other private addresses returned 403 from an unidentified source. Rebinding, redirects, private names and subresources are untested.
 - **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
 - **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
+
+[E4 result, 2026-12-03](../research/capture-engine/large-page-memory.md): **partly.** A spooling packer reached 200 MiB of output. Parsing the whole output with `parse5` did not fit large pages.
+
+Under E4's fallback, the record format changes before the core fixes it:
+
+- Binary data travels as resource handles in bounded chunks, never inside node records.
+- The verifier removes base64, parses the rest as a full tree, and checks that every removed piece returns as a value.
+- Event-style (SAX) verification is not used. `noscript` is banned from output.
+- Markup-bearing data, such as SVG, is checked before it is encoded.
+- Proposed Workers limits, awaiting the owner and a deployed test: 100,000 nodes, and 1 MiB per text node or stylesheet.
 
 ### 9.2 The first todos
 
