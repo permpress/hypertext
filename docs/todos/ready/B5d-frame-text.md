@@ -1,4 +1,4 @@
-# B5d: Score the visual resources a saved file keeps
+# B5d: Read text inside frames of other origins
 
 | Field | Value |
 |---|---|
@@ -7,49 +7,47 @@
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
 | Depends on | B5c |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b5d-resources` |
-| PR title | `test(harness): score the resources a saved file keeps` |
+| Branch | `test/b5d-frame-text` |
+| PR title | `test(harness): measure the text inside frames` |
 | Size | M (planned) |
 | PR | — |
 
 ## Goal
 
-Find the images and fonts a live page shows and fail a saved file that misses one, weighted by area.
+Read and score the text of nested frames, including those from the other origin.
 
 ## Context
 
-- [Plan](../../plans/packmein-v1.md), section 7.2: missing visual resources, weighted by area.
+- [Offline run](../done/B4b-offline-browser.md): frames in another process are not seen by one session.
 
 ## Scope
 
-**In scope:** resource reading and scoring, saved files for the `image`, `font` and `stylesheet` fixtures, and deletions.
+**In scope:** frame text in order, a saved file for the `frames` fixture, and a deleted frame.
 
-**Out of scope:** size against resource bytes ([B7](B7-state-and-cost-measures.md)).
+**Out of scope:** resources inside frames ([B5e](B5e-resources.md)).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/harness/src/reference.ts`, `compare.ts`, `thresholds.ts` | resources |
-| `packages/harness/fixtures/<name>/saved.html` | (new) |
+| `packages/harness/src/reference.ts` | read every frame |
+| `packages/harness/fixtures/frames/saved.html` | (new) |
 
 ## Steps
 
-- [ ] Read the resources through the debugging interface.
-- [ ] Score missing resources by area.
-- [ ] Delete each image, font and stylesheet in turn and expect a failure.
+- [ ] Prove again that the browser reaches only the fixture server if its switches change.
+- [ ] Delete each frame of the correct file and expect a failure.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
-| Images of different size | Fails, not a crash |
-| A font that fails to load | Fails |
-| A resource used only inside a shadow tree or frame | Measured |
+| Content only inside a frame, nested or from the other origin | Measured |
+| A frame that cannot be read | Reading fails |
 
 ## Acceptance criteria
 
-Correct files pass and each deletion fails.
+The correct file passes and each deleted frame fails.
 
 ## Tests
 
@@ -67,7 +65,7 @@ make ci
 
 ## Risks and open questions
 
-How to weigh a font by area is unsettled.
+Reading frames of another site may need a Chrome switch that changes how the page runs.
 
 ## Definition of done
 

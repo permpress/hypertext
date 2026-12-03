@@ -1,13 +1,13 @@
-# B5b: Score the text a saved file keeps
+# B5c: Score the text a saved file keeps
 
 | Field | Value |
 |---|---|
-| ID | `B5b` |
+| ID | `B5c` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
-| Depends on | B5a |
+| Depends on | B5b |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b5b-text-scores` |
+| Branch | `test/b5c-text-scores` |
 | PR title | `test(harness): score the text a saved file keeps` |
 | Size | M (planned) |
 | PR | — |
@@ -24,7 +24,7 @@ Compare the visible text of a live fixture page with a hand-written saved file a
 
 **In scope:** three scores, thresholds in one file, saved files for the fixtures whose text needs no embedded resource, and deleted paragraphs.
 
-**Out of scope:** frames ([B5c](B5c-frame-text.md)) and resources ([B5d](B5d-resources.md)).
+**Out of scope:** frames ([B5d](B5d-frame-text.md)) and resources ([B5e](B5e-resources.md)).
 
 ## Target files
 

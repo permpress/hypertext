@@ -1,54 +1,54 @@
-# B5e: Score where a saved file puts its boxes
+# B5g: Score the pixels of a saved file
 
 | Field | Value |
 |---|---|
-| ID | `B5e` |
+| ID | `B5g` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
-| Depends on | B5d |
+| Depends on | B5f |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b5e-layout-boxes` |
-| PR title | `test(harness): compare the boxes of saved files` |
+| Branch | `test/b5g-pixels` |
+| PR title | `test(harness): compare the pixels of saved files` |
 | Size | M (planned) |
 | PR | — |
 
 ## Goal
 
-Fail a saved file whose visible boxes move or change size.
+Fail a saved file whose screenshot differs from the live page.
 
 ## Context
 
-- [Plan](../../plans/packmein-v1.md), section 7.2: fixtures need all visible boxes within 1 px; real pages need 97% by area within 2 px.
+- [Plan](../../plans/packmein-v1.md), section 7.2: differing pixels.
 
 ## Scope
 
-**In scope:** box reading and scoring at one viewport, with animations stopped.
+**In scope:** screenshots of both, a pixel score, and a last run of every deletion.
 
-**Out of scope:** pixels ([B5f](B5f-pixels.md)).
+**Out of scope:** state, size, time and memory measures ([B7](B7-state-and-cost-measures.md)) and real-page runs.
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/harness/src/reference.ts`, `compare.ts`, `thresholds.ts` | boxes |
-| `packages/harness/test/compare.test.ts` | box cases |
+| `packages/harness/src/reference.ts`, `compare.ts`, `thresholds.ts` | pixels |
+| `packages/harness/test/compare.test.ts` | pixel cases |
 
 ## Steps
 
-- [ ] Stop animations before the capture.
-- [ ] Score the share of box area within the limit.
+- [ ] Take both screenshots at one viewport and scale.
+- [ ] Score differing pixels.
+- [ ] Run each deletion against every measure.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
-| A box moved past the limit | Fails |
-| An animated page read twice | The same boxes |
-| A box only inside a shadow tree or frame | Measured |
+| Images of different size | Fails, not a crash |
+| A recoloured block | Fails |
 
 ## Acceptance criteria
 
-Correct files pass and each planted shift fails.
+Correct files pass every measure and each deletion fails one.
 
 ## Tests
 
@@ -66,7 +66,7 @@ make ci
 
 ## Risks and open questions
 
-Thresholds are proposals; record the measured noise.
+Decoding screenshots without a new dependency is untried.
 
 ## Definition of done
 

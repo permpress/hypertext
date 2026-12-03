@@ -1,53 +1,54 @@
-# B5c: Read text inside frames of other origins
+# B5f: Score where a saved file puts its boxes
 
 | Field | Value |
 |---|---|
-| ID | `B5c` |
+| ID | `B5f` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
-| Depends on | B5b |
+| Depends on | B5e |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b5c-frame-text` |
-| PR title | `test(harness): measure the text inside frames` |
+| Branch | `test/b5f-layout-boxes` |
+| PR title | `test(harness): compare the boxes of saved files` |
 | Size | M (planned) |
 | PR | — |
 
 ## Goal
 
-Read and score the text of nested frames, including those from the other origin.
+Fail a saved file whose visible boxes move or change size.
 
 ## Context
 
-- [Offline run](../done/B4b-offline-browser.md): frames in another process are not seen by one session.
+- [Plan](../../plans/packmein-v1.md), section 7.2: fixtures need all visible boxes within 1 px; real pages need 97% by area within 2 px.
 
 ## Scope
 
-**In scope:** frame text in order, a saved file for the `frames` fixture, and a deleted frame.
+**In scope:** box reading and scoring at one viewport, with animations stopped.
 
-**Out of scope:** resources inside frames ([B5d](B5d-resources.md)).
+**Out of scope:** pixels ([B5g](B5g-pixels.md)).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/harness/src/reference.ts` | read every frame |
-| `packages/harness/fixtures/frames/saved.html` | (new) |
+| `packages/harness/src/reference.ts`, `compare.ts`, `thresholds.ts` | boxes |
+| `packages/harness/test/compare.test.ts` | box cases |
 
 ## Steps
 
-- [ ] Prove again that the browser reaches only the fixture server if its switches change.
-- [ ] Delete each frame of the correct file and expect a failure.
+- [ ] Stop animations before the capture.
+- [ ] Score the share of box area within the limit.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
-| Content only inside a frame, nested or from the other origin | Measured |
-| A frame that cannot be read | Reading fails |
+| A box moved past the limit | Fails |
+| An animated page read twice | The same boxes |
+| A box only inside a shadow tree or frame | Measured |
 
 ## Acceptance criteria
 
-The correct file passes and each deleted frame fails.
+Correct files pass and each planted shift fails.
 
 ## Tests
 
@@ -65,7 +66,7 @@ make ci
 
 ## Risks and open questions
 
-Reading frames of another site may need a Chrome switch that changes how the page runs.
+Thresholds are proposals; record the measured noise.
 
 ## Definition of done
 
