@@ -1,4 +1,4 @@
-# Large resources fit if verification skips their base64; parse5 still holds the whole tree
+# Large resources fit in the packer, and the cheap way tried to verify them is unsafe
 
 As of December 2026. Experiment E4, run on 2026-12-03. Code and raw results are in `spikes/large-page-memory/` on branch `spike/e4-large-page-memory` (commit `2ddff3b`), which is never merged.
 
@@ -11,7 +11,7 @@ The pass condition, peak memory recorded for stated page, resource and asset siz
 | Record stream and spooling packer | Pass | Up to 200 MiB of output and about 1 million nodes; Node finished under a 16 MiB heap cap in every case |
 | parse5 tree over the final file | Fail for large pages | 50 MiB single asset needed a 384 MiB heap cap; 200 MiB needed 1,024 MiB |
 | parse5 stream or SAX (event-style) parser over the final file | Fail | A 200 MiB asset took 3,101 to 3,686 MiB and 101 to 276 s |
-| parse5 tree after eliding base64 | Pass on Node up to about 100,000 nodes, with room under 128 MB | Heap caps: 16 MiB for the 10 to 200 MiB resource cases; 64 MiB at 100,000 nodes |
+| parse5 tree after eliding base64 | Fail: unsafe as built | Memory was low (heap cap 64 MiB at 100,000 nodes, RSS 187 MiB), but review found two bypasses; fit under 128 MB not shown |
 | Memory on deployed Workers | Not shown | Local `wrangler dev` did not enforce 128 MB |
 
 ## Verification can stream its input, but a faithful one holds the whole tree
@@ -145,7 +145,7 @@ The fetched body arrived in 4 KiB chunks (2,638 for the 10 MiB page), which expl
 
 Packing "many 200" took 352 s in local workerd against 3.4 s on Node, under load. The spike makes at least three store requests per resource, 4,608 or more for 1,536 resources. Request limits and CPU time on Workers need a deployed test.
 
-## Elision rejected every planted fault; SAX and `noscript` have gaps
+## Elision, event-style parsing and the tree parser all have gaps
 
 The pre-filter replaces each base64 run of 256 characters or more after `;base64,` with a random placeholder. It fails closed unless each placeholder returns in an attribute value, text or comment. The verification rules were a small throwaway set. Node and Bun gave identical results.
 
@@ -161,11 +161,24 @@ The pre-filter replaces each base64 run of 256 characters or more after `;base64
 A random test built 100,000 short hostile documents. The tree parser rejected 11,925.
 
 - SAX accepted 58 documents that the tree rejected, and rejected 529 that the tree accepted.
-- The elided tree accepted none that the tree rejected. It rejected 1,366 that the tree accepted, as failing closed intends. I did not classify all of them.
+- In this random set the elided tree accepted none that the tree rejected. Hand-built cases in review did, as the next section shows. It rejected 1,366 that the tree accepted; I did not classify all of them.
 
 parse5 treats `noscript` content as text by default. A reader with scripts off should parse it as markup (my reading of the HTML standard; not tried in a browser). The `select` result is parse5 8.1.1 behaviour; browsers were not compared.
 
-## Recommended limits for Workers leave room under 128 MB
+### Review found two ways to slip a live handler past the elided check
+
+Both were reproduced on the spike's code on 2026-12-03. In each, `A` stands for 300 letters A.
+
+| Input | Full tree check | Elided tree check |
+|---|---|---|
+| `<iframe srcdoc="<a=;base64,A/onmouseover=x()>hi">` | Rejects: handler inside `srcdoc` | **Accepts** |
+| `<a=;base64,A/onclick=x()>hi</a=><p><b title=";base64,A">1</p>2` | Rejects: handler | **Accepts** |
+
+The removed run swallows `/onclick`, because `/` is a base64 character. In the first case the placeholder counts as found in the outer value while hiding the handler from the inner parse. In the second, the check compares only totals, so a cloned element offsets the lost placeholder.
+
+A possible repair, **proposed and untested:** do not search finished output for base64. Let the packer write its own random placeholders, verify that smaller document, and insert encoded bytes afterwards. Each distinct placeholder must be found in a final value, including inside every parsed `srcdoc`.
+
+## Proposed Workers limits still need a deployed test
 
 These are recommendations from local evidence, to confirm on deployed Workers. The 128 MB is per isolate and shared by concurrent requests.
 
@@ -187,12 +200,10 @@ The node and text limits were measured separately. A page at both limits was not
 3. Serialize every embedded binary as `;base64,`. Percent-encoded data, such as inline SVG addresses, escapes elision.
 4. Give node batches, text, CSS and attribute records a maximum size, and enforce the token limits above during capture. The spike batched nodes but did not cap value size.
 5. Send CSS as text segments and resource handles (done here for one font).
-6. Verify as: stream the final file, elide base64, parse the skeleton with the parse5 tree parser, then require every placeholder back in a value position.
+6. Proposed, not yet safe: verify a document without the encoded bytes using the parse5 tree parser, with each distinct placeholder required in a final value, including inside `srcdoc`. The elision built here fails this.
 7. Never use `SAXParser`, `ParserStream` or a whole-string packer on the unmodified file.
 8. Ban `noscript` in output, or unwrap it at capture.
 9. Verify anything that can hold markup or script before it becomes base64, such as SVG or document data. Elision hides those bytes from the parser, and the tree parser would not have inspected them either.
-
-One refinement to try: the spike counts placeholders. If the tree builder clones a formatting element, the count rises and the file is rejected. Requiring each distinct placeholder at least once would avoid that; it was not built or tested.
 
 ## Much remains untested
 

@@ -73,15 +73,17 @@ Results from local test pages may not hold for real pages.
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record (2026-12-03)
 
 - **Built:** throwaway code on branch `spike/e4-large-page-memory`; [results](../../research/capture-engine/large-page-memory.md).
 - **Verdict:** partly. Peak memory was recorded; the record format and verifier change.
-- **Still open:** memory, time and request limits on deployed Workers; real pages.
+- **Reviews:** one combined content and writing review; it found two verifier bypasses, recorded in the results.
+- **Not run:** the `/code-review high` skill itself; the combined review stood in for it on this documentation change.
+- **Still open:** a safe way to verify large output; memory, time and request limits on deployed Workers; real pages.

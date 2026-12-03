@@ -80,7 +80,7 @@ Early hooks run in the page's own script world, so their results are untrusted. 
 
 ### 5.2 Nothing is released before verification passes
 
-The packer writes to a spool, re-parses the result with base64 removed, and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
+The packer writes to a spool, re-parses the result and fails closed on any script, event handler or remote reference. A browser verifies with its own parser. Node, Bun and Workers have no built-in one, so they use `parse5`, through `@packmein/html`.
 
 A caller that streams output receives it only after verification. A server that accepts a capture made elsewhere, such as an extension upload, parses and sanitizes it again.
 
@@ -272,13 +272,14 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 
 [E4 result, 2026-12-03](../research/capture-engine/large-page-memory.md): **partly.** A spooling packer reached 200 MiB of output. Parsing the whole output with `parse5` did not fit large pages.
 
-Under E4's fallback, the record format changes before the core fixes it:
+E4's fallback requires a record format change: binary data travels as resource handles in bounded chunks, never inside node records.
 
-- Binary data travels as resource handles in bounded chunks, never inside node records.
-- The verifier removes base64, parses the rest as a full tree, and checks that every removed piece returns as a value.
-- Event-style (SAX) verification is not used. `noscript` is banned from output.
-- Markup-bearing data, such as SVG, is checked before it is encoded.
-- Proposed Workers limits, awaiting the owner and a deployed test: 100,000 nodes, and 1 MiB per text node or stylesheet.
+How to verify large output is **open, and proposals await the owner:**
+
+- Removing base64 from finished output before parsing is unsafe as built: review slipped live handlers past it.
+- Proposed repair, untested: verify the document with the packer's own placeholders, then insert encoded bytes. Hostile cases must prove it before the core depends on it.
+- Proposed: no event-style (SAX) verification; ban `noscript` in output; check markup-bearing data such as SVG before encoding it.
+- Proposed Workers limits, needing a deployed test: 100,000 nodes, and 1 MiB per text node or stylesheet.
 
 ### 9.2 The first todos
 
