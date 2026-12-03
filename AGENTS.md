@@ -6,7 +6,7 @@ This file holds what every session needs. Detail lives in `docs/agents/`, one fi
 
 ## What this project is
 
-hypertext saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from the command line, from Node or Bun, and later from a browser extension. The repo holds the docs and tooling; there is no engine code yet.
+packmein saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from the command line, from Node or Bun, and later from a browser extension. The repo holds the docs and tooling; there is no engine code yet.
 
 Decisions are recorded as ADRs (architecture decision records) in `docs/decisions/`. Do not assume a decision that is not written there.
 

@@ -13,9 +13,9 @@ Several agent sessions run in parallel, often across accounts and projects. Name
 <AccountName>::<ProjectName>::<SessionName> - [<todoId>:#<PR>, <todoId>:#<PR>]
 ```
 
-Example: `Permpress::Hypertext::Yanny - [B2a:#12, B3:#15]`. A PR with no todo is `#449` alone. A session with no PRs yet has no bracket: `Permpress::Hypertext::Yanny`.
+Example: `Permpress::Packmein::Yanny - [B2a:#12, B3:#15]`. A PR with no todo is `#449` alone. A session with no PRs yet has no bracket: `Permpress::Packmein::Yanny`.
 
-- All three names are **PascalCase**: each word starts with a capital, no spaces, hyphens, or underscores. `my-tool` becomes `MyTool`; `hypertext.git` becomes `Hypertext`.
+- All three names are **PascalCase**: each word starts with a capital, no spaces, hyphens, or underscores. `my-tool` becomes `MyTool`; `packmein.git` becomes `Packmein`.
 - `<AccountName>` is the account that owns the repo: `owner` in the `origin` remote's `owner/repo`.
 - `<ProjectName>` is the repo name from the same remote, without a `.git` suffix.
 - `<SessionName>` is a short, friendly, stable name for the session. Keep it for the session's whole life.

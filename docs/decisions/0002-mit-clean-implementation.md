@@ -3,6 +3,7 @@
 - **Status:** Accepted (owner, 2026-12-03)
 - **Date:** 2026-12-03
 - **Plan:** n/a
+- **Amended (2026-12-03):** the owner renamed the project from hypertext to packmein. Read "hypertext" below as packmein.
 
 ## Context
 
