@@ -40,7 +40,7 @@ Suggested for then: a changelog entry for each user-visible change, publishing t
 A source under `src/` counts as test code, and fails the check if packed, when its path matches one of these, in any letter case:
 
 - A file name before `.ts`, or a folder name, is one of `test`, `tests`, `testing`, `spec`, `specs`, `bench`, `benchmark`, `benchmarks`, `fixture`, `fixtures`, `mock` or `mocks`.
-- Such a name ends in one of those words after `.`, `_` or `-`, as in `page_spec.ts` or `page.fixture.ts`.
+- A file name before `.ts`, or a folder name, ends in one of those words after `.`, `_` or `-`, as in `page_spec.ts` or `page.fixture.ts`.
 - A file or folder name starts with `test.`, `test_` or `test-`.
 - A folder name starts and ends with two underscores, as in `__mocks__/`.
 

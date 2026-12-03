@@ -4,7 +4,7 @@ This guide is for the owner of the `@packmein` npm scope. Only the owner runs th
 
 ## Prepare the npm account
 
-1. Turn on 2FA (two-factor authentication): on npmjs.com, open your profile picture, then **Account**, then **Enable 2FA**. npm describes security keys, which include Touch ID and Windows Hello. Keep the recovery codes in a password manager. Logging in with a recovery code blocks publishing for 72 hours ([npm: configuring 2FA](https://docs.npmjs.com/configuring-two-factor-authentication)).
+1. Turn on 2FA (two-factor authentication): on npmjs.com, open your profile picture, then **Account**, then **Enable 2FA**. npm's page describes only security keys, which include Touch ID and Windows Hello. Keep the recovery codes in a password manager. Logging in with a recovery code blocks publishing for 72 hours ([npm: configuring 2FA](https://docs.npmjs.com/configuring-two-factor-authentication)).
 2. Check that `packmein` is your npm username, or an organization in which you may publish. Each user and organization gets the scope matching its name ([npm: scopes](https://docs.npmjs.com/about-scopes)).
 
 ## Publish version 0.0.1 from a fresh clone
@@ -70,13 +70,13 @@ On npmjs.com, open the settings of `@packmein/core`, find **Trusted Publisher** 
 | Organization or user | `permpress` |
 | Repository | `packmein` |
 | Workflow filename | `release.yml`, after checking the name of the merged file |
-| Environment name | empty |
+| Environment name | leave empty |
 | Allowed actions | select `npm publish`; leave dist-tag management off |
 
 - Select `npm publish` because new configurations otherwise allow only staged publishing, where a person approves each release. You said "the pipeline will perform releases", which we read as no per-release approval.
 - Check every field. npm does not verify them when you save, and they are case-sensitive.
 
-Instead of the website, `npm trust` should do the same. It needs npm 11.15.0 or later and 2FA ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)). Log in with `npm` first, because you logged out after publishing:
+The `npm trust` command should configure the same publisher without the website. It needs npm 11.15.0 or later and 2FA ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)). Log in with `npm` first, because you logged out after publishing:
 
 ```sh
 npm login
