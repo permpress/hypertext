@@ -82,8 +82,8 @@ A static scan does not observe a browser. B4b records what a browser adds.
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -92,8 +92,9 @@ A static scan does not observe a browser. B4b records what a browser adds.
 - **Built:** `scanFile`, a correct file, two whole faulty files, and `files/faulty/planted.json`. The test plants each fault from that list at the top level, in a sandboxed `srcdoc` frame and in a shadow template.
 - **Parser:** the scan reads tags with its own small tokenizer and decodes only a few character references. It accepts a plain form of HTML and reports everything else. Elements whose content a browser may read as text or as markup must close before the next `<`.
 - **Strictness:** comments, unquoted values, relative addresses, SVG animation and `object` are findings. So are `link` relations other than `stylesheet` and `icon`, and frames without `sandbox=""`. A serializer has to write the plain form to pass.
-- **Deviations:** `scanFile` takes the planted secrets as an optional second argument. Faults to plant live in one JSON file, not one file each. Biome skips `files/`, so a formatter cannot rewrite bytes under test. At roughly 900 changed lines, the change is far past size M and the limit of about 400: the scan is about 400 lines, and the tests, files and todo split are the rest.
+- **Deviations:** `scanFile` takes the planted secrets as an optional second argument. Faults to plant live in one JSON file, not one file each. Biome skips `files/`, so a formatter cannot rewrite bytes under test. At roughly 800 changed lines, the change is far past size M and the limit of about 400. The scan alone is about 400 lines; tests, hand-written files and the todo split make up the rest.
 - **Rebuilt inputs:** the E2 and E4 inputs and the ISO-2022-JP file are written from the descriptions on the result pages. No browser has shown that these copies run code.
 - **Left to the browser run:** whether a file connects (including bare `preconnect` connections), looks up names, logs policy messages or runs code, and whether the correct file renders. Firefox and WebKit differences stay with B6.
 - **Limits of the scan:** the secret search misses compressed bytes, such as WOFF2 fonts, and other encodings, such as base64 inside an address. Binary `data:` content is not checked against its declared type. The scan requires neither the content security policy nor the lookup tag. It accepts a bare `#id` link in a frame, which WebKit resolves against the parent file.
+- **Branch:** `main` moved during the work and was merged in, not rebased, to avoid a force-push; the squash merge removes that commit.
 - **Reviews:** pending.
