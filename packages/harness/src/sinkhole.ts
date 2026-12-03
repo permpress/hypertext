@@ -15,10 +15,10 @@ const REFUSAL = Uint8Array.of(VERSION, 4, 0, 1, 0, 0, 0, 0, 0, 0)
 export interface Sinkhole {
   port: number
   /**
-   * One entry for each connection so far that was not passed on: "name:port", or a note that none
-   * was named.
+   * One entry for each connection so far that has not been passed on: "name:port", or a note that
+   * none was named. A connection leaves the list when it is passed on.
    */
-  attempts(): string[]
+  notPassedOn(): string[]
   close(): Promise<void>
 }
 
@@ -41,11 +41,12 @@ interface Request {
 // bytes of port. Chrome sends every destination as a name, addresses in numbers included.
 function parseRequest(bytes: Buffer): Request | undefined {
   const [, command = 0, , addressType, length] = bytes
-  if (addressType !== NAME_ADDRESS || length === undefined || bytes.length < 5 + length + 2)
-    return undefined
-  const name = bytes.toString('latin1', 5, 5 + length)
-  const destination = `${name}:${bytes.readUInt16BE(5 + length)}`
-  return { command, destination, early: bytes.subarray(5 + length + 2) }
+  if (addressType !== NAME_ADDRESS || length === undefined) return undefined
+  const portStart = 5 + length
+  const end = portStart + 2
+  if (bytes.length < end) return undefined
+  const destination = `${bytes.toString('latin1', 5, portStart)}:${bytes.readUInt16BE(portStart)}`
+  return { command, destination, early: bytes.subarray(end) }
 }
 
 // The address is fixed, so that nothing a caller names can send a byte off this machine.
@@ -102,27 +103,27 @@ function localDestination(origin: string): [destination: string, port: number] {
 export async function startSinkhole(localOrigins: readonly string[] = []): Promise<Sinkhole> {
   const passedPorts = new Map(localOrigins.map(localDestination))
   // The connections not passed on, by the order of their arrival.
-  const refused = new Map<number, string>()
+  const notPassedOn = new Map<number, string>()
   let arrived = 0
   const openSockets = new Set<Socket>()
   const server = createServer((socket) => {
     arrived += 1
     const connection = arrived
     // Counted on arrival, so a connection that never names a destination is not lost.
-    refused.set(connection, 'a connection that named no destination')
+    notPassedOn.set(connection, 'a connection that named no destination')
     openSockets.add(socket)
     socket.on('close', () => openSockets.delete(socket))
-    // A browser that is killed resets its connections; the attempt is already counted.
+    // A browser that is killed resets its connections; the connection is already listed.
     socket.on('error', () => socket.destroy())
     readRequest(socket, ({ command, destination, early }) => {
       const port = command === CONNECT ? passedPorts.get(destination) : undefined
       if (port === undefined) {
-        refused.set(connection, destination)
+        notPassedOn.set(connection, destination)
         socket.end(REFUSAL)
         // Read on, so that the browser's own end of the connection is noticed.
         socket.resume()
       } else {
-        refused.delete(connection)
+        notPassedOn.delete(connection)
         passOn(socket, port, early)
       }
     })
@@ -133,7 +134,7 @@ export async function startSinkhole(localOrigins: readonly string[] = []): Promi
   })
   return {
     port: (server.address() as AddressInfo).port,
-    attempts: () => [...refused.values()],
+    notPassedOn: () => [...notPassedOn.values()],
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())

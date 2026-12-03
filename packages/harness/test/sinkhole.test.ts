@@ -74,7 +74,7 @@ test('bytes sent with and after the request reach the named server', {
     const early = Buffer.concat([socksBytes(CONNECT, port), Buffer.from('early ')])
     await exchange(sinkhole, early)
     assert.equal(received(), 'early ')
-    assert.deepEqual(sinkhole.attempts(), [])
+    assert.deepEqual(sinkhole.notPassedOn(), [])
   })
 })
 
@@ -89,7 +89,7 @@ for (const [command, name] of [
       // The greeting's answer, then "host unreachable".
       assert.deepEqual([...answer.subarray(0, 4)], [5, 0, 5, 4])
       assert.equal(received(), '')
-      assert.deepEqual(sinkhole.attempts(), [`127.0.0.1:${port}`])
+      assert.deepEqual(sinkhole.notPassedOn(), [`127.0.0.1:${port}`])
     })
   })
 }

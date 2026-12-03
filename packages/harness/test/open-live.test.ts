@@ -12,9 +12,8 @@ import { BROWSER_TEST, leavesNothingBehind, withForbiddenListeners } from './off
 
 /** Runs `use` with a server whose one fixture holds a page with this body and head. */
 async function serving(
-  body: string,
+  { body, head = '' }: { body: string; head?: string | undefined },
   use: (server: FixtureServer, url: string) => Promise<void>,
-  head = '',
 ) {
   const root = await mkdtemp(join(tmpdir(), 'packmein-open-live-test-'))
   try {
@@ -62,7 +61,7 @@ test('each live fixture loads its resources from the two origins', BROWSER_TEST,
 
 test('a live page cannot reach past the local origins', BROWSER_TEST, async () => {
   await withForbiddenListeners(async ({ markup, destinations }) => {
-    await serving(markup, async (server, url) => {
+    await serving({ body: markup }, async (server, url) => {
       await leavesNothingBehind(async (tempRoot) => {
         await assert.rejects(openLivePage(url, server.origins, { tempRoot }), (error: Error) => {
           assert.match(error.message, /asked for more than the local origins/)
@@ -111,23 +110,20 @@ const NOT_WHOLE = [
 
 for (const { name, body, head, error } of NOT_WHOLE) {
   test(`a live page that ${name} fails`, BROWSER_TEST, async () => {
-    await serving(
-      body,
-      async (server, url) => {
-        await assert.rejects(openLivePage(url, server.origins), error)
-      },
-      head,
-    )
+    await serving({ body, head }, async (server, url) => {
+      await assert.rejects(openLivePage(url, server.origins), error)
+    })
   })
 }
 
 test('a live page whose load fails without a status fails', BROWSER_TEST, async () => {
+  // A server that is closed at once leaves a port where nothing listens.
   const closed = createServer()
   await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done))
   const { port } = closed.address() as AddressInfo
   await new Promise((done) => closed.close(done))
   const nobody = `http://127.0.0.1:${port}`
-  await serving(`<img src="${nobody}/a.png">`, async (server, url) => {
+  await serving({ body: `<img src="${nobody}/a.png">` }, async (server, url) => {
     await assert.rejects(
       openLivePage(url, [...server.origins, nobody]),
       /got net::ERR_.* for .*a\.png/,
@@ -141,7 +137,7 @@ const stop = new AbortController()
 fetch('page.html', { signal: stop.signal }).catch(() => {})
 stop.abort()
 </script>`
-  await serving(body, async (server, url) => {
+  await serving({ body }, async (server, url) => {
     await assert.doesNotReject(openLivePage(url, server.origins))
   })
 })
@@ -149,7 +145,7 @@ stop.abort()
 // Unless it is told not to, Chrome asks a server of its maker about the fields of a served form.
 test('a live page with a form asks for nothing of its own', BROWSER_TEST, async () => {
   const form = '<form><input name="email" autocomplete="email"><input name="name"></form>'
-  await serving(form, async (server, url) => {
+  await serving({ body: form }, async (server, url) => {
     await assert.doesNotReject(openLivePage(url, server.origins))
   })
 })

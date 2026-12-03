@@ -3,6 +3,9 @@
 // each other: the sinkhole sees connections, the network events see requests that never connect, and
 // the policy issues name what the file's own policy blocked. Its debugger reports each script that
 // Chrome compiles, and a snapshot of the page holds what it shows.
+//
+// The watching of a page in that browser is here too: `watchPage` and `watchIsolated` also serve
+// the opening of live pages.
 import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -348,7 +351,7 @@ export interface CheckOptions {
 export interface IsolatedWatchOptions {
   /** The local servers the browser may reach, as `startSinkhole` takes them; none if left out. */
   localOrigins?: readonly string[]
-  /** How long the work with the browser may take, 60 seconds if left out. */
+  /** How long the work with the browser may take; `TIME_LIMIT_MS` if left out. */
   timeLimitMs?: number | undefined
   /** The folder that holds the browser's temporary profile. */
   tempRoot?: string | undefined
@@ -357,21 +360,21 @@ export interface IsolatedWatchOptions {
 }
 
 /**
- * Watches `url` in a new isolated browser behind a new sinkhole, and removes both. `refused` holds
- * the sinkhole's entry for each connection it did not pass on.
+ * Watches `url` in a new isolated browser behind a new sinkhole, and removes both. `notPassedOn`
+ * holds the sinkhole's entry for each connection it did not pass on.
  */
 export async function watchIsolated(
   url: string,
   { localOrigins, timeLimitMs = TIME_LIMIT_MS, tempRoot, listen }: IsolatedWatchOptions = {},
-): Promise<{ page: PageReport; refused: string[] }> {
+): Promise<{ page: PageReport; notPassedOn: string[] }> {
   const sinkhole = await startSinkhole(localOrigins)
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
     const page = await withIsolatedChrome(chromeOptions, (devTools) => {
       if (listen) devTools.listen(listen)
-      return watchPage(devTools, url, () => sinkhole.attempts().length)
+      return watchPage(devTools, url, () => sinkhole.notPassedOn().length)
     })
-    return { page, refused: sinkhole.attempts() }
+    return { page, notPassedOn: sinkhole.notPassedOn() }
   } finally {
     await sinkhole.close()
   }
@@ -382,9 +385,11 @@ async function checkInChrome(
   { secrets = [], timeLimitMs, tempRoot }: CheckOptions,
 ): Promise<Finding[]> {
   const url = pathToFileURL(file).href
-  const { page, refused } = await watchIsolated(url, { timeLimitMs, tempRoot })
-  const connectionFindings = refused.map((to) => browserFinding('sinkhole', `connection to ${to}`))
-  const connectionReadings = refused.map((to) => browserReading('sinkhole', to))
+  const { page, notPassedOn } = await watchIsolated(url, { timeLimitMs, tempRoot })
+  const connectionFindings = notPassedOn.map((to) =>
+    browserFinding('sinkhole', `connection to ${to}`),
+  )
+  const connectionReadings = notPassedOn.map((to) => browserReading('sinkhole', to))
   // Searched apart, so that a secret the page both shows and sends is reported as both.
   const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
     findSecrets(secrets, readings),

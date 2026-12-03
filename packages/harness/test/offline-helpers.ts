@@ -1,5 +1,6 @@
-// What the test files of the offline check share. Every remote host in their pages ends in
-// ".invalid", which never resolves, and the browser under test can connect only to the sinkhole.
+// What the test files of the offline check and of live pages share. Every remote host in their pages
+// ends in ".invalid", which never resolves. The browser under test can connect only to the sinkhole,
+// which passes on nothing but the local origins that a test of a live page names.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createSocket } from 'node:dgram'
