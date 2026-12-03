@@ -2,24 +2,14 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { type Finding, type FindingKind, scanFile } from '../src/scan.ts'
+import { frame, loadPlantedFaults, POSITIONS, shell } from '../src/planted.ts'
+import { type Finding, scanFile } from '../src/scan.ts'
 
 // Not a real credential: tests plant it and expect the scan to find it.
 const SECRETS = ['FAKE-SECRET-not-a-password']
 const files = new URL('../files/', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, files))
 const scan = (html: string) => scanFile(Buffer.from(html), SECRETS)
-
-const shell = (body: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`
-const attributeValue = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-const POSITIONS = {
-  'at the top': (fault: string) => shell(fault),
-  'in a frame': (fault: string) =>
-    shell(`<iframe sandbox="" srcdoc="${attributeValue(shell(fault))}"></iframe>`),
-  'in a shadow template': (fault: string) =>
-    shell(`<div><template shadowrootmode="open">${fault}</template></div>`),
-}
 
 function assertReason(found: Finding[], kind: string, detail: string): void {
   assert.ok(
@@ -59,17 +49,10 @@ test('every position is clean without a fault', () => {
   for (const plant of Object.values(POSITIONS)) assert.deepEqual(scan(plant('<p>text</p>')), [])
 })
 
-// Each entry of planted.json maps a fault's name to three strings: the kind of finding it must
-// cause, a part of that finding's detail, and the HTML that holds the fault.
-const planted: Record<string, [FindingKind, string, string]> = JSON.parse(
-  read('faulty/planted.json').toString(),
-)
-for (const [name, [kind, detail, fragment]] of Object.entries(planted)) {
+for (const { name, kind, detail, html } of await loadPlantedFaults()) {
   test(`finds a planted fault: ${name}`, () => {
-    // {A} stands for a long run of base64 letters.
-    const fault = fragment.replaceAll('{A}', 'A'.repeat(300))
     for (const [position, plant] of Object.entries(POSITIONS)) {
-      const found = scan(plant(fault))
+      const found = scan(plant(html))
       assertReason(found, kind, detail)
       if (position === 'in a frame' && kind !== 'secret')
         assert.ok(found.some((finding) => finding.where.includes('srcdoc')))
@@ -116,8 +99,7 @@ test('a tag or "<" that cannot be read is a finding', () => {
 
 test('frames nested too deeply are unreadable', () => {
   let nested = ''
-  for (let depth = 0; depth < 10; depth++)
-    nested = `<iframe sandbox="" srcdoc="${attributeValue(nested)}"></iframe>`
+  for (let depth = 0; depth < 10; depth++) nested = frame(nested)
   assertReason(scan(shell(nested)), 'unreadable', 'nested too deeply')
 })
 
@@ -161,7 +143,6 @@ test('a secret encoded more often than the scan decodes is not passed', () => {
 
 const LOOKUPS_OFF = '<meta http-equiv="x-dns-prefetch-control" content="off">'
 const withHead = (head: string, body: string) => shell(body).replace('</head>', `${head}</head>`)
-const frame = (inner: string) => `<iframe sandbox="" srcdoc="${attributeValue(inner)}"></iframe>`
 
 test('a frame may not use a bare fragment in an address attribute', () => {
   const link = (address: string) => `<p id="t"><a href="${address}">x</a></p>`
