@@ -34,7 +34,7 @@ Add the checks that keep packages small, one-directional and license-clean.
 | `knip.json` | (new) |
 | `scripts/check-licenses.mjs` | (new) reads `pnpm licenses list --json` |
 | `scripts/license-exceptions.json` | (new, empty) each entry needs the owner's quoted yes, a reason and a review date |
-| `scripts/check-package-direction.mjs` | (new) each package may depend only on the packages listed under Needs in plan section 6; unlisted packages fail |
+| `scripts/check-package-direction.mjs` | (new) each package may depend only on the packages listed under Needs in plan section 6; the private `harness` may depend on any workspace package and none may depend on it; other unlisted packages fail |
 | `scripts/test/check-licenses.test.mjs, check-package-direction.test.mjs` | (new) |
 | `Makefile` | add all four to `check-code` |
 

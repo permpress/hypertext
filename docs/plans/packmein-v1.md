@@ -270,7 +270,7 @@ Until legal advice exists, real-page runs load public pages live, keep only addr
 | Step | Work | Needs | Gate | Rough size, pull requests |
 |---|---|---|---|---|
 | Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
-| Harness | Stack setup, fixtures, offline checks | E1 (done) | Section 7.1 holds | 4 to 5 |
+| Harness | Stack setup, fixtures, offline checks | E1 (done) | Section 7.1 holds | 9 |
 | In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
 | Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; stated page sizes verified in Chrome; 60% of real pages pass | 6 to 9 |
 | Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
