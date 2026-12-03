@@ -4,15 +4,18 @@
 
 | Command | What it runs |
 |---|---|
+| `make install` | `pnpm install --frozen-lockfile` |
 | `make check` | `check-docs` + `check-code` |
 | `make check-docs` | `scripts/check-todos.mjs` (board consistency), `scripts/check-doc-indexes.mjs` (every doc is indexed), `scripts/check-fact-log.mjs` (fact-check logs are well formed) |
-| `make check-code` | **Stub** until the stack is decided. Will hold typecheck, lint, duplication (`.jscpd.json` is ready: `npx jscpd .`) and dead-code checks |
-| `make test` | The repo script tests in `scripts/test/`. There are no engine tests yet |
-| `make fmt` | **Stub** |
+| `make check-code` | Typechecks, builds and imports every package; then Biome lint, format and size limits, warnings included; then rejects reference directives in `core` |
+| `make test` | The script tests in `scripts/test/`, then package tests on Node and on Bun |
+| `make fmt` | Biome formatting and safe lint fixes |
 | `make todos` | Prints the derived todo board |
-| `make doctor` | Verifies required tools are installed |
-| `make ci` | `check` + `test`: everything CI runs |
+| `make doctor` | Verifies Node, pnpm and Bun against the pinned versions, and that `git` and `gh` exist |
+| `make ci` | `install` + `check` + `test`: everything CI runs |
+
+`pnpm --filter @packmein/core build` emits a package's JavaScript and type declarations.
 
 ## Pin tool versions in one place
 
-Pin runtimes and package managers in a file CI also reads (`.nvmrc`, `rust-toolchain.toml`, `packageManager` in `package.json`), and have `make doctor` verify them.
+`.nvmrc` holds the oldest Node major, `.bun-version` the Bun version, and `packageManager` in `package.json` the pnpm version. CI reads all three. Dependencies are exact, and `pnpm-workspace.yaml` refuses versions younger than seven days.

@@ -5,9 +5,12 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     commit-message: { prefix: ci }
-  # Add your ecosystem (npm, cargo, pip, ...) and keep the same cooldown as your package manager's minimum release age.
-  # - package-ecosystem: npm
-  #   directory: /
-  #   schedule: { interval: weekly }
-  #   cooldown: { default-days: 7 }
-  #   commit-message: { prefix: build }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: build }
+    # Node types follow the oldest supported Node, set in .nvmrc.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

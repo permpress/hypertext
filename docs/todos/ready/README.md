@@ -4,7 +4,6 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 
 | Todo | What it delivers |
 |---|---|
-| [B1](B1-workspace-and-core.md) | pnpm workspace, core package, code checks |
 | [B2](B2-dependency-gates.md) | Unused-code, duplication, license and direction gates |
 | [B3](B3-fixture-server.md) | Two-origin fixture server |
 | [B4](B4-offline-checks.md) | Offline request, script and secret checks |

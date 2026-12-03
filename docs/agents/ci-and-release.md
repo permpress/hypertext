@@ -3,6 +3,7 @@
 ## Principles
 
 - CI calls the same `make` targets developers run.
+- The `code` job installs pnpm, Node and Bun at the pinned versions (see [commands](commands.md)), then runs `make install`, `make check-code` and `make test`.
 - **One aggregate gate job** (`gate`) is the only required status check in branch protection. Individual jobs can then change without editing the protection rule.
 - Force pushes to `main` are disabled in branch protection, with an empty bypass list (owner, 2026-12-03: "let's remove this force push").
 - Permissions default to `contents: read`; a job asks for more only when it needs it.
@@ -14,7 +15,7 @@
 ## Supply chain
 
 - Pin actions: `gh actions-lock` records each tag's commit in `.github/workflows/actions.lock`. No CI job verifies it yet.
-- Dependabot weekly with a cooldown, and the same minimum release age in your package manager.
+- Dependabot runs weekly for actions and npm with a seven-day cooldown, and `pnpm-workspace.yaml` sets the same minimum release age. It skips major updates of `@types/node`.
 - Every audit or licence ignore carries a reason and a review date.
 - Workflows that handle untrusted PR code use `pull_request_target` only to read, never to run PR code; pass PR fields through `env:`, never `${{ }}` inside `run:`.
 - Build with no secrets; deploy from `main` with the secrets.
