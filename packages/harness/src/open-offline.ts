@@ -187,9 +187,12 @@ async function readLeftOutBodies(
   return { findings, sent: bodies }
 }
 
+const backToFront = (text: string): string => [...text].reverse().join('')
+
 /**
  * Every string the snapshot holds, attributes and the values of inputs included, and the text of
- * each document joined, so that tags in the middle of a word do not hide it.
+ * each document joined, so that tags in the middle of a word do not hide it. Each joined text is
+ * also read from its end, as a bidirectional override or a reversed row shows it.
  */
 function pageReadings({ documents, strings }: Snapshot): Reading[] {
   // An index of -1 stands for no text.
@@ -199,7 +202,7 @@ function pageReadings({ documents, strings }: Snapshot): Reading[] {
     // Only the laid-out text holds what CSS adds.
     join(layout.text),
   ])
-  return [...strings, ...documentTexts].map((text) => ({
+  return [...strings, ...documentTexts, ...documentTexts.map(backToFront)].map((text) => ({
     where: 'browser page' satisfies BrowserSignal,
     text,
   }))

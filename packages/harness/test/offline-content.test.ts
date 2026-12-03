@@ -66,6 +66,7 @@ test("the scripts of Chrome's own error page are not the file's", BROWSER_TEST, 
 
 const searched = (html: string) => check(html, { secrets: SECRETS })
 // None of these writes the secret where the static scan can read it whole.
+const BACK_TO_FRONT = [...PLANTED_SECRET].reverse().join('')
 const SHOWN_SECRETS = {
   'in content that CSS puts together':
     '<style>p{--a:"FAKE-SECRET"}p::before{content:var(--a) "-not-a-password"}</style><p></p>',
@@ -77,6 +78,8 @@ const SHOWN_SECRETS = {
     '<style>p::before{content:"FAKE-SECRET" var(--b)}p{--b:"-not-a-password"}</style><p></p>',
   ),
   'in a frame': `<iframe sandbox="" srcdoc="<style>p{--a:'FAKE-SECRET'}p::before{content:var(--a) '-not-a-password'}</style><p></p>"></iframe>`,
+  'written back to front under a bidirectional override': `<bdo dir="rtl">${BACK_TO_FRONT}</bdo>`,
+  'in letters that a reversed row puts in order': `<div style="display: flex; flex-direction: row-reverse">${[...BACK_TO_FRONT].map((letter) => `<span>${letter}</span>`).join('')}</div>`,
 }
 
 for (const [place, html] of Object.entries(SHOWN_SECRETS)) {
