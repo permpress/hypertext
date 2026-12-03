@@ -35,13 +35,18 @@ Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, 
 - Docs change in the same PR as the code.
 - Claim a todo by opening the PR at once, with a first commit that moves the todo to `ongoing/` marked `[skip ci]`.
 
-## Review
+## Every PR gets two code reviews and a writing review
 
-1. `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments.
-2. Fix findings in new commits; each message lists the findings it fixes. A regression test for a finding should fail on the pre-fix code.
-3. More than 6 confirmed findings: run a second, lower-effort review. A finding shown false does not count.
-4. Prose changes: `/writing-review` after the code is final. If a prose fix changed code, run one more low review, then stop; further findings go in the PR description as follow-ups.
-5. Reviewer order: correctness and safety, API surface, boundaries, tests, then docs and style. Leave to tools what a tool can enforce.
+Draft all prose with the `/writing` skill, including PR descriptions and text a program shows to people. Then review the PR in this order:
+
+1. Run `/code-review high <PR#>` with its reviewers on Opus. Leave out `--comment`, so findings stay out of PR comments.
+2. Fix the findings in new commits; each message lists the findings it fixes. A regression test for a finding should fail on the code before the fix.
+3. Run a second `/code-review` after the fixes. Use `medium` if the first review confirmed more than 7 findings, otherwise `low`. A finding shown false does not count.
+4. Run `/writing-review` on any copy the PR adds or changes, after the code is final. If a writing fix changed code, run one more `low` code review, then stop and list further findings in the PR description as follow-ups.
+
+Reviewers look at correctness and safety first, then API surface, boundaries, tests, and last docs and style. Leave to tools what a tool can enforce.
+
+The owner set these rules on 2026-12-03: "we'll make sure to user /writing for writing and add an additional review /writing-review for any copy add this in addition to the /code-review process that we have - one high (on opus), followed by one medium if there are more than 7 issues or low if there are less than 7 issues". Our reading: exactly 7 findings call for `low`, and "issues" means confirmed findings.
 
 ## Squash-merge with an explicit body
 
