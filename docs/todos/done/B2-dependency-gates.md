@@ -92,4 +92,4 @@ The list of allowed licenses is the owner's; do not widen it without a yes.
 - **Departure from the todo:** development tools from outside the workspace are not held to the plan's table. Dependencies must be exact versions or `workspace:*`, so no alias or link can disguise one.
 - **Added after review:** the license check reads every workspace package and each manifest's declared license. Exceptions name a version, expire within a year, and fail when unused. Knip lists the real script entries.
 - **Tried by hand:** an unused file and a duplicated function each failed the gate. License and direction faults are planted in the script tests.
-- **Still open:** the license check sees only packages installed for the running platform, so binaries for other platforms go unread. Import cycles and relative imports across packages are left to review.
+- **Still open:** the license check sees only packages installed for the running platform, so binaries for other platforms go unread. An exception for one platform's binary would fail as unused on the others. Import cycles and relative imports across packages are left to review.
