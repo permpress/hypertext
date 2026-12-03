@@ -22,7 +22,7 @@ The offline tests start the Google Chrome found at its usual macOS or Linux path
 
 ## Node runs the browser tests, and Bun runs one of them
 
-Node runs the test files in parallel, so several browsers run at once. Bun skips the tests that start Chrome, except one in `chrome.test.ts` for starting the browser, its pipes and its clean up. With every test on both runtimes, the package tests took about as long on Bun as on Node, six minutes or more each. A new test that starts Chrome takes the `BROWSER_TEST` options from `offline-helpers.ts`.
+Node runs the test files in parallel, so several browsers run at once. Bun skips the tests that start Chrome, except one in `chrome.test.ts` for starting the browser, its pipes and its clean up. As of December 2026, with every test on both runtimes, the package tests took about as long on Bun as on Node: six minutes or more each on macOS. A new test that starts Chrome takes the `BROWSER_TEST` options from `offline-helpers.ts`.
 
 ## Draw fixture images and fonts with code
 
