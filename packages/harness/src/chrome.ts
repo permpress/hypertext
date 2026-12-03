@@ -30,10 +30,11 @@ const PREFERENCES = {
 }
 
 // Chrome connects to Google on its own, even on an empty page. These features and switches stop
-// that, so that every connection left is one the opened file caused. Each one, removed alone,
-// brought a connection back in Chrome 158.
+// that, so that every connection left is one the opened page caused. Each one, removed alone,
+// brought a connection back in Chrome 158, the autofill one on a served page that has a form.
 const OWN_TRAFFIC_FEATURES = [
   'AimEnabled',
+  'AutofillServerCommunication',
   'NetworkTimeServiceQuerying',
   'OptimizationHints',
   'PreconnectToSearch',
