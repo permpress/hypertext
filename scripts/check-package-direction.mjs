@@ -17,10 +17,24 @@ export const NEEDS = {
 }
 const HARNESS = '@packmein/harness'
 const RUNTIME = ['dependencies', 'peerDependencies', 'optionalDependencies']
+const FIELDS = [...RUNTIME, 'devDependencies']
+// An alias, a link or a file path can put another package behind an allowed name.
+const PLAIN = /^(workspace:\*|\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$/
+
+function disguised(manifest, names) {
+  return FIELDS.flatMap((field) => Object.entries(manifest[field] ?? {}))
+    .filter(([name, spec]) => !PLAIN.test(spec) || names.has(name) !== (spec === 'workspace:*'))
+    .map(
+      ([name, spec]) =>
+        `${manifest.name}: ${name} must be an exact version or workspace:*, not ${spec}`,
+    )
+}
 
 export function problems(packages) {
+  if (!packages.length) return ['no packages were found, so nothing was checked']
   const names = new Set(packages.map(({ manifest }) => manifest.name))
-  return packages.flatMap(({ directory, manifest }) => {
+  const spelled = packages.flatMap(({ manifest }) => disguised(manifest, names))
+  const directed = packages.flatMap(({ directory, manifest }) => {
     const expected = `@packmein/${directory}`
     if (manifest.name !== expected) return [`packages/${directory}: name must be ${expected}`]
     if (directory === 'harness')
@@ -36,6 +50,7 @@ export function problems(packages) {
       .filter((name) => !needs.includes(name))
       .map((name) => `${expected}: may not depend on ${name}`)
   })
+  return [...spelled, ...directed]
 }
 
 export function readPackages(root) {

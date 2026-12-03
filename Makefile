@@ -15,7 +15,7 @@ check-docs: ## Todo board, doc index, and fact-check log checks (no network, no 
 	node scripts/check-doc-indexes.mjs
 	node scripts/check-fact-log.mjs
 
-check-code: ## Typecheck, build and import every package; lint, format and reference checks
+check-code: ## Typecheck and build packages; lint, unused code, duplication, dependency and license checks
 	pnpm run check-code
 
 fmt: ## Format and apply safe lint fixes

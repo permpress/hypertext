@@ -2,6 +2,7 @@
 // Every installed dependency, development ones included, must carry a license the owner allows.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ALLOWED = new Set([
@@ -29,7 +30,11 @@ export function allows(expression) {
       return inner
     }
     if (token === undefined || [')', 'AND', 'OR', 'WITH'].includes(token)) readable = false
-    return ALLOWED.has(token)
+    // A license with an added exception is a different license, which the list does not name.
+    if (tokens[at] !== 'WITH') return ALLOWED.has(token)
+    if (tokens[++at] === undefined) readable = false
+    at++
+    return false
   }
   const both = () => {
     let result = atom()
@@ -57,40 +62,61 @@ const isDate = (value) =>
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).toISOString().startsWith(value)
 
-function exceptionProblems(exception, today) {
-  const name = exception.package ?? '(unnamed)'
-  const missing = ['package', 'license', 'ownerYes', 'reason', 'reviewBy'].filter(
+const yearAfter = (day) => `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`
+
+function exceptionProblem(exception, today) {
+  const missing = ['package', 'version', 'license', 'ownerYes', 'reason', 'reviewBy'].filter(
     (field) => !filled(exception[field]),
   )
-  if (missing.length) return [`exception for ${name}: missing ${missing.join(', ')}`]
-  if (!isDate(exception.reviewBy)) return [`exception for ${name}: reviewBy is not a date`]
-  if (exception.reviewBy < today) return [`exception for ${name}: review date has passed`]
-  return []
+  if (missing.length) return `missing ${missing.join(', ')}`
+  if (!isDate(exception.reviewBy)) return 'reviewBy is not a date'
+  if (exception.reviewBy < today) return 'review date has passed'
+  if (exception.reviewBy > yearAfter(today)) return 'review date is more than a year away'
+  return null
 }
 
-export function problems({ listing, exceptions, today }) {
-  const list = exceptions.flatMap((exception) => exceptionProblems(exception, today))
-  const valid = exceptions.filter((exception) => !exceptionProblems(exception, today).length)
-  const packages = Object.values(listing).flat()
-  if (!packages.length) list.push('no dependencies were listed, so nothing was checked')
-  for (const { name, license } of packages) {
-    if (allows(license)) continue
-    if (valid.some((exception) => exception.package === name && exception.license === license))
-      continue
-    list.push(`${name}: license ${license || '(none)'} is not allowed`)
+const covers = (exception, { name, version, license }) =>
+  exception.package === name && exception.version === version && exception.license === license
+
+// `installed` holds one entry for each installed version, with the license its manifest declares.
+export function problems({ installed, exceptions, today }) {
+  const list = []
+  const valid = []
+  for (const exception of exceptions) {
+    const problem = exceptionProblem(exception, today)
+    if (problem) list.push(`exception for ${exception.package ?? '(unnamed)'}: ${problem}`)
+    else if (installed.some((entry) => covers(exception, entry))) valid.push(exception)
+    else list.push(`exception for ${exception.package}: nothing installed matches it, so remove it`)
+  }
+  if (!installed.length) list.push('no dependencies were listed, so nothing was checked')
+  for (const entry of installed) {
+    if (allows(entry.license) || valid.some((exception) => covers(exception, entry))) continue
+    list.push(`${entry.name}@${entry.version}: license ${entry.license} is not allowed`)
   }
   return list
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = fileURLToPath(new URL('..', import.meta.url))
-  const output = execFileSync('pnpm', ['licenses', 'list', '--json'], {
+// pnpm guesses a license from a LICENSE file when a manifest declares none, so read the manifest.
+export function declared(path) {
+  const { version, license } = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'))
+  return { version, license: typeof license === 'string' && license.trim() ? license : '(none)' }
+}
+
+export function installedPackages(root) {
+  // Without --recursive, pnpm lists the root package's dependencies only.
+  const output = execFileSync('pnpm', ['--recursive', 'licenses', 'list', '--json'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
   })
+  return Object.values(JSON.parse(output))
+    .flat()
+    .flatMap(({ name, paths }) => paths.map((path) => ({ name, ...declared(path) })))
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = problems({
-    listing: JSON.parse(output),
+    installed: installedPackages(fileURLToPath(new URL('..', import.meta.url))),
     exceptions: JSON.parse(readFileSync(new URL('license-exceptions.json', import.meta.url))),
     today: new Date().toISOString().slice(0, 10),
   })

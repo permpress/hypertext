@@ -38,3 +38,19 @@ test('a package outside the plan, or misnamed, fails', () => {
   assert.equal(problems([pack('extra')]).length, 1)
   assert.equal(problems([{ directory: 'core', manifest: { name: 'core' } }]).length, 1)
 })
+
+test('an alias, a link or a range cannot stand in for an allowed dependency', () => {
+  const disguises = [
+    { devDependencies: { b: 'workspace:@packmein/browser@*' } },
+    { devDependencies: { b: 'link:../browser' } },
+    { dependencies: { 'css-tree': 'npm:express@5.0.0' } },
+    { dependencies: { 'css-tree': '^3.0.0' } },
+    { devDependencies: { '@packmein/missing': 'workspace:*' } },
+  ]
+  for (const fields of disguises)
+    assert.ok(problems([pack('core', fields), pack('browser')]).length, JSON.stringify(fields))
+})
+
+test('finding no packages is a failure', () => {
+  assert.equal(problems([]).length, 1)
+})

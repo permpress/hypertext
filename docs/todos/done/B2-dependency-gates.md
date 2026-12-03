@@ -81,14 +81,15 @@ The list of allowed licenses is the owner's; do not widen it without a yes.
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] `/writing-review` run on any prose
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record (2026-12-03)
 
 - **Built:** knip 6.48.0, jscpd 5.4.3, `scripts/check-licenses.mjs` and `scripts/check-package-direction.mjs`, all part of `make check-code`.
-- **Beyond the todo:** the direction check also rejects runtime dependencies the plan's table does not list, and package names that differ from their folder.
+- **Departure from the todo:** development tools from outside the workspace are not held to the plan's table. Dependencies must be exact versions or `workspace:*`, so no alias or link can disguise one.
+- **Added after review:** the license check reads every workspace package and each manifest's declared license. Exceptions name a version, expire within a year, and fail when unused. Knip lists the real script entries.
 - **Tried by hand:** an unused file and a duplicated function each failed the gate. License and direction faults are planted in the script tests.
-- **Still open:** the license check sees only the packages installed for the running platform. Import cycles and relative imports across packages are left to review.
+- **Still open:** the license check sees only packages installed for the running platform, so binaries for other platforms go unread. Import cycles and relative imports across packages are left to review.
