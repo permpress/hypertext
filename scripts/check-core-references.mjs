@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 // A reference directive pulls Node or browser types into a file, past the compiler settings
 // that keep core runnable anywhere.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { filesUnder } from './list-files.mjs'
 
 const DIRECTIVE = /^\s*\/\/\/\s*<reference\s/m
 
 export function offenders(directory) {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => DIRECTIVE.test(readFileSync(path, 'utf8')))
-    .map((path) => relative(directory, path))
+  return filesUnder(directory)
+    .filter((path) => DIRECTIVE.test(readFileSync(join(directory, path), 'utf8')))
     .sort()
 }
 

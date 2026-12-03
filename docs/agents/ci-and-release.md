@@ -22,11 +22,28 @@
 
 ## Releases
 
-Nothing is released yet.
+Nothing is released yet. The owner publishes each package by hand once, following the [first publish guide](../guides/first-publish.md).
 
 - The owner's words, given without a question from us (2026-12-03): "We'll also set up the releases to be automatic when we get to that stage".
 - Our reading (the owner may correct it): releases become automatic once the project starts releasing, and nothing is built before then.
 - Asked whether releases may wait for a person's approval, as staged publishing does, the owner answered (2026-12-03): "the pipeline will perform releases".
 - Our reading (the owner may correct it): CI publishes each release with nobody approving it. The plan therefore drops staged publishing. A bad version cannot be replaced under the same number, so the release checks must be able to stop it.
+- Asked whether the `@packmein` npm scope is theirs, the owner answered (2026-12-03): "yes, packmein is mine. we'll need to set up the packages".
+- Our reading (the owner may correct it): the owner holds the scope and does everything that needs the npm account. Agents make each existing package ready to publish. A planned package is still created only when its step starts, with no placeholder.
 
 Suggested for then: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
+
+## `make check-code` checks what each package would publish
+
+`scripts/check-publishable.mjs` lists the publishable packages and packs each one without uploading it. A tarball must hold the manifest, README, license, sources and built files, and nothing else. The sources ship because the source maps point at them. Every other manifest must stay private.
+
+A source under `src/` counts as test code, and fails the check if packed, when its path matches one of these, in any letter case:
+
+- A file name before `.ts`, or a folder name, is one of `test`, `tests`, `testing`, `spec`, `specs`, `bench`, `benchmark`, `benchmarks`, `fixture`, `fixtures`, `mock` or `mocks`.
+- A file name before `.ts`, or a folder name, ends in one of those words after `.`, `_` or `-`, as in `page_spec.ts` or `page.fixture.ts`.
+- A file or folder name starts with `test.`, `test_` or `test-`.
+- A folder name starts and ends with two underscores, as in `__mocks__/`.
+
+A real source may therefore not be named these ways: `openapi-spec.ts` fails too. Matching names is the limit of the check. `helpers.ts` or `pageTest.ts` passes, so keep test code out of `src/`.
+
+A pull request that changes anything under `packages/` runs the code checks, Markdown included, because READMEs and sources ship.

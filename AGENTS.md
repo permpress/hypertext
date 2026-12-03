@@ -36,7 +36,7 @@ docs/                               everything written down; every folder has a 
   agents/ decisions/ plans/ todos/{ready,ongoing,done}/ bugs/
   research/ guidelines/ standards/ guides/ reference/
 packages/                           one folder per package (src/ and test/)
-scripts/                            repo tooling (docs, toolchain and dependency checks, worktree helpers)
+scripts/                            repo tooling (docs, toolchain, dependency and package checks, worktree helpers)
 .github/                            workflows, dependabot, PR and issue templates
 ```
 

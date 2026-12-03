@@ -1,8 +1,10 @@
 {
   "name": "@packmein/core",
-  "version": "0.0.0",
-  "description": "Shared types and the packer for packmein",
+  "version": "0.0.1",
+  "description": "Error types for packmein, which does not save web pages yet",
   "license": "MIT",
+  "homepage": "https://github.com/permpress/packmein/tree/main/packages/core#readme",
+  "bugs": "https://github.com/permpress/packmein/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/permpress/packmein.git",
@@ -28,5 +30,8 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

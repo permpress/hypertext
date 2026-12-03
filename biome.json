@@ -4,8 +4,9 @@
     "includes": [
       "*.json",
       "packages/**",
-      "scripts/check-{core-references,licenses,package-direction,toolchain}.mjs",
-      "scripts/test/check-{core-references,licenses,package-direction,toolchain}.test.mjs",
+      "scripts/check-{core-references,licenses,package-direction,publishable,toolchain}.mjs",
+      "scripts/{list-files,read-packages}.mjs",
+      "scripts/test/check-{ci-changes,core-references,licenses,package-direction,publishable,toolchain}.test.mjs",
       "scripts/license-exceptions.json",
       "!**/dist",
       "!packages/harness/files"
