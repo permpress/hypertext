@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -59,10 +59,38 @@ test('a test file, helper or fixture among the sources may not be packed', () =>
     '__mocks__/page.ts',
     'fixtures/page.ts',
     'test/page.ts',
+    'test.ts',
+    'testing.ts',
+    'fixtures.ts',
+    'page_test.ts',
+    'page_spec.ts',
+    'page-bench.ts',
+    'page.fixture.ts',
+    'page.mock.ts',
+    'test_helpers.ts',
+    'test.helpers.ts',
+    'Test-helpers.ts',
+    'page.Test.ts',
+    'spec/page.ts',
+    'testing/page.ts',
+    'bench/load.ts',
+    'benchmarks/load.ts',
+    'mocks/page.ts',
+    'Fixtures/page.ts',
+    'page_fixtures/page.ts',
   ]
   for (const stray of strays) {
     const found = check({ sources: ['index.ts', stray], packed: [...packed, `src/${stray}`] })
     assert.deepEqual(found, [`@packmein/core: should not be packed: src/${stray}`])
+  }
+})
+
+test('a name that only contains one of those words still ships', () => {
+  const names = ['latest', 'contest/page', 'inspect', 'testimony', 'pageTest', 'mockingbird']
+  for (const name of names) {
+    const files = [`src/${name}.ts`, `dist/${name}.js`, `dist/${name}.js.map`, `dist/${name}.d.ts`]
+    const found = check({ sources: ['index.ts', `${name}.ts`], packed: [...packed, ...files] })
+    assert.deepEqual(found, [], name)
   }
 })
 
@@ -116,7 +144,10 @@ test('a publishable package that was not found is a failure', () => {
 test('what a prepack script prints does not break the file list', () => {
   const directory = mkdtempSync(join(tmpdir(), 'noisy-pack-'))
   const prepack = `node -e "console.log('built'); console.log('{ done }')"`
-  const noisy = { name: 'noisy', version: '1.0.0', scripts: { prepack } }
+  // Without the workspace's pnpm version, Corepack under an empty home would download another.
+  const workspace = readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  const { packageManager } = JSON.parse(workspace)
+  const noisy = { name: 'noisy', version: '1.0.0', packageManager, scripts: { prepack } }
   try {
     writeFileSync(join(directory, 'package.json'), JSON.stringify(noisy))
     assert.deepEqual(dryRunPack(directory), ['package.json'])

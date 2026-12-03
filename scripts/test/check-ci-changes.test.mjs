@@ -85,3 +85,12 @@ test('editing, deleting or moving away a package README runs the code checks', (
   for (const [name, change] of Object.entries(changes))
     assert.equal(runsCodeChecks(change), true, name)
 })
+
+test('a change under packages/ that looks like a document runs the code checks', () => {
+  const changes = {
+    'a note among the sources': ({ write }) => write('packages/core/src/notes.md'),
+    'a note beside the manifest': ({ write }) => write('packages/core/CHANGELOG.md'),
+  }
+  for (const [name, change] of Object.entries(changes))
+    assert.equal(runsCodeChecks(change), true, name)
+})

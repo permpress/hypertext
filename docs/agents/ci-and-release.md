@@ -37,4 +37,13 @@ Suggested for then: a changelog entry for each user-visible change, publishing t
 
 `scripts/check-publishable.mjs` lists the publishable packages and packs each one without uploading it. A tarball must hold the manifest, README, license, sources and built files, and nothing else. The sources ship because the source maps point at them. Every other manifest must stay private.
 
-A source named like a test, test helper, benchmark or fixture fails the check if packed. A helper with any other name passes, so keep test code out of `src/`. A pull request that changes a package README runs the code checks, because the README ships.
+A source under `src/` counts as test code, and fails the check if packed, when its path matches one of these, in any letter case:
+
+- A file name before `.ts`, or a folder name, is one of `test`, `tests`, `testing`, `spec`, `specs`, `bench`, `benchmark`, `benchmarks`, `fixture`, `fixtures`, `mock` or `mocks`.
+- Such a name ends in one of those words after `.`, `_` or `-`, as in `page_spec.ts` or `page.fixture.ts`.
+- A file or folder name starts with `test.`, `test_` or `test-`.
+- A folder name starts and ends with two underscores, as in `__mocks__/`.
+
+A real source may therefore not be named these ways: `openapi-spec.ts` fails too. Matching names is the limit of the check. `helpers.ts` or `pageTest.ts` passes, so keep test code out of `src/`.
+
+A pull request that changes anything under `packages/` runs the code checks, Markdown included, because READMEs and sources ship.

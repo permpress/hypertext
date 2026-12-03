@@ -15,17 +15,19 @@ const PUBLISHABLE = ['core']
 const REPOSITORY_URL = 'git+https://github.com/permpress/packmein.git'
 // A .ts source that is not a declaration file, which compiles to nothing.
 const SOURCE = /(?<!\.d)\.ts$/
-// The compiler builds test code too, so the names below mark what may not ship.
-// Such as page.test.ts, page.spec.ts or load.bench.ts.
-const TEST_FILE = /\.(test|spec|bench)\.ts$/
-// Any file or folder whose name starts with test-, such as test-helpers.ts or test-data/page.ts.
-// A real source may therefore not be named this way.
-const TEST_PREFIX = /(^|\/)test-/
-// Such as test/page.ts, fixtures/page.ts or __mocks__/page.ts.
-const TEST_FOLDER = /(^|\/)(tests?|fixtures|__[^/]+__)\//
+// The compiler builds test code too, so names mark what may not ship, in any letter case.
+// A real source may therefore not be named these ways.
+const TEST_WORD = '(tests?|testing|specs?|bench|benchmarks?|fixtures?|mocks?)'
+// A file or folder named with one of those words, alone or last after a dot, underscore or
+// hyphen, such as test.ts, page_spec.ts, page.fixture.ts or bench/load.ts.
+const ENDS_IN_TEST_WORD = new RegExp(`(^|[/._-])${TEST_WORD}(\\.ts$|/)`, 'i')
+// Such as test-helpers.ts, test_data/page.ts or Test.helpers.ts.
+const TEST_PREFIX = /(^|\/)test[._-]/i
+// Such as __mocks__/page.ts or __snapshots__/page.ts.
+const UNDERSCORED_FOLDER = /(^|\/)__[^/]+__\//
 
 const isTestCode = (source) =>
-  [TEST_FILE, TEST_PREFIX, TEST_FOLDER].some((pattern) => pattern.test(source))
+  [ENDS_IN_TEST_WORD, TEST_PREFIX, UNDERSCORED_FOLDER].some((pattern) => pattern.test(source))
 
 // Everything a tarball must hold, and all it may hold: anything else packed is a fault, so test
 // code and .d.ts, .mts and .cts files under src/ fail. The sources ship beside the build,
