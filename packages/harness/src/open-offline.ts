@@ -13,6 +13,7 @@ import {
   type FindingKind,
   findSecrets,
   type Reading,
+  refuseEmptySecret,
   scanFile,
   shortAddress,
 } from './scan.ts'
@@ -297,11 +298,12 @@ async function openInChrome(
  * blocks, each script Chrome compiles, and each secret in what the page shows or sends. The browser
  * run ends after a quiet second that follows the load event. It does not observe name lookups, and
  * misses what waits for a click, a scroll or a longer delay, so an empty list does not show that a
- * file is inert. Throws when `path` is not a regular file or cannot be opened, the browser or its
- * page fails, or the page does not load and fall quiet within the time limit. See
+ * file is inert. Throws when a secret is empty, `path` is not a regular file or cannot be opened,
+ * the browser or its page fails, or the page does not load and fall quiet within the time limit. See
  * `withIsolatedChrome` for what that limit covers.
  */
 export async function checkOffline(path: string, options: CheckOptions = {}): Promise<Finding[]> {
+  refuseEmptySecret(options.secrets ?? [])
   const file = resolve(path)
   // Chrome would list a folder, load nothing, and so pass it.
   if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)

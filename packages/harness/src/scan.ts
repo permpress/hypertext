@@ -552,13 +552,17 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
 const holds = (text: string, secret: string): boolean =>
   text.includes(secret) || text.replaceAll('+', ' ').includes(secret)
 
+export function refuseEmptySecret(secrets: readonly string[]): void {
+  if (secrets.includes('')) throw new Error('an empty secret would match every file')
+}
+
 /**
  * Reports which of the secrets a reading holds, as written or percent-encoded, each once and at the
  * first reading that holds it. A reading encoded more often than the search decodes is reported as
  * unreadable. Throws on an empty secret.
  */
 export function findSecrets(secrets: readonly string[], readings: readonly Reading[]): Finding[] {
-  if (secrets.includes('')) throw new Error('an empty secret would match every file')
+  refuseEmptySecret(secrets)
   if (secrets.length === 0) return []
   const findings: Finding[] = []
   const found = new Map<string, string>()

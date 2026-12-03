@@ -1,6 +1,7 @@
 // Every remote host here ends in ".invalid", which never resolves, and the browser under test can
 // connect only to the sinkhole.
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { PLANTED_SECRET, shadowTemplate } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
@@ -14,7 +15,7 @@ import {
   scratchPages,
 } from './offline-helpers.ts'
 
-const { check } = scratchPages()
+const { folder: scratch, check } = scratchPages()
 
 const REFRESH = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
 
@@ -104,6 +105,8 @@ for (const [place, html] of Object.entries(REQUESTED_SECRETS)) {
   })
 }
 
-test('an empty secret is refused', BROWSER_TEST, async () => {
-  await assert.rejects(check(page(''), { secrets: [''] }), /empty secret/)
+test('an empty secret is refused before a browser starts', async () => {
+  // A browser started under a folder that is not there would fail first, with another error.
+  const options = { secrets: [''], tempRoot: join(scratch(), 'absent') }
+  await assert.rejects(check(page(''), options), /empty secret/)
 })
