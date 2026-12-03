@@ -1,0 +1,10 @@
+{"direction":"receive","mib":1,"ok":true,"ms":150}
+{"direction":"receive","mib":10,"ok":true,"ms":594}
+{"direction":"receive","mib":20,"ok":true,"ms":1789}
+{"direction":"receive","mib":31,"ok":true,"ms":1550}
+{"direction":"receive","mib":33,"ok":false,"error":"CDP message exceeds 32 MiB limit","closed":null,"ms":1136}
+{"direction":"receive","mib":40,"ok":false,"error":"CDP message exceeds 32 MiB limit","closed":null,"ms":1569}
+{"direction":"receive","mib":64,"ok":false,"error":"CDP message exceeds 32 MiB limit","closed":null,"ms":2171}
+{"direction":"send","mib":10,"ok":true,"ms":2803}
+{"direction":"send","mib":31,"ok":true,"ms":20336}
+{"direction":"send","mib":33,"ok":false,"error":"timeout","closed":null,"ms":40051}
