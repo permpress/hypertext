@@ -40,7 +40,7 @@ Add script runs and planted secrets to the offline browser run, join it with the
 ## Steps
 
 - [ ] Combine the findings of `scanFile` with those of the browser run.
-- [ ] Report script that Chrome runs or that the file's policy blocks.
+- [ ] Report script that Chrome runs; script that the file's policy blocks is already reported.
 - [ ] Search what the browser shows and requests for the planted secrets.
 - [ ] Open each fault in `files/faulty/planted.json` in the three positions that `scan.test.ts` builds; move that builder into `src/`.
 
@@ -51,7 +51,9 @@ Add script runs and planted secrets to the offline browser run, join it with the
 | Script, event handler or `javascript:` address, including inside `srcdoc` | Fails |
 | Planted secret in text, an attribute or percent-encoded in an address | Fails |
 | E2's `<select>` inputs, the ISO-2022-JP file, a closed shadow root, both E4 inputs | Fail, by the scan or the browser run |
-| `dns-prefetch`, which the browser run cannot see | Fails by the scan |
+| Unseen by the browser run: `dns-prefetch`; a refresh in a sandboxed frame or shadow template; a remote `srcset` candidate Chrome does not pick | Fails by the scan |
+| Unseen: a manifest after the policy tag; an icon without a policy; a font in a shadow template; a sibling file framed in a sandboxed frame | Fails by the scan |
+| Unseen: a form target and a link `ping`, never clicked; a delayed refresh; a lazy image far below the first screen | Fails by the scan |
 | A correct file with ordinary links | Passes |
 
 ## Acceptance criteria

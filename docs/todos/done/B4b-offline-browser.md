@@ -1,4 +1,4 @@
-# B4b: Open saved files offline and fail on any network attempt
+# B4b: Open saved files offline and fail on the network attempts Chrome shows
 
 | Field | Value |
 |---|---|
@@ -14,7 +14,7 @@
 
 ## Goal
 
-Open a saved file offline in headless Chrome and report every connection, request and name lookup it attempts.
+Open a saved file offline in headless Chrome and report the connections, requests and policy-blocked loads that Chrome shows. Name lookups could not be observed.
 
 ## Context
 
@@ -37,14 +37,14 @@ Split from one todo on 2026-12-03, before building, to keep each pull request ne
 | `packages/harness/src/sinkhole.ts` | (new) records every connection, bare TCP and TLS included |
 | `packages/harness/src/chrome.ts` | (new) starts an isolated headless Chrome and stops its process group |
 | `packages/harness/src/open-offline.ts` | (new) `checkOffline(path): Promise<Finding[]>` |
-| `packages/harness/test/offline.test.ts` | (new) |
+| `packages/harness/test/offline.test.ts`, `chrome.test.ts` | (new) |
 
 ## Steps
 
 - [x] Show that the browser cannot reach past the sinkhole before opening a faulty file.
 - [x] Open files from disk in a temporary profile, with every host sent to the sinkhole.
 - [x] Disable sandboxed-frame isolation so frame requests are visible.
-- [ ] Collect console policy messages and the browser's resolver log. Policy messages are collected; the resolver log is not, see the Implementation Record.
+- [ ] Collect console policy messages and the browser's resolver log. Every content security policy issue Chrome raises is reported; the resolver log is not read, see the Implementation Record.
 - [x] Leave no browser process or profile behind, after failures and time limits too.
 
 ## Edge cases (must be covered)
@@ -94,9 +94,13 @@ Firefox and WebKit runs are [B6](../ready/B6-firefox-and-webkit.md). Name lookup
 
 ### `checkOffline` reports three kinds of network signal
 
-- **Built:** `checkOffline(path)` starts the installed Google Chrome headless with a new temporary profile and drives it through DevTools Protocol pipes. It reports sinkhole connections, requests and policy-blocked addresses as `load` findings.
-- **No dependency added:** Node's standard library drives Chrome, so `playwright-core` and a browser download are not needed. CI uses the runner's Chrome and prints its version, which is not pinned.
-- **Tested:** `make ci` on macOS 27.0.1 with Chrome 158.0.8127.89, Node 24.19.0 and Bun 1.4.4. CI passed on the Ubuntu runner with Chrome 158.0.8127.36.
+- **Built:** `checkOffline(path)` starts the installed Google Chrome headless with a new temporary profile and drives it through DevTools Protocol pipes.
+- **Findings:** it reports sinkhole connections, requests and every content security policy issue. Each is a `load` finding, except a blocked script, which is a `script` finding.
+- **End of a run:** after the load event, the run waits until one second passes with no new browser event or connection. The page must then answer a command.
+- **Failures:** the check throws if the browser dies, the page crashes or detaches, or Chrome sends an unreadable message. It also throws if the page does not load and fall quiet within the time limit, 20 seconds by default.
+- **Time limit:** it covers the work with the browser. Writing the profile comes before it, and ending the processes has its own limit of 10 seconds.
+- **No dependency added:** Node's standard library drives Chrome, so `playwright-core` and a browser download are not needed.
+- **Tested:** `make ci` on macOS 27.0.1 with Chrome 158.0.8127.89, Node 24.19.0 and Bun 1.4.4. CI passed on the Ubuntu runner with Chrome 158.
 
 ### Isolation needed a setting that the proxy switches did not give
 
@@ -122,9 +126,12 @@ A one-off probe, not committed, planted references with and without a policy, mo
 | Sibling file framed inside a sandboxed frame | Nothing |
 | Form target, link `ping` | Nothing |
 
+Tests also show nothing for a refresh delayed by five seconds, or for a lazy image far below the first screen. A throwaway run of `scanFile` failed each case in the table, both of these and `dns-prefetch`. [B4c](../ready/B4c-browser-scripts-secrets.md) joins the scan to this check.
+
 ### Limits
 
-- A run ends one second after the load event. Delayed refreshes, lazy images, hover, clicks, scrolling and printing are not exercised.
+- Hover, clicks, scrolling, printing and loads that start after the quiet second are not exercised.
+- No file was found that makes Chrome detach its page; a stand-in browser tests that path.
 - Whether the correct file renders was not checked.
 - Only macOS and Linux paths to Google Chrome are known. Windows is not supported.
 - If the harness process is killed, Chrome exits but its temporary profile stays. This was checked once on macOS with `SIGKILL` and `SIGINT`.
@@ -134,6 +141,8 @@ A one-off probe, not committed, planted references with and without a policy, mo
 ### Deviations and reviews
 
 - **Split:** script runs, planted secrets and the planted faults moved to [B4c](../ready/B4c-browser-scripts-secrets.md).
-- **Size:** about 600 changed lines of code and tests, past the limit of about 400.
-- **Edge case not met:** `dns-prefetch` does not fail in the browser run. B4c joins the static scan, which reports it.
-- **Reviews:** `/code-review`, `/write-readable-code` and `/writing-review` have not run yet.
+- **Chrome is not pinned:** the todo before the split asked CI to install a pinned Chromium. CI uses the runner's Google Chrome and prints its version, so a new runner image can change results.
+- **Resolver log:** not read. [B6](../ready/B6-firefox-and-webkit.md) now holds the search for a way to observe lookups.
+- **Size:** about 850 changed lines of code and tests, past the limit of about 400.
+- **Edge case not met:** `dns-prefetch` does not fail in the browser run. The static scan reports it.
+- **Reviews:** a first `/code-review high` with Opus has run, and later commits fix its findings. The `/write-readable-code` review, the second `/code-review` and the `/writing-review` have not run yet.
