@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/ready/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md); build todos follow the experiments
+- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md); build todos follow the experiments
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -298,6 +298,16 @@ E1's results imply these packer and harness changes, **proposed and awaiting the
 - Make the static scan the main harness gate, since runtime signals miss cases.
 - Section 7.1's frame attachment is not enough as written: auto-attach missed network events for some frame loads; disabling sandboxed-frame isolation showed them.
 - Amend section 7.1: a proxy sinkhole misses name lookups, so read resolver logs too.
+
+[E3 result, 2026-12-03](../research/capture-engine/byte-retrieval.md): byte retrieval and the isolated-world read **pass**; cookies off **partly** passes. On ten public pages Chrome handed over 1,287 of 1,289 measured resources.
+
+No plain protocol method tried stops both sending and storing all cookies. These changes are **proposed and await the owner:**
+
+- Read bytes when each load finishes, fall back with checks, and flag network re-fetches as possibly different.
+- Define cookies off as: Chrome sends no `Cookie` header and stores no cookie.
+- Get it by a preference written before launch, which also breaks page storage and service workers.
+- Raise `UNSUPPORTED_OPTION` for cookies off on supplied endpoints, including Browser Run, until a route is verified there.
+- With page scripts off, the host drives waiting, because page timers never fired.
 
 ### 9.2 The first todos
 

@@ -2,6 +2,4 @@
 
 Todos that can be claimed once everything in their `Depends on` is in `done/`. Copy [../TEMPLATE.md](../TEMPLATE.md) to add one.
 
-| Todo | What it answers |
-|---|---|
-| [E3](E3-byte-retrieval.md) | How often can Chrome hand over bytes, with scripts or cookies off? |
+No todos are ready.
