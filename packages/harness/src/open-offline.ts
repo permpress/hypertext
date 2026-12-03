@@ -29,7 +29,8 @@ const TIME_LIMIT_MS = 60_000
 // Requests for these load nothing from outside the file.
 const EMBEDDED = /^(data|about):/
 
-interface RequestSent {
+/** The part of a `Network.requestWillBeSent` event read here and by the opening of live pages. */
+export interface RequestSent {
   requestId: string
   request: {
     url: string

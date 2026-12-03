@@ -1,14 +1,10 @@
 // Opens a live page for the reference that a saved file is compared with, in a browser that reaches
 // the local servers the caller names and nothing else.
 import type { DevToolsEvent } from './chrome.ts'
-import { type PageReport, type Snapshot, watchIsolated } from './open-offline.ts'
+import { type PageReport, type RequestSent, type Snapshot, watchIsolated } from './open-offline.ts'
 import { shortAddress } from './scan.ts'
 
-/** The parts read here of the events that report a load. */
-interface LoadAsked {
-  requestId: string
-  request: { url: string }
-}
+/** The parts read here of the events that report how a load went. */
 interface LoadAnswered {
   type: string
   response: { url: string; status: number }
@@ -34,7 +30,7 @@ function failedLoads(events: readonly DevToolsEvent[]): FailedLoad[] {
   const failed: FailedLoad[] = []
   for (const { method, params } of events) {
     if (method === 'Network.requestWillBeSent') {
-      const { requestId, request } = params as LoadAsked
+      const { requestId, request } = params as RequestSent
       addresses.set(requestId, request.url)
     } else if (method === 'Network.responseReceived') {
       const { type, response } = params as LoadAnswered
