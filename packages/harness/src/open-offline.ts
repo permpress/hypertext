@@ -66,14 +66,25 @@ export interface Snapshot {
       nodeType: number[]
       nodeName: number[]
       nodeValue: number[]
+      /** For each node, the index of its parent; -1 for a document. */
+      parentIndex: number[]
       /** For each node, the names and values of its attributes in turn. */
       attributes: number[][]
     }
-    layout: { text: number[] }
+    layout: {
+      /** For each laid-out node, the index of its DOM node. */
+      nodeIndex: number[]
+      /** For each laid-out node, the values of `SNAPSHOT_STYLES` in order, as indexes into `strings`. */
+      styles: number[][]
+      text: number[]
+    }
   }[]
 }
 
-const TEXT_NODE = 3
+export const TEXT_NODE = 3
+
+/** The styles that a snapshot reports for each laid-out node, in this order. */
+export const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility'] as const
 
 interface IssueAdded {
   issue: { details: { contentSecurityPolicyIssueDetails?: PolicyIssue } }
@@ -282,6 +293,23 @@ interface FrameTree {
 }
 
 /**
+ * Stops every animation that started before now at its start, so that what the snapshot shows does
+ * not depend on the moment it is taken. The rate goes to zero first, so that no time passes between
+ * the seek and the snapshot. An animation that starts after this keeps running.
+ */
+async function freezeAnimations(
+  events: readonly DevToolsEvent[],
+  sendToPage: SendToPage,
+): Promise<void> {
+  const animations = events
+    .filter(({ method }) => method === 'Animation.animationStarted')
+    .map(({ params }) => (params as { animation: { id: string } }).animation.id)
+  await sendToPage('Animation.setPlaybackRate', { playbackRate: 0 })
+  if (animations.length > 0)
+    await sendToPage('Animation.seekAnimations', { animations, currentTime: 0 })
+}
+
+/**
  * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
  * helps to tell when the page has fallen quiet, so its count must never fall; reporting the
  * connections is the caller's job.
@@ -314,7 +342,8 @@ export async function watchPage(
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
   const sendToPage: SendToPage = <Result>(method: string, params: object = {}) =>
     unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
-  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger'])
+  // Animation is enabled with the rest, as `freezeAnimations` reads its start events.
+  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger', 'Animation'])
     await sendToPage(`${domain}.enable`)
   // A "debugger" statement would otherwise stop the page until the time limit.
   await sendToPage('Debugger.setSkipAllPauses', { skip: true })
@@ -326,7 +355,10 @@ export async function watchPage(
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
-  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  await freezeAnimations(events, sendToPage)
+  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', {
+    computedStyles: SNAPSHOT_STYLES,
+  })
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.

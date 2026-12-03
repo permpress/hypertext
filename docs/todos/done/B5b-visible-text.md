@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B5b` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
 | Depends on | B5a |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
@@ -82,3 +82,15 @@ The rule for what counts as shown is a proposal.
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Done 2026-12-03.
+
+- **Built:** `packages/harness/src/reference.ts` reads the text Chrome shows of a live page (`readLiveText`) and of a saved file (`readSavedText`); `visibleText` is the rule. `open-offline.ts` asks the snapshot for `visibility`, `opacity` and `content-visibility`, and freezes animations at their start before the snapshot.
+- **The rule:** a text node counts when it has a box, its `visibility` is visible, and neither it nor a box around it has `opacity: 0` or `content-visibility: hidden`. Entries are one per text node, with white space collapsed. This is our proposal.
+- **Left out by design:** list markers, `::before` and `::after` content, form field values, and text hidden only by size, colour, position or a clip.
+- **Frames:** a page with an `iframe`, `frame`, `object` or `embed` throws until [B5d](../ready/B5d-frame-text.md).
+- **Animations:** frozen through the `Animation` domain (rate 0, seek to 0), because a document style sheet would not reach shadow trees. An animation that starts after the freeze keeps running.
+- **Tests:** `test/reference.test.ts`, 8 cases; the full suite passed on Node.
+- **Not run:** Linux by hand, and Bun for the browser tests (skipped by design).

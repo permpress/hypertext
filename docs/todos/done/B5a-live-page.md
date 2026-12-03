@@ -25,7 +25,7 @@ Open a live page from the fixture server in the isolated headless Chrome, with n
 
 **In scope:** a browser that reaches only the local origins it is given, and a check that the live page is whole.
 
-**Out of scope:** visible text and animations ([B5b](../ready/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
+**Out of scope:** visible text and animations ([B5b](../done/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
 
 This todo was split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
 
@@ -147,7 +147,7 @@ The rest of the limits concern what this todo leaves out or could not test:
 ### The todo was split twice to hold the size down
 
 - **First split:** the todo for all fidelity checks became six parts before building.
-- **Second split:** with text reading included, code and tests came to about 450 changed lines. Reading moved to a new [B5b](../ready/B5b-visible-text.md), and the later parts moved up one letter. The reading code was dropped, and B5b records what probes showed.
+- **Second split:** with text reading included, code and tests came to about 450 changed lines. Reading moved to a new [B5b](../done/B5b-visible-text.md), and the later parts moved up one letter. The reading code was dropped, and B5b records what probes showed.
 - **Names:** the branch is still `test/b5a-visible-text`.
 
 ### Reviews and recorded departures

@@ -5,7 +5,7 @@ One line per top-level path.
 | Path | What it holds |
 |---|---|
 | `packages/` | One folder per package, each with `src/` and `test/`; today `core` and `harness` |
-| `packages/harness/` | Private test tooling, never published; it may depend on any package, and none may depend on it. Each folder in `fixtures/` holds pages and a `fixture.json` of expectations; `files/` holds hand-written saved files, correct and faulty, for the static scan and the offline check. `src/` also opens saved files offline, and fixture pages live, in an installed Chrome |
+| `packages/harness/` | Private test tooling, never published; it may depend on any package, and none may depend on it. Each folder in `fixtures/` holds pages and a `fixture.json` of expectations; `files/` holds hand-written saved files, correct and faulty, for the static scan and the offline check. `src/` also opens saved files offline, and fixture pages live, in an installed Chrome, and reads the text it shows (`reference.ts`) |
 | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `biome.json`, `knip.json` | Workspace, compiler and lint configuration |
 | `.nvmrc`, `.bun-version` | Pinned tool versions |
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
