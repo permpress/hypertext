@@ -216,10 +216,10 @@ Until legal advice exists, real-page runs load public pages live, keep only addr
 | Step | Work | Needs | Gate | Rough size, pull requests |
 |---|---|---|---|---|
 | Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
-| Harness | Stack setup, fixtures, offline checks | Experiments | Section 7.1 holds | 4 to 5 |
-| In-page core | Walker, packer, verifier | Harness | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
-| Chrome and command line | Driver for Node and Bun | In-page core | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; 60% of real pages pass | 6 to 9 |
-| Workers | Browser Run | Chrome step, E5, E6 | Fixtures pass; stated page sizes fit memory; egress tests; cost per capture measured | 3 to 5 |
+| Harness | Stack setup, fixtures, offline checks | E1 | Section 7.1 holds | 4 to 5 |
+| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
+| Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; 60% of real pages pass | 6 to 9 |
+| Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
 | Without a browser | Static and supplied HTML | In-page core; Chrome step for comparison | Safety and private-network tests; losses against browser capture reported | 4 to 6 |
 | Extension | Browser extension | Chrome step | Logged-in pages, closed shadow trees and permissions on each shipped browser | 5 or more |
 | Reader app | Needs its own plan | Without a browser, extension | Isolation attacks, offline recovery on phones, deletion; 90% of real pages pass | Sized in its plan |
@@ -232,13 +232,13 @@ Pull requests run `make ci` and fixtures. Nightly jobs run real pages under Node
 
 ### 9.1 Each experiment has a pass condition and a fallback
 
-Experiment code lives on `spike/` branches, is never merged, and records results under `docs/research/`. E2 and E4 need a throwaway serializer, which needs your yes under D4.
+Experiment code lives on `spike/` branches, is never merged, and records results under `docs/research/`. E1 to E4 need throwaway code, including a serializer for E2 and E4, which needs your yes under D4.
 
 | ID | Question | Passes when | If it fails | Blocks |
 |---|---|---|---|---|
 | E1 | Do saved files work offline in Chromium, Firefox and WebKit? | Zero requests; fonts, frames and shadow trees render | Change the output form | Harness |
 | E2 | Can hostile page structures survive saving and re-reading? | No active content appears | Tighten serializer rules | In-page core |
-| E3 | How often can Chrome hand over bytes, with scripts or cookies off? | Share per method recorded; walker still runs | Revise the fetch order or options | Chrome step |
+| E3 | How often can Chrome hand over bytes, with scripts or cookies off? | Share per method recorded; a throwaway isolated-world script still reads the page | Revise the fetch order or options | Chrome step |
 | E4 | Can records and `parse5` handle large pages within limits? | Peak memory recorded for stated page, resource and asset sizes | Change the record format before the core fixes it | In-page core |
 | E5 | Which protocol methods work on Browser Run, and what does egress allow? | Each needed method answers; private addresses unreachable | Redesign the Workers step | Workers |
 | E6 | What is the message size limit there? | A safe chunk size is found | Chunk or storage redesign | Workers |
@@ -247,7 +247,7 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 
 [Results, 2026-12-03](../research/capture-engine/browser-run-experiments.md), using 12 sessions:
 
-- **E5, partly passed:** every protocol call tried worked, and direct requests to six private addresses were refused. Rebinding, redirects, private names and subresources are untested.
+- **E5, partly passed:** every protocol call tried was answered. Direct loopback requests were blocked, and three other private addresses returned 403 from an unidentified source. Rebinding, redirects, private names and subresources are untested.
 - **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
 - **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
 
@@ -257,6 +257,7 @@ Created as files once this plan is approved.
 
 | Order | Pull request | Proof |
 |---|---|---|
+| 0 | Run E1 to E4 on `spike/` branches, one results pull request each | A recorded result or the fallback |
 | 1 | Package, compiler, Biome, real `check-code` | `make ci` |
 | 2 | knip, jscpd, license check in the CI gate | A forbidden license fails |
 | 3 | Two-origin fixture server and first fixtures | Tests |

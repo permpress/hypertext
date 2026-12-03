@@ -1,13 +1,14 @@
-# Browser Run supports the planned protocol calls and caps messages at 32 MiB
+# Browser Run answered the protocol calls tried, and 33 MiB messages did not get through
 
-As of 2026-12-03. One temporary Worker with a browser binding, protected by a random token, then deleted. 12 browser sessions of a few seconds each. Browser Run reported Chrome 152.0.7977.64. The throwaway code is on the `spike/browser-run` branch.
+As of 2026-12-03. One temporary Worker with a browser binding, protected by a random token, then deleted. 12 short browser sessions, the longest over 40 s. Browser Run reported Chrome 152.0.7977.64. The throwaway code is on the `spike/browser-run` branch.
 
-## Every protocol call in the method check worked
+## Every protocol call in the method check was answered without error
 
 | Call | Result |
 |---|---|
 | Version, new context, new target, attach in flat mode, auto-attach | Worked |
-| Script on new document in a named world; isolated world and evaluate | Worked |
+| Script on new document in a named world | Accepted; that it ran was not checked |
+| Isolated world and evaluate | Worked |
 | Response body, resource content, browser-side load read as a stream | All three returned the 577-byte test page |
 | Request interception and continue | Worked |
 | DOM with pierce, DOM snapshot, MHTML snapshot, screenshot | Answered |
@@ -20,14 +21,14 @@ The test page was small and had no frames. Attaching to cross-origin frames, coo
 
 | Direction | Sizes tried (MiB of text) | Result |
 |---|---|---|
-| Browser to Worker | 1, 10, 20, 31 | Passed, within 1.8 s including session setup |
+| Browser to Worker | 1, 10, 20, 31 | Passed, within 1.8 s, timed after the connection opened and including page creation |
 | Browser to Worker | 33, 40, 64 | Error: "CDP message exceeds 32 MiB limit" |
 | Worker to browser | 10, 31 | Passed; 31 MiB took 20 s |
 | Worker to browser | 33 | No answer within 40 s |
 
 CDP is the Chrome DevTools Protocol. Recommendation: read in chunks of 8 MiB or less, and never send large payloads into the browser.
 
-## Direct requests to private addresses were refused
+## Loopback was blocked, and three other private addresses returned 403
 
 | Address | Result |
 |---|---|
