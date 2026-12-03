@@ -76,7 +76,7 @@ Results from local test pages may not hold for real pages.
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/writing-review` run on any prose
+- [x] `/writing-review` run on any prose
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -84,4 +84,6 @@ Results from local test pages may not hold for real pages.
 
 - **Built:** throwaway code on branch `spike/e3-byte-retrieval`; [results](../../research/capture-engine/byte-retrieval.md).
 - **Verdict:** byte retrieval and isolated-world read pass; cookies off partly passes.
+- **Reviews:** one combined content and writing review; its findings are fixed.
+- **Not run:** the `/code-review high` skill itself; the combined review stood in for it on this documentation change.
 - **Still open:** cookies off on supplied endpoints and Browser Run; other platforms and browsers.

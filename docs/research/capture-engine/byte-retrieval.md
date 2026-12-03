@@ -138,9 +138,9 @@ It refused `blob:` URLs. It obeyed a frame's CSP, and the same URL succeeded thr
 
 With `includeCredentials: false`, a same-origin load still sent and stored cookies. A cross-origin load did not.
 
-### Content cannot serve frame documents or fonts
+### Content served no fonts, and no local subframe documents
 
-`Page.getResourceContent` returned no subframe document. It returned the main document. It found no fonts, worker resources, `fetch()` responses or final redirect URLs.
+`Page.getResourceContent` returned no subframe document. It returned the main document. It found no fonts, worker resources, `fetch()` responses or final redirect URLs. On public pages it did return some subframe documents.
 
 ### Durable messages help across navigation but not on revalidation
 
@@ -185,7 +185,9 @@ Pages, loaded live without scrolling:
 
 Only documents, stylesheets, images, fonts and media requested with GET were measured. Bodies stayed in memory or in the temporary profile, which was removed. Durable messages were on, with 512 MiB total and 128 MiB for each resource.
 
-Public pages have no known server bytes. "Got" means non-empty bytes. "Same" means equal to the at-load bytes. Empty responses and failed page loads are outside the shares.
+Public pages have no known server bytes. "Got" means non-empty bytes. "Same" means equal to the at-load bytes. Of 1,506 listed requests, the shares leave out 197 with no body and 20 that failed; 17 of those 20 yielded nothing by any method.
+
+Network loads here sent credentials where the profile allowed, so these shares do not measure step 5 of the recommendation. "Any method" means non-empty bytes at load, from content, or from network with a status below 400. Network bytes may differ from those displayed.
 
 | Run | Resources | At load: got | Later: same | Content: same | Network: same | Network: different | Any method: got |
 |---|---|---|---|---|---|---|---|
@@ -258,7 +260,7 @@ BBC News with scripts on showed 129 characters of main text with cookies off, in
 
 `Emulation.setScriptExecutionDisabled` was applied to every page and frame session before navigation. `Page.createIsolatedWorld` then worked in all 7 frames: top, same-origin, `srcdoc`, cross-origin, sandboxed and two nested.
 
-- **Read:** text, computed style, style rules, open shadow roots, input values, checkbox state, image size, layout boxes and canvas export. The `srcdoc` frame held only a paragraph.
+- **Read:** text, computed style, style rules, open shadow roots, input values, checkbox state, image size, layout boxes and export of a blank canvas the script created. Page canvas contents were not tested. The `srcdoc` frame held only a paragraph.
 - **Page code:** inline scripts and inline handlers did not run. `noscript` content rendered.
 - **Callbacks that fired:** promises, events, image load, mutation and intersection observers, `fetch`, fonts ready, image decode, `Blob` and `FileReader` reads, idle callbacks and message channels.
 - **Never fired:** `setTimeout` in any frame, within 3 s. `requestAnimationFrame` did not fire in the deepest cross-origin frame, with scripts on or off.

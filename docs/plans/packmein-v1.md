@@ -301,7 +301,7 @@ E1's results imply these packer and harness changes, **proposed and awaiting the
 
 [E3 result, 2026-12-03](../research/capture-engine/byte-retrieval.md): byte retrieval and the isolated-world read **pass**; cookies off **partly** passes. On ten public pages Chrome handed over 1,287 of 1,289 measured resources.
 
-No plain protocol method tried stops cookies. These changes are **proposed and await the owner:**
+No plain protocol method tried stops both sending and storing all cookies. These changes are **proposed and await the owner:**
 
 - Read bytes when each load finishes, fall back with checks, and flag network re-fetches as possibly different.
 - Define cookies off as: Chrome sends no `Cookie` header and stores no cookie.
