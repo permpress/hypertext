@@ -20,7 +20,7 @@ Open a saved file offline in a browser and add every network attempt and execute
 
 - [Offline output](../../research/capture-engine/offline-output.md): which signals miss which cases, and the allowed reference forms.
 - [Hostile round trip](../../research/capture-engine/hostile-round-trip.md): hostile inputs to plant.
-- [Static scan](../ongoing/B4a-static-scan.md): the scan and the files it already judges.
+- [Static scan](../done/B4a-static-scan.md): the scan and the files it already judges.
 - [Plan](../../plans/packmein-v1.md), section 7.1.
 
 ## Scope
@@ -45,7 +45,7 @@ Open a saved file offline in a browser and add every network attempt and execute
 - [ ] Open files from disk in a temporary profile, with all other hosts resolving to the sinkhole.
 - [ ] Disable sandboxed-frame isolation so frame requests are visible.
 - [ ] Collect console policy messages and the browser's resolver log.
-- [ ] Plant every fault at top level, inside a sandboxed `srcdoc` frame and inside a shadow template.
+- [ ] Open each fault in `files/faulty/planted.json` in the three positions that `scan.test.ts` builds; move that builder into `src/`.
 
 ## Edge cases (must be covered)
 
