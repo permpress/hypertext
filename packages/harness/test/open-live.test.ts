@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Duplex } from 'node:stream'
 import { test } from 'node:test'
 import { fillOrigins, loadFixtures } from '../src/manifest.ts'
 import { openLivePage } from '../src/open-live.ts'
@@ -102,6 +104,11 @@ const NOT_WHOLE = [
     error: /got script-src.* blocked/,
   },
   {
+    name: 'opens a WebSocket that is answered with an error status',
+    body: "<script>new WebSocket(location.origin.replace('http', 'ws') + '/nothing')</script>",
+    error: /got .*Unexpected response code: 404 for ws:.*\/nothing/,
+  },
+  {
     name: 'goes to another document after it has loaded',
     body: NAVIGATES_LATER,
     error: /was replaced by .*page\.html\?next/,
@@ -128,6 +135,69 @@ test('a live page whose load fails without a status fails', BROWSER_TEST, async 
       openLivePage(url, [...server.origins, nobody]),
       /got net::ERR_.* for .*a\.png/,
     )
+  })
+})
+
+/** Runs `use` with the origin of a server that never answers, or never ends what it answers. */
+async function stalling(use: (origin: string) => Promise<void>) {
+  const server = createHttpServer((request, response) => {
+    if (request.url === '/body') response.writeHead(200).write('a part')
+  })
+  // A WebSocket's request to upgrade gets no answer either.
+  const upgrading: Duplex[] = []
+  server.on('upgrade', (_, socket) => upgrading.push(socket))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  try {
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  } finally {
+    for (const socket of upgrading) socket.destroy()
+    server.closeAllConnections()
+    server.close()
+  }
+}
+
+/** Expects opening to fail and to name each address as one it was still loading. */
+async function assertStillLoading(opening: Promise<unknown>, addresses: RegExp[]) {
+  await assert.rejects(opening, (error: Error) => {
+    assert.match(error.message, /was still loading/)
+    for (const address of addresses) assert.match(error.message, address)
+    return true
+  })
+}
+
+// One page holds every case, so that one browser shows them all.
+test('a live page that still loads something fails', BROWSER_TEST, async () => {
+  await stalling(async (origin) => {
+    const body = `<script>
+fetch('${origin}/never', { mode: 'no-cors' })
+fetch('${origin}/body', { mode: 'no-cors' })
+new WebSocket('${origin.replace('http', 'ws')}/socket')
+onload = () => document.body.append(Object.assign(document.createElement('iframe'), { src: '${origin}/frame' }))
+</script>`
+    await serving({ body }, async (server, url) => {
+      const opening = openLivePage(url, [...server.origins, origin])
+      await assertStillLoading(opening, [/\/never/, /\/body/, /\/socket/, /\/frame/])
+    })
+  })
+})
+
+// The page is never told that a worker's script has loaded, nor what the worker loads.
+test('a live page that starts a dedicated or shared worker fails', BROWSER_TEST, async () => {
+  const body = `<script>
+new Worker('dedicated.js')
+new SharedWorker('shared.js')
+new Worker(URL.createObjectURL(new Blob(['fetch(location.origin + "/missing.txt")'])))
+</script>`
+  await serving({ body }, async (server, url) => {
+    const opening = openLivePage(url, server.origins)
+    await assertStillLoading(opening, [/dedicated\.js/, /shared\.js/, /blob:/])
+  })
+})
+
+test('a live page whose frame alone names an icon opens', BROWSER_TEST, async () => {
+  const body = `<iframe srcdoc="<link rel='icon' href='data:,'>"></iframe>`
+  await serving({ body }, async (server, url) => {
+    await assert.doesNotReject(openLivePage(url, server.origins))
   })
 })
 

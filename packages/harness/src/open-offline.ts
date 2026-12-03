@@ -32,6 +32,10 @@ const EMBEDDED = /^(data|about):/
 /** The part of a `Network.requestWillBeSent` event read here and by the opening of live pages. */
 export interface RequestSent {
   requestId: string
+  /** What Chrome files the request under, such as "Document" for the page of a frame. */
+  type: string
+  /** The frame that asks; absent for some, such as a worker. */
+  frameId?: string
   request: {
     url: string
     urlFragment?: string
@@ -266,6 +270,8 @@ export interface PageReport {
   sent: Reading[]
   /** The page once quiet, taken at one moment. */
   snapshot: Snapshot
+  /** The events that arrived before the snapshot did. */
+  eventsBySnapshot: readonly DevToolsEvent[]
   /** The address of the document that took the place of the one asked for, if one did. */
   replacedBy: string | undefined
 }
@@ -321,6 +327,7 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', { computedStyles: [] })
+  const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
   await sendToPage('Debugger.disable')
@@ -333,6 +340,7 @@ export async function watchPage(
     shown: pageReadings(snapshot),
     sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
     snapshot,
+    eventsBySnapshot,
     // A move within the document, such as to a fragment, keeps its loader.
     replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
   }
