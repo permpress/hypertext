@@ -84,7 +84,7 @@ export interface Snapshot {
 export const TEXT_NODE = 3
 
 /** The styles that a snapshot reports for each laid-out node, in this order. */
-export const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility'] as const
+const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility'] as const
 
 interface IssueAdded {
   issue: { details: { contentSecurityPolicyIssueDetails?: PolicyIssue } }
@@ -292,21 +292,43 @@ interface FrameTree {
   frameTree: { frame: { loaderId: string; url: string } }
 }
 
+/** The part read here of an animation in the event that reports its start. */
+interface AnimationStarted {
+  animation: {
+    id: string
+    source: { delay: number; endDelay: number; duration: number; iterations?: number }
+  }
+}
+
 /**
- * Stops every animation that started before now at its start, so that what the snapshot shows does
- * not depend on the moment it is taken. The rate goes to zero first, so that no time passes between
- * the seek and the snapshot. An animation that starts after this keeps running.
+ * Where an animation rests so that the snapshot does not depend on the moment it is taken: at its
+ * end, which is what a person sees once it is over, or, when it never ends, at its start.
+ * `iterations` is left out of an animation that repeats forever.
+ */
+function restingTime({ source }: AnimationStarted['animation']): number {
+  const { delay, endDelay, duration, iterations } = source
+  return iterations === undefined ? 0 : delay + duration * iterations + endDelay
+}
+
+/**
+ * Stops every animation that started before now, at the place `restingTime` names. The rate goes to
+ * zero first, so that no time passes between the seeks and the snapshot; the events are read after
+ * that, so that an animation that started meanwhile is seeked too. One that starts after this keeps
+ * running.
  */
 async function freezeAnimations(
   events: readonly DevToolsEvent[],
   sendToPage: SendToPage,
 ): Promise<void> {
-  const animations = events
-    .filter(({ method }) => method === 'Animation.animationStarted')
-    .map(({ params }) => (params as { animation: { id: string } }).animation.id)
   await sendToPage('Animation.setPlaybackRate', { playbackRate: 0 })
-  if (animations.length > 0)
-    await sendToPage('Animation.seekAnimations', { animations, currentTime: 0 })
+  const started = events
+    .filter(({ method }) => method === 'Animation.animationStarted')
+    .map(({ params }) => (params as AnimationStarted).animation)
+  for (const animation of started)
+    await sendToPage('Animation.seekAnimations', {
+      animations: [animation.id],
+      currentTime: restingTime(animation),
+    })
 }
 
 /**

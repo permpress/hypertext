@@ -91,6 +91,6 @@ Done 2026-12-03.
 - **The rule:** a text node counts when it has a box, its `visibility` is visible, and neither it nor a box around it has `opacity: 0` or `content-visibility: hidden`. Entries are one per text node, with white space collapsed. This is our proposal.
 - **Left out by design:** list markers, `::before` and `::after` content, form field values, and text hidden only by size, colour, position or a clip.
 - **Frames:** a page with an `iframe`, `frame`, `object` or `embed` throws until [B5d](../ready/B5d-frame-text.md).
-- **Animations:** frozen through the `Animation` domain (rate 0, seek to 0), because a document style sheet would not reach shadow trees. An animation that starts after the freeze keeps running.
+- **Animations:** frozen through the `Animation` domain: rate 0, then each started animation seeked to its end, or to its start when it repeats forever. A first version seeked all to the start; the code review showed that this hid the text of every finished fade-in, so a test now covers a `forwards` fade, a plain one and an endless one. A document style sheet was not used, as it would not reach shadow trees. An animation that starts after the freeze keeps running.
 - **Tests:** `test/reference.test.ts`, 8 cases; the full suite passed on Node.
 - **Not run:** Linux by hand, and Bun for the browser tests (skipped by design).

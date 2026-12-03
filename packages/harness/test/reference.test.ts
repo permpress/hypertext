@@ -96,14 +96,21 @@ test('a page with a frame fails until frames are read', BROWSER_TEST, async () =
   await assert.rejects(readBoth('<iframe srcdoc="<p>Inside</p>"></iframe>'), /has a frame/)
 })
 
-test('an animated page reads the same twice', BROWSER_TEST, async () => {
-  const head = `<style>
+test(
+  'a finished fade shows its text and an endless one reads the same twice',
+  BROWSER_TEST,
+  async () => {
+    const head = `<style>
     @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
-    p { animation: fade 1s infinite alternate }</style>`
-  const first = await textOf('<p>Fading</p>', head)
-  const second = await textOf('<p>Fading</p>', head)
-  assert.deepEqual(second, first)
-})
+    .forwards { animation: fade 0.3s forwards }
+    .plain { animation: fade 0.3s }
+    .endless { animation: fade 1s infinite alternate }</style>`
+    const body = `<p class="forwards">Forwards</p><p class="plain">Plain</p><p class="endless">Endless</p>`
+    const first = await textOf(body, head)
+    assert.deepEqual(first, ['Forwards', 'Plain'])
+    assert.deepEqual(await textOf(body, head), first)
+  },
+)
 
 test('a path that is no file fails', BROWSER_TEST, async () => {
   await assert.rejects(readSavedText(tmpdir()), /not a regular file/)
