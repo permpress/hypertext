@@ -86,7 +86,7 @@ Firefox and WebKit runs are [B6](../ready/B6-firefox-and-webkit.md). Name lookup
 - [ ] Follows the applicable guidelines (not met: size, see the Implementation Record)
 - [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -105,16 +105,15 @@ Firefox and WebKit runs are [B6](../ready/B6-firefox-and-webkit.md). Name lookup
 
 ### Isolation needed a setting that the proxy switches did not give
 
-A throwaway page was opened before any faulty file. With a SOCKS proxy and host-resolver rules, WebRTC still sent UDP datagrams to a loopback listener and to the documentation address `192.0.2.1`. A profile setting stopped them. A test now fails if a loopback listener receives anything; removing the setting made it fail.
+A throwaway page was opened before any faulty file. With a SOCKS proxy and host-resolver rules, WebRTC still sent UDP datagrams to a loopback listener and to the documentation address `192.0.2.1`. The profile setting `webrtc.ip_handling_policy`, set to `disable_non_proxied_udp`, stopped them. A test now fails if a loopback listener receives anything; removing the setting made it fail.
 
 Chrome also connected to Google hosts on an empty page. Settings and switches stop that: on macOS an empty page then made no connection in 90 seconds. On the Linux runner Chrome still connected to `redirector.gvt1.com` until spelling checks were turned off.
 
-### Name lookups were not observable, and WebRTC went around the proxy
+### Some loads and all name lookups stay unseen
 
 - **Name lookups:** `dns-prefetch` gave no sinkhole connection, request or policy message. Network logs from throwaway runs, with and without the proxy, named no planted host. Both used a resolver rule that fails every name. [E1](../../research/capture-engine/offline-output.md) saw such lookups in a Chromium 159 test build without that rule, so the rule or the build may explain the difference. `checkOffline` therefore reads no resolver log, and only the static scan reports the hint.
-- **WebRTC:** a SOCKS proxy alone does not keep a page's script off the network, as shown above.
 
-A one-off probe, not committed, planted references with and without a policy, mostly at the top, in a sandboxed frame and in a shadow template. As E1 found, a blocked frame and `preconnect` still opened connections.
+A one-off probe, not committed, planted references with and without a policy, mostly at the top level, in a sandboxed frame and in a shadow template. As E1 found, a blocked frame and `preconnect` still opened connections.
 
 | Planted, never clicked | Seen by `checkOffline`'s signals in the probe |
 |---|---|
@@ -127,7 +126,7 @@ A one-off probe, not committed, planted references with and without a policy, mo
 | Sibling file framed inside a sandboxed frame | Nothing |
 | Form target, link `ping` | Nothing |
 
-Tests also show nothing for a refresh delayed by five seconds, or for a lazy image far below the first screen. A throwaway run of `scanFile` failed each case in the table, both of these and `dns-prefetch`. [B4c](../ready/B4c-browser-scripts-secrets.md) joins the scan to this check.
+Tests also show nothing for a refresh delayed by five seconds, or for a lazy image far below the first screen. A throwaway run of `scanFile` failed every case in the table, and both delayed ones. [B4c](../ready/B4c-browser-scripts-secrets.md) joins the scan to this check.
 
 ### Limits
 
@@ -138,7 +137,7 @@ Tests also show nothing for a refresh delayed by five seconds, or for a lazy ima
 - Only macOS and Linux paths to Google Chrome are known. Windows is not supported.
 - If the harness process is killed, Chrome exits but its temporary profile stays. This was checked once on macOS with `SIGKILL` and `SIGINT`.
 - On Linux, Chrome aborted when the temporary folder's path was long; we take the cause to be the limit on a socket path. The error now carries Chrome's output.
-- Linux isolation rests on the same tests. The UDP setting was removed and tried only on macOS.
+- Linux isolation rests on the same tests. Only on macOS was the test seen to fail without the UDP setting.
 
 ### Deviations and reviews
 
@@ -148,4 +147,4 @@ Tests also show nothing for a refresh delayed by five seconds, or for a lazy ima
 - **Size:** about 1,100 changed lines of code and tests, past the limit of about 400.
 - **Scan messages:** commit 65c9f43, labelled a refactor, also raised the length of an address in a static scan finding from 80 to 200 characters. Both checks now cut alike.
 - **Edge case not met:** `dns-prefetch` does not fail in the browser run. The static scan reports it.
-- **Reviews:** a first `/code-review high` with Opus, a `/write-readable-code` review and a second, medium `/code-review` have run, and later commits fix their findings. The readability reader also raised two possible bugs around a lost page; both were real and are fixed. No third code review follows, so the fixes for the second have had none. The `/writing-review` has not run yet.
+- **Reviews:** a first `/code-review high` with Opus, a `/write-readable-code` review and a second, medium `/code-review` have run, and later commits fix their findings. The readability reader also raised two possible bugs around a lost page; both were real and are fixed. No third code review follows, so the fixes for the second have had none. The `/writing-review` then tightened this record, the plan and the next todo.

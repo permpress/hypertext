@@ -244,7 +244,7 @@ Each saved file is opened from disk with the network off and compared with the l
 - A request blocked by the file's policy still counts as a failure.
 - (Proposed) A static scan of references is the main gate, because runtime signals miss cases. A sinkhole records bare TCP and TLS connections, and the browser's policy messages name what a file's policy blocked.
 - (Proposed) Firefox runs with speculative connections restored, which its test build turns off.
-- As of 2026-12-03, `dns-prefetch` lookups could not be observed in Chrome 158 behind the sinkhole, so the static scan is their one check. Reading resolver logs remains [to be solved](../todos/ready/B6-firefox-and-webkit.md). The [offline run's record](../todos/done/B4b-offline-browser.md) lists other gaps.
+- As of 2026-12-03, `dns-prefetch` lookups could not be observed in Chrome 158 behind the sinkhole, so the static scan is their one check. Todo [B6](../todos/ready/B6-firefox-and-webkit.md) holds the search for another way to observe them. The [offline run's record](../todos/done/B4b-offline-browser.md) lists other gaps.
 - The reference text and state are read through the browser's debugging interface, not by our walker, so the two do not share blind spots.
 - Hand-written correct files must pass every gate. Each planted fault must fail its gate, including faults inside frames and shadow trees.
 
