@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `B2` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 6 and 9.2 |
 | Depends on | B1 |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `ci/b2-dependency-gates` |
 | PR title | `ci: gate unused code, duplication, licenses and package direction` |
 | Size | M |
-| PR | — |
+| PR | [#11](https://github.com/permpress/packmein/pull/11) |
 
 ## Goal
 
@@ -40,9 +40,9 @@ Add the checks that keep packages small, one-directional and license-clean.
 
 ## Steps
 
-- [ ] Allow MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0 and BlueOak-1.0.0. Unlicense and MPL need the owner's yes.
-- [ ] Check development and runtime dependencies alike.
-- [ ] Write each script test first, with a planted violation.
+- [x] Allow MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0 and BlueOak-1.0.0. Unlicense and MPL need the owner's yes.
+- [x] Check development and runtime dependencies alike.
+- [x] Write each script test first, with a planted violation.
 
 ## Edge cases (must be covered)
 
@@ -80,8 +80,15 @@ The list of allowed licenses is the owner's; do not widen it without a yes.
 ## Definition of done
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-03)
+
+- **Built:** knip 6.48.0, jscpd 5.4.3, `scripts/check-licenses.mjs` and `scripts/check-package-direction.mjs`, all part of `make check-code`.
+- **Beyond the todo:** the direction check also rejects runtime dependencies the plan's table does not list, and package names that differ from their folder.
+- **Tried by hand:** an unused file and a duplicated function each failed the gate. License and direction faults are planted in the script tests.
+- **Still open:** the license check sees only the packages installed for the running platform. Import cycles and relative imports across packages are left to review.

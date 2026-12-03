@@ -16,7 +16,7 @@
 
 - Pin actions: `gh actions-lock` records each tag's commit in `.github/workflows/actions.lock`. No CI job verifies it yet.
 - Dependabot runs weekly for actions and npm with a seven-day cooldown, and `pnpm-workspace.yaml` sets the same minimum release age. It skips major updates of `@types/node`.
-- Every audit or licence ignore carries a reason and a review date.
+- Every audit or licence ignore carries a reason and a review date. A licence exception in `scripts/license-exceptions.json` also needs the owner's quoted yes.
 - Workflows that handle untrusted PR code use `pull_request_target` only to read, never to run PR code; pass PR fields through `env:`, never `${{ }}` inside `run:`.
 - Build with no secrets; deploy from `main` with the secrets.
 

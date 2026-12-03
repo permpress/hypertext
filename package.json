@@ -8,12 +8,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "check-code": "pnpm -r run typecheck && pnpm -r run build && pnpm -r run smoke && biome check --error-on-warnings && node scripts/check-core-references.mjs",
+    "check-code": "pnpm -r run typecheck && pnpm -r run build && pnpm -r run smoke && biome check --error-on-warnings && knip && jscpd . && node scripts/check-core-references.mjs && node scripts/check-package-direction.mjs && node scripts/check-licenses.mjs",
     "fmt": "biome check --write"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/node": "24.19.4",
+    "jscpd": "5.4.3",
+    "knip": "6.48.0",
     "typescript": "7.0.2"
   }
 }
