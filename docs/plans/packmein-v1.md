@@ -63,7 +63,7 @@ As of December 2026, in our view:
 | D16 | The stricter page-writing rules from E1 and E2 apply | "recommendations are good" |
 | D17 | "Cookies off" means no cookie is sent or stored, in a browser packmein starts; elsewhere it is unsupported | "recommendations are good" |
 | D18 | Binary data travels in bounded chunks outside records; Workers size limits stay provisional | "recommendations are good" |
-| D19 | How are releases performed? Our reading, which the owner may correct: CI publishes each release with no per-release approval, and staged publishing is dropped | "the pipeline will perform releases" |
+| D19 | CI performs releases. Our reading, which the owner may correct: no per-release approval, so staged publishing is dropped | "the pipeline will perform releases" |
 
 D15 to D18 answer four questions asked after the experiments; section 9.3 records each.
 
