@@ -5,7 +5,7 @@
 | ID | `B6` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7 and 9.2 |
-| Depends on | B4b |
+| Depends on | B4c |
 | ADRs | None |
 | Branch | `test/b6-firefox-webkit` |
 | PR title | `test(harness): run offline checks in Firefox and WebKit` |
