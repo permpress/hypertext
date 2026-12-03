@@ -26,6 +26,20 @@ for (const message of ['not JSON', 'null']) {
   })
 }
 
+test('a listener that throws fails the commands with its own error', async () => {
+  const { browser, answers } = fakeBrowser()
+  const devTools = connect(browser)
+  devTools.listen(() => {
+    throw new Error('the listener broke')
+  })
+  const rejected = assert.rejects(
+    devTools.send('Browser.getVersion'),
+    /could not handle a message from Chrome: Error: the listener broke/,
+  )
+  answers.write(`${JSON.stringify({ method: 'Page.loadEventFired', params: {} })}\0`)
+  await rejected
+})
+
 test('a browser that exits fails the commands that wait, though its pipes stay open', {
   timeout: 5000,
 }, async () => {

@@ -96,6 +96,13 @@ interface Waiting {
   reject(error: Error): void
 }
 
+/** The message in `text`; throws when it holds none. */
+function readMessage(text: string): Message {
+  const message: unknown = JSON.parse(text)
+  if (typeof message !== 'object' || message === null) throw new TypeError('not an object')
+  return message as Message
+}
+
 /** Speaks the DevTools Protocol over the pipes of a started browser. */
 export function connect(browser: ChildProcess): DevTools {
   // Chrome reads commands from file descriptor 3 and writes answers to 4, each ending in a zero.
@@ -141,19 +148,25 @@ export function connect(browser: ChildProcess): DevTools {
     if (message.error) command?.reject(new Error(`DevTools: ${message.error.message}`))
     else command?.resolve(message.result)
   }
+  // Nothing here may throw: the error would end the whole process.
+  const take = (text: string) => {
+    let message: Message
+    try {
+      message = readMessage(text)
+    } catch (cause) {
+      fail(new Error(`Chrome sent a message that cannot be read: ${text.slice(0, 200)}`, { cause }))
+      return
+    }
+    try {
+      receive(message)
+    } catch (cause) {
+      fail(new Error(`could not handle a message from Chrome: ${cause}`, { cause }))
+    }
+  }
   answers.setEncoding('utf8').on('data', (chunk: string) => {
     const messages = (unfinished + chunk).split('\0')
     unfinished = messages.pop() ?? ''
-    for (const text of messages) {
-      // Thrown from here, an error would end the whole process.
-      try {
-        receive(JSON.parse(text))
-      } catch (cause) {
-        fail(
-          new Error(`Chrome sent a message that cannot be read: ${text.slice(0, 200)}`, { cause }),
-        )
-      }
-    }
+    for (const text of messages) take(text)
   })
 
   return {
