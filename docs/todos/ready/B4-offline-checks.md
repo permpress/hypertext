@@ -42,6 +42,8 @@ Given a saved file, report every remote reference, network attempt, executed scr
 ## Steps
 
 - [ ] Treat the static scan as the main gate: only `data:`, fragments and `about:srcdoc#id` may load; ordinary link addresses are allowed.
+- [ ] Do not let `scanFile` rely on a `parse5` tree; name the parser it uses in the pull request.
+- [ ] When splitting, make B4b depend on B4a, and point every `Depends on` that names B4 at B4b.
 - [ ] Open files from disk in a temporary profile, with all other hosts resolving to the sinkhole.
 - [ ] Disable sandboxed-frame isolation so frame requests are visible.
 - [ ] Collect console policy messages and the browser's resolver log.
@@ -56,6 +58,7 @@ Given a saved file, report every remote reference, network attempt, executed scr
 | Script, event handler or `javascript:` address, including inside `srcdoc` | Fails |
 | Planted secret in text, an attribute or percent-encoded in an address | Fails |
 | Reference placed before the policy tag | Fails |
+| E2's `<select>` inputs, the ISO-2022-JP file, a closed shadow root, both E4 inputs | Fail, by the scan or the browser run |
 | A correct file with ordinary links | Passes |
 
 ## Acceptance criteria
@@ -78,7 +81,7 @@ make ci
 
 ## Risks and open questions
 
-Firefox and WebKit runs are recorded in a later todo. Name lookups may not be observable on CI; record what was not checked.
+Firefox and WebKit runs are [B6](B6-firefox-and-webkit.md). Name lookups may not be observable on CI; record what was not checked.
 
 ## Definition of done
 

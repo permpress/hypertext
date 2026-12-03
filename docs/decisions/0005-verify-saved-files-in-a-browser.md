@@ -19,10 +19,10 @@ The owner's words, accepting our recommendations: "recommendations are good". Ou
 ## Consequences
 
 - The first release, driving Chrome from the command line, does not wait for a browserless checker.
-- Capture without a browser, packing supplied HTML, and server checks of uploads come later, and may not come.
+- Without a browser, capture, packing and upload checks wait for E7, and may not come.
 - Verification of very large output inside a browser still has to be shown.
 
 ## Alternatives considered
 
 - Rely on `parse5`, alone or with the extra checks tried in E2: reproduced inputs defeated both.
-- Drop browserless capture now: rejected until E7 reports.
+- Drop browserless capture now. Our assessment, not a choice the owner was offered: wait for E7.

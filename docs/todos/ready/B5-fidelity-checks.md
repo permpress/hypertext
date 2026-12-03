@@ -25,7 +25,7 @@ Compare a live fixture page with a saved file and score text, resources, boxes a
 
 **In scope:** scores, thresholds in one file, and deletion tests.
 
-**Out of scope:** real-page runs, time and size trends.
+**Out of scope:** real-page runs; state, size, time and memory measures ([B7](B7-state-and-cost-measures.md)).
 
 ## Target files
 
@@ -33,11 +33,13 @@ Compare a live fixture page with a saved file and score text, resources, boxes a
 |---|---|
 | `packages/harness/src/reference.ts` | (new) text, resources and boxes read over the DevTools Protocol |
 | `packages/harness/src/compare.ts` | (new) `compare(reference, saved): Scores` |
+| `packages/harness/fixtures/<name>/saved.html` | (new) hand-written correct file that passes B4 |
 | `packages/harness/src/thresholds.ts` | (new) |
 | `packages/harness/test/compare.test.ts` | (new) |
 
 ## Steps
 
+- [ ] When splitting, make B5a depend on B4's last part and B5b on B5a, and update every `Depends on` that names B5.
 - [ ] Capture the reference at one moment, with animations stopped.
 - [ ] Score visible text kept, extra text and order; missing resources by area; boxes within 2 px; differing pixels.
 - [ ] For each correct file, delete one paragraph, image, font and frame in turn and expect a failure.

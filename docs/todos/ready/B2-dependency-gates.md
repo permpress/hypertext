@@ -18,7 +18,7 @@ Add the checks that keep packages small, one-directional and license-clean.
 
 ## Context
 
-- [Plan](../../plans/packmein-v1.md), section 9.3 approval record and section 6: allowed licenses and package direction.
+- [Plan](../../plans/packmein-v1.md), section 10, "The owner approved the plan": allowed licenses. Section 6: what each package may depend on.
 - `.jscpd.json` already holds the duplication settings.
 
 ## Scope
@@ -33,8 +33,8 @@ Add the checks that keep packages small, one-directional and license-clean.
 |---|---|
 | `knip.json` | (new) |
 | `scripts/check-licenses.mjs` | (new) reads `pnpm licenses list --json` |
-| `scripts/license-exceptions.json` | (new, empty) each entry needs a reason and a review date |
-| `scripts/check-package-direction.mjs` | (new) `core` depends on no workspace package |
+| `scripts/license-exceptions.json` | (new, empty) each entry needs the owner's quoted yes, a reason and a review date |
+| `scripts/check-package-direction.mjs` | (new) each package may depend only on the packages listed under Needs in plan section 6; unlisted packages fail |
 | `scripts/test/check-licenses.test.mjs, check-package-direction.test.mjs` | (new) |
 | `Makefile` | add all four to `check-code` |
 
@@ -52,7 +52,7 @@ Add the checks that keep packages small, one-directional and license-clean.
 | A missing or unreadable license | Fails |
 | `(MIT OR GPL-3.0)` | Passes, because one allowed choice exists |
 | `MIT AND GPL-3.0` | Fails |
-| An exception without a reason or date, or past its date | Fails |
+| An exception without the owner's yes, a reason or a date, or past its date | Fails |
 | `core` depending on `@packmein/browser` | Fails |
 
 ## Acceptance criteria

@@ -32,18 +32,19 @@ Replace the stub code checks with a pnpm workspace that typechecks, lints and te
 | File | Change |
 |---|---|
 | `package.json, pnpm-workspace.yaml, .npmrc` | (new) private root; `packageManager` pinned; exact versions; minimum release age |
-| `.nvmrc` | (new) Node 24 |
+| `.nvmrc, .bun-version` | (new) Node 24 and a pinned Bun |
 | `tsconfig.base.json` | (new) strict, erasable syntax only |
 | `biome.json` | (new) lint, format, size limits |
 | `packages/core/package.json, tsconfig.json` | (new) `@packmein/core`, no browser or Node types |
 | `packages/core/src/errors.ts, src/index.ts` | (new) error codes from plan section 5.4 |
 | `packages/core/test/errors.test.ts` | (new) |
-| `Makefile` | real `check-code`, `fmt`, `test`; `doctor` checks pnpm and the Node version |
-| `.github/workflows/ci.yml, actions.lock` | install pnpm and Node from the pinned files, then frozen install |
+| `Makefile` | real `check-code`, `fmt`, `test`; `doctor` checks pnpm, Node and Bun versions |
+| `.github/workflows/ci.yml, actions.lock` | install pinned pnpm, Node and Bun, then frozen install; regenerate the lock with `gh actions-lock` |
+| `.github/dependabot.yml` | enable npm weekly with a 7-day cooldown |
 
 ## Steps
 
-- [ ] Read current releases of TypeScript, Biome and pnpm; pin exact versions at least a week old and record them in the pull request.
+- [ ] Read current releases of TypeScript, Biome, pnpm and Bun; pin exact versions at least a week old and record them in the pull request.
 - [ ] Add the root files and `packages/core`.
 - [ ] Export `ERROR_CODES` (the eight codes in plan section 5.4), the type `ErrorCode`, and `class PackmeinError extends Error { readonly code: ErrorCode }`.
 - [ ] Compile core with `lib` limited to the language, so that `document` and `process` fail to typecheck.

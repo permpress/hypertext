@@ -51,10 +51,11 @@ Answer one question: can a narrow output form, checked without a browser, keep h
 | Another character set, a byte order mark, NUL or a lone surrogate | Rejected |
 | Markup inside `srcdoc`, SVG, MathML, `select`, `template` and style text | Checked by the same rules or banned |
 | A placeholder lost, repeated or moved | Rejected |
+| SVG or other markup inside `data:` | Checked before encoding, or banned |
 
 ## Acceptance criteria
 
-Pass: nothing the checker accepts runs code or makes a request, and memory is recorded. If it fails: browserless capture does not ship. The result states pass, fail or partly, and what was not tested.
+Pass: the checker accepts the writer's output for every correct case, nothing it accepts runs code or makes a request with the file's policy removed, and memory is recorded. If it fails: browserless capture does not ship. The result states pass, fail or partly, and what was not tested.
 
 ## Tests
 

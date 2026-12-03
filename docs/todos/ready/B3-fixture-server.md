@@ -40,6 +40,7 @@ Create the private harness package with a local server on two origins and the fi
 ## Steps
 
 - [ ] Listen on loopback only, on two free ports, using `127.0.0.1` and `localhost` as separate origins.
+- [ ] Replace `{{ORIGIN_A}}` and `{{ORIGIN_B}}` in text responses, because ports are random.
 - [ ] Create every image and font in the repository or by code; store no third-party page or asset.
 - [ ] Define the manifest: entry path, expected visible text, expected resources, and expected losses per route.
 
