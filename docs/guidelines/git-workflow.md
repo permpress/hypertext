@@ -25,7 +25,7 @@ scripts/worktree-new.sh feat/b2a-login-form   # fetches origin/main, creates ../
 
 ## Commits
 
-Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, no period, about 72 characters. Breaking changes use `!` or a `BREAKING CHANGE:` footer. The body explains **why**. Agent commits end with the attribution trailer the harness configures.
+Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, no period, about 72 characters. Breaking changes use `!` or a `BREAKING CHANGE:` footer. The body explains **why**. Commits and PR descriptions carry no AI attribution lines (see `AGENTS.md`).
 
 ## Pull requests
 
@@ -47,7 +47,7 @@ Draft all prose with the `/writing` skill. Prose means text a person reads, such
 
 Reviewers look at correctness and safety first, then API surface, boundaries and tests; docs and style come last. Leave to tools what a tool can enforce.
 
-### The owner's rule, 2026-12-03
+### The owner asked for two code reviews and a writing review (2026-12-03)
 
 - The owner's words, given without a question from us: "we'll make sure to user [sic] /writing for writing and add an additional review /writing-review for any copy add this in addition to the /code-review process that we have - one high (on opus), followed by one medium if there are more than 7 issues or low if there are less than 7 issues".
 - Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and step 4, are our additions.

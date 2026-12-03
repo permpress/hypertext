@@ -22,4 +22,10 @@
 
 ## Releases
 
-Nothing is released yet. Releases will be automatic when the project reaches that stage (owner, 2026-12-03: "We'll also set up the releases to be automatic when we get to that stage"). Suggested for then: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
+Nothing is released yet.
+
+- The owner's words, given without a question from us (2026-12-03): "We'll also set up the releases to be automatic when we get to that stage".
+- Our reading (the owner may correct it): releases become automatic once the project starts releasing, and nothing is built before then.
+- Open question: the v1 plan proposes staged publishing, where a person approves each release. The owner has not said whether "automatic" allows that step.
+
+Suggested for then: a changelog entry for each user-visible change, publishing through OIDC (OpenID Connect) trusted publishing instead of long-lived tokens, and one release at a time.
