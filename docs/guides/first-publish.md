@@ -1,15 +1,15 @@
-# Publish `@packmein/core` once by hand, then let CI release
+# Publish each package once by hand, then let CI release
 
-This guide is for the owner of the `@packmein` npm scope. Only the owner runs these steps, because they use the owner's npm account. The steps come from npm and pnpm documentation as of December 2026, and nobody has run the publishing steps for this project yet.
+This guide is for the owner of the `@packmein` npm scope. Only the owner runs these steps, because they use the owner's npm account. The steps come from npm and pnpm documentation as of December 2026. The owner reported the first publish of `@packmein/core` done on 2026-12-03. Nobody on this project has yet run the rollback or trusted publisher steps.
 
 ## Prepare the npm account
 
 1. Turn on 2FA (two-factor authentication): on npmjs.com, open your profile picture, then **Account**, then **Enable 2FA**. npm's page describes only security keys, which include Touch ID and Windows Hello. Keep the recovery codes in a password manager. Logging in with a recovery code blocks publishing for 72 hours ([npm: configuring 2FA](https://docs.npmjs.com/configuring-two-factor-authentication)).
 2. Check that `packmein` is your npm username, or an organization in which you may publish. Each user and organization gets the scope matching its name ([npm: scopes](https://docs.npmjs.com/about-scopes)).
 
-## Publish version 0.0.1 from a fresh clone
+## Publish a version by hand from a fresh clone
 
-We recommend `0.0.1` for the first publish, and the manifest holds that number. SemVer treats every `0.y.z` version as [initial development](https://semver.org/#spec-item-4) and suggests starting at `0.1.0`. Our opinion is to keep `0.1.0` for the first release that saves a page. To choose another number, change it in a pull request first.
+The steps below use `0.0.1`, the number of the first publish. SemVer treats every `0.y.z` version as [initial development](https://semver.org/#spec-item-4) and suggests starting at `0.1.0`. Our opinion is to keep `0.1.0` for the first release that saves a page. To publish another number, change the manifest in a pull request first.
 
 Run these after the manifest change is on `main`. First build and read the tarball, before you log in, so that no build runs while a token is stored. `make ci` takes several minutes and needs Google Chrome.
 
@@ -53,11 +53,23 @@ npm install @packmein/core@0.0.1
 node -e "import('@packmein/core').then((m) => console.log(m.ERROR_CODES))"
 ```
 
-After the first publish, open a pull request that records the release, because these statements are then false:
+## If npm answers E402, publish the tarball with `npm`
 
-- the **Install** section of the root [README](../../README.md), which says that nothing is published;
-- "Nothing is released yet" under Releases in [CI and release](../agents/ci-and-release.md);
-- the opening of this guide, which says that nobody has run the publishing steps.
+On 2026-12-03 a publish attempt by the owner failed with this error:
+
+```text
+npm error code E402
+npm error 402 Payment Required - PUT https://registry.npmjs.org/@packmein%2fcore - You must sign up for private packages
+```
+
+The message shows that the registry treated the upload as private. Scoped packages are private unless the publish asks for public access ([npm: scoped public packages](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages)), so we infer that the request did not ask. We do not know why: the manifest and the `pnpm publish` command above both ask for public access, and we did not see the exact command that failed. We suggested publishing the same tarball with `npm`, from the clone, with your version number and on one line:
+
+```sh
+npm login
+npm publish ../packmein-core-0.0.1.tgz --access=public; npm logout
+```
+
+The owner then reported "publishing done", without saying which command succeeded. Still pack with `pnpm`, because `pnpm pack` adds the license.
 
 ## Configure the trusted publisher when the release workflow is ready
 
@@ -93,8 +105,8 @@ Each later package needs the same two stages. Publish it once by hand, because t
 
 - Whether npm still lets you set up an authenticator app as a new second factor: the pages above mention only security keys.
 - How many trusted publishers a package may have. The trusted publishing page says up to 10, and the `npm trust` page says one.
-- Whether the post-publish install works at once. We have nothing published to try it on.
-- How publishing a tarball behaves in practice. We read the pnpm source and have published nothing.
+- Whether the published package installs. We have not queried the registry or tried it.
+- Which command completed the first publish, and why the first attempt got E402.
 - What removing a whole package takes with it. We infer that its trusted publisher and settings go too.
 
 ## Roll back by deprecating the version and publishing a fixed one
