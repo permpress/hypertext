@@ -1,11 +1,8 @@
 // Opens a live page for the reference that a saved file is compared with, in a browser that reaches
 // the local servers the caller names and nothing else.
-import { type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
-import { type PageReport, watchPage } from './open-offline.ts'
+import type { DevToolsEvent } from './chrome.ts'
+import { type PageReport, watchIsolated } from './open-offline.ts'
 import { shortAddress } from './scan.ts'
-import { startSinkhole } from './sinkhole.ts'
-
-const TIME_LIMIT_MS = 60_000
 
 interface ResponseSeen {
   response: { url: string; status: number }
@@ -37,20 +34,14 @@ export async function openLivePage(
   localOrigins: readonly string[],
   { tempRoot }: LiveOptions = {},
 ): Promise<PageReport> {
-  const sinkhole = await startSinkhole(localOrigins)
-  try {
-    const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs: TIME_LIMIT_MS, tempRoot }
-    const failed: string[] = []
-    const report = await withIsolatedChrome(chromeOptions, (devTools) => {
-      devTools.listen((event) => failed.push(...failedLoads(event)))
-      return watchPage(devTools, url, () => sinkhole.attempts().length)
-    })
-    const refused = sinkhole.attempts()
-    if (refused.length > 0)
-      throw new Error(`${url} asked for more than the local origins: ${refused.join(', ')}`)
-    if (failed.length > 0) throw new Error(`${url} got ${failed.join(', ')}`)
-    return report
-  } finally {
-    await sinkhole.close()
-  }
+  const failed: string[] = []
+  const { page, refused } = await watchIsolated(url, {
+    localOrigins,
+    tempRoot,
+    listen: (event) => failed.push(...failedLoads(event)),
+  })
+  if (refused.length > 0)
+    throw new Error(`${url} asked for more than the local origins: ${refused.join(', ')}`)
+  if (failed.length > 0) throw new Error(`${url} got ${failed.join(', ')}`)
+  return page
 }

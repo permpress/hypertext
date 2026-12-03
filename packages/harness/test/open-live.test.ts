@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fillOrigins, loadFixtures } from '../src/manifest.ts'
+import { openLivePage } from '../src/open-live.ts'
 import { htmlDocument } from '../src/planted.ts'
-import { openLivePage } from '../src/reference.ts'
 import { type FixtureServer, startFixtureServer } from '../src/server.ts'
 import { BROWSER_TEST, leavesNothingBehind, withForbiddenListeners } from './offline-helpers.ts'
 
 /** Runs `use` with a server whose one fixture holds a page with this body. */
 async function serving(body: string, use: (server: FixtureServer, url: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'packmein-reference-test-'))
+  const root = await mkdtemp(join(tmpdir(), 'packmein-open-live-test-'))
   try {
     await mkdir(join(root, 'scratch'))
     await writeFile(join(root, 'scratch', 'page.html'), htmlDocument(body))

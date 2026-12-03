@@ -326,30 +326,51 @@ export interface CheckOptions {
   tempRoot?: string
 }
 
-async function checkInChrome(
-  file: string,
-  { secrets = [], timeLimitMs = TIME_LIMIT_MS, tempRoot }: CheckOptions,
-): Promise<Finding[]> {
-  const url = pathToFileURL(file).href
-  const sinkhole = await startSinkhole()
+export interface IsolatedWatchOptions {
+  /** The local servers the browser may reach, as `startSinkhole` takes them; none if left out. */
+  localOrigins?: readonly string[]
+  /** How long the work with the browser may take, 60 seconds if left out. */
+  timeLimitMs?: number | undefined
+  /** The folder that holds the browser's temporary profile. */
+  tempRoot?: string | undefined
+  /** Hears each event of the browser. */
+  listen?: (event: DevToolsEvent) => void
+}
+
+/**
+ * Watches `url` in a new isolated browser behind a new sinkhole, and removes both. `refused` holds
+ * the sinkhole's entry for each connection it did not pass on.
+ */
+export async function watchIsolated(
+  url: string,
+  { localOrigins, timeLimitMs = TIME_LIMIT_MS, tempRoot, listen }: IsolatedWatchOptions = {},
+): Promise<{ page: PageReport; refused: string[] }> {
+  const sinkhole = await startSinkhole(localOrigins)
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
-    const page = await withIsolatedChrome(chromeOptions, (devTools) =>
-      watchPage(devTools, url, () => sinkhole.attempts().length),
-    )
-    const connections = sinkhole.attempts()
-    const connectionFindings = connections.map((to) =>
-      browserFinding('sinkhole', `connection to ${to}`),
-    )
-    const connectionReadings = connections.map((to) => browserReading('sinkhole', to))
-    // Searched apart, so that a secret the page both shows and sends is reported as both.
-    const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
-      findSecrets(secrets, readings),
-    )
-    return [...connectionFindings, ...page.findings, ...secretFindings]
+    const page = await withIsolatedChrome(chromeOptions, (devTools) => {
+      if (listen) devTools.listen(listen)
+      return watchPage(devTools, url, () => sinkhole.attempts().length)
+    })
+    return { page, refused: sinkhole.attempts() }
   } finally {
     await sinkhole.close()
   }
+}
+
+async function checkInChrome(
+  file: string,
+  { secrets = [], timeLimitMs, tempRoot }: CheckOptions,
+): Promise<Finding[]> {
+  const url = pathToFileURL(file).href
+  const { page, refused } = await watchIsolated(url, { timeLimitMs, tempRoot })
+  const connectionFindings = refused.map((to) => browserFinding('sinkhole', `connection to ${to}`))
+  const connectionReadings = refused.map((to) => browserReading('sinkhole', to))
+  // Searched apart, so that a secret the page both shows and sends is reported as both.
+  const secretFindings = [page.shown, [...page.sent, ...connectionReadings]].flatMap((readings) =>
+    findSecrets(secrets, readings),
+  )
+  return [...connectionFindings, ...page.findings, ...secretFindings]
 }
 
 /**

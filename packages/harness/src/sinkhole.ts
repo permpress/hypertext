@@ -39,12 +39,12 @@ function destination(request: Buffer): string | undefined {
 
 // The address is fixed, so that nothing a caller names can send a byte off this machine.
 function passOn(browser: Socket, port: number): void {
-  const server = connect(port, '127.0.0.1', () => {
+  const upstream = connect(port, '127.0.0.1', () => {
     browser.write(SUCCESS)
-    browser.pipe(server).pipe(browser)
+    browser.pipe(upstream).pipe(browser)
   })
-  server.on('error', () => browser.destroy())
-  browser.on('close', () => server.destroy())
+  upstream.on('error', () => browser.destroy())
+  browser.on('close', () => upstream.destroy())
 }
 
 /** Reads one connection up to its destination, then hands both to `onDestination`. */
@@ -79,21 +79,28 @@ export async function startSinkhole(localOrigins: readonly string[] = []): Promi
       return [host, Number(port)]
     }),
   )
-  // A connection that is passed on leaves its place empty.
-  const attempts: (string | undefined)[] = []
+  // The connections not passed on, by the order of their arrival.
+  const refused = new Map<number, string>()
+  let arrived = 0
   const openSockets = new Set<Socket>()
   const server = createServer((socket) => {
+    arrived += 1
+    const connection = arrived
     // Counted on arrival, so a connection that never names a destination is not lost.
-    const attemptIndex = attempts.push('a connection that named no destination') - 1
+    refused.set(connection, 'a connection that named no destination')
     openSockets.add(socket)
     socket.on('close', () => openSockets.delete(socket))
     // A browser that is killed resets its connections; the attempt is already counted.
     socket.on('error', () => socket.destroy())
     readDestination(socket, (target) => {
       const port = passedPorts.get(target)
-      attempts[attemptIndex] = port === undefined ? target : undefined
-      if (port === undefined) socket.end(REFUSAL)
-      else passOn(socket, port)
+      if (port === undefined) {
+        refused.set(connection, target)
+        socket.end(REFUSAL)
+      } else {
+        refused.delete(connection)
+        passOn(socket, port)
+      }
     })
   })
   await new Promise<void>((resolve, reject) => {
@@ -102,7 +109,7 @@ export async function startSinkhole(localOrigins: readonly string[] = []): Promi
   })
   return {
     port: (server.address() as AddressInfo).port,
-    attempts: () => attempts.filter((attempt) => attempt !== undefined),
+    attempts: () => [...refused.values()],
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())
