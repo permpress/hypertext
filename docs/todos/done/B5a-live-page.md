@@ -25,7 +25,7 @@ Open a live page from the fixture server in the isolated headless Chrome, with n
 
 **In scope:** a browser that reaches only the local origins it is given, and a check that the live page is whole.
 
-**Out of scope:** visible text and animations ([B5b](../done/B5b-visible-text.md)), scores ([B5c](../ready/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
+**Out of scope:** visible text and animations ([B5b](../done/B5b-visible-text.md)), scores ([B5c](../done/B5c-text-scores.md)), frames ([B5d](../ready/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
 
 This todo was split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
 
