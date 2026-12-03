@@ -33,7 +33,7 @@ function destination(request: Buffer): string | undefined {
   return `${name}:${request.readUInt16BE(5 + length)}`
 }
 
-function answer(socket: Socket, named: (destination: string) => void): void {
+function answer(socket: Socket, onDestination: (destination: string) => void): void {
   let received = Buffer.alloc(0)
   let isGreeted = false
   socket.on('data', (chunk) => {
@@ -47,19 +47,19 @@ function answer(socket: Socket, named: (destination: string) => void): void {
     }
     const target = destination(received)
     if (target === undefined) return
-    named(target)
+    onDestination(target)
     socket.end(REFUSAL)
   })
 }
 
 export async function startSinkhole(): Promise<Sinkhole> {
   const attempts: string[] = []
-  const open = new Set<Socket>()
+  const openSockets = new Set<Socket>()
   const server = createServer((socket) => {
     // Counted on arrival, so a connection that never names a destination is not lost.
     const attemptIndex = attempts.push('a connection that named no destination') - 1
-    open.add(socket)
-    socket.on('close', () => open.delete(socket))
+    openSockets.add(socket)
+    socket.on('close', () => openSockets.delete(socket))
     // A browser that is killed resets its connections; the attempt is already counted.
     socket.on('error', () => socket.destroy())
     answer(socket, (target) => {
@@ -76,7 +76,7 @@ export async function startSinkhole(): Promise<Sinkhole> {
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve())
-        for (const socket of open) socket.destroy()
+        for (const socket of openSockets) socket.destroy()
       }),
   }
 }

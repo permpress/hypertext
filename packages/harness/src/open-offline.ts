@@ -1,6 +1,7 @@
-// Opens a saved file from disk in an isolated browser and reports every attempt to load something.
-// Three signals cover each other: the sinkhole sees connections, the browser's network events see
-// requests that never connect, and its policy issues name what the file's own policy blocked.
+// Opens a saved file from disk in an isolated browser and reports the load attempts that Chrome
+// shows, which are not all of them: see the limits on `checkOffline`. Three signals cover each
+// other: the sinkhole sees connections, the browser's network events see requests that never
+// connect, and its policy issues name what the file's own policy blocked.
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -39,9 +40,12 @@ const browserFinding = (
   kind: FindingKind = 'load',
 ): Finding => ({ kind, where, detail })
 
-function requestFindings({ requestId, request }: RequestSent, navigation: string): Finding[] {
+function requestFindings(
+  { requestId, request }: RequestSent,
+  navigationLoaderId: string,
+): Finding[] {
   // The request for the file itself carries the identifier of the navigation that asked for it.
-  if (requestId === navigation || EMBEDDED.test(request.url)) return []
+  if (requestId === navigationLoaderId || EMBEDDED.test(request.url)) return []
   return [browserFinding('browser request', `requested ${shortAddress(request.url)}`)]
 }
 
@@ -56,9 +60,9 @@ function policyFindings({ issue }: IssueAdded): Finding[] {
   ]
 }
 
-function eventFindings({ method, params }: DevToolsEvent, navigation: string): Finding[] {
+function eventFindings({ method, params }: DevToolsEvent, navigationLoaderId: string): Finding[] {
   if (method === 'Network.requestWillBeSent')
-    return requestFindings(params as RequestSent, navigation)
+    return requestFindings(params as RequestSent, navigationLoaderId)
   if (method === 'Audits.issueAdded') return policyFindings(params as IssueAdded)
   return []
 }
@@ -66,12 +70,12 @@ function eventFindings({ method, params }: DevToolsEvent, navigation: string): F
 /** Why the page of this session can no longer be watched, if the event says so. */
 function pageFailure(
   { method, params, sessionId }: DevToolsEvent,
-  page: string,
+  pageSessionId: string,
 ): string | undefined {
-  if (method === 'Inspector.targetCrashed' && sessionId === page) return 'the page crashed'
+  if (method === 'Inspector.targetCrashed' && sessionId === pageSessionId) return 'the page crashed'
   if (
     method === 'Target.detachedFromTarget' &&
-    (params as { sessionId: string }).sessionId === page
+    (params as { sessionId: string }).sessionId === pageSessionId
   )
     return 'the page went away'
   return undefined
@@ -83,7 +87,8 @@ function unlessAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
     const abort = () => reject(signal.reason)
     if (signal.aborted) abort()
     signal.addEventListener('abort', abort, { once: true })
-    work.then(resolve, reject)
+    // A signal outlives many of these waits, so each takes its listener away again.
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
   })
 }
 
@@ -92,15 +97,19 @@ async function fallQuiet(count: () => number, signal: AbortSignal): Promise<void
   let before: number
   do {
     before = count()
-    await sleep(QUIET_MS, undefined, { signal }).catch(() => signal.throwIfAborted())
+    // An abort also cancels the timer, and the signal's own reason is the one thrown.
+    await unlessAborted(signal, sleep(QUIET_MS, undefined, { signal }))
   } while (count() !== before)
 }
 
-/** Opens `url` in a new page of the browser and reports what the page asks for. */
+/**
+ * Opens `url` in a new page of the browser and reports what the page asks for. `countConnections`
+ * only helps to tell when the page has fallen quiet; reporting the connections is the caller's job.
+ */
 export async function watchPage(
   devTools: DevTools,
   url: string,
-  connections: () => number,
+  countConnections: () => number,
 ): Promise<Finding[]> {
   const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
     url: 'about:blank',
@@ -111,16 +120,15 @@ export async function watchPage(
   })
   for (const domain of ['Inspector', 'Page', 'Network', 'Audits'])
     await devTools.send(`${domain}.enable`, {}, sessionId)
-  const page = new AbortController()
-  const ended = AbortSignal.any([devTools.closed, page.signal])
+  const pageLost = new AbortController()
+  const watchingFailed = AbortSignal.any([devTools.closed, pageLost.signal])
   const events: DevToolsEvent[] = []
-  const loaded = new Promise<void>((done) => {
-    devTools.listen((event) => {
-      const failure = pageFailure(event, sessionId)
-      if (failure) page.abort(new Error(failure))
-      events.push(event)
-      if (event.method === 'Page.loadEventFired') done()
-    })
+  const loaded = Promise.withResolvers<void>()
+  devTools.listen((event) => {
+    const failure = pageFailure(event, sessionId)
+    if (failure) pageLost.abort(new Error(failure))
+    events.push(event)
+    if (event.method === 'Page.loadEventFired') loaded.resolve()
   })
   const { loaderId, errorText } = await devTools.send<{ loaderId: string; errorText?: string }>(
     'Page.navigate',
@@ -128,14 +136,21 @@ export async function watchPage(
     sessionId,
   )
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
-  await unlessAborted(ended, loaded)
-  await fallQuiet(() => events.length + connections(), ended)
+  await unlessAborted(watchingFailed, loaded.promise)
+  await fallQuiet(() => events.length + countConnections(), watchingFailed)
   // A page that hangs without an event would otherwise pass: only an answer shows that it is alive.
-  await unlessAborted(ended, devTools.send('Runtime.evaluate', { expression: '0' }, sessionId))
+  await unlessAborted(
+    watchingFailed,
+    devTools.send('Runtime.evaluate', { expression: '0' }, sessionId),
+  )
   return events.flatMap((event) => eventFindings(event, loaderId))
 }
 
 export interface CheckOptions {
+  /**
+   * How long the work with the browser may take, 60 seconds if left out; past it the check throws.
+   * `withIsolatedChrome` says what happens outside this limit.
+   */
   timeLimitMs?: number
   /** The folder that holds the browser's temporary profile. */
   tempRoot?: string
@@ -156,14 +171,14 @@ export async function checkOffline(
   const url = pathToFileURL(resolve(path)).href
   const sinkhole = await startSinkhole()
   try {
-    const browser = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
-    const seen = await withIsolatedChrome(browser, (devTools) =>
+    const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
+    const seen = await withIsolatedChrome(chromeOptions, (devTools) =>
       watchPage(devTools, url, () => sinkhole.attempts().length),
     )
-    const connections = sinkhole
+    const sinkholeFindings = sinkhole
       .attempts()
       .map((to) => browserFinding('sinkhole', `connection to ${to}`))
-    return [...connections, ...seen]
+    return [...sinkholeFindings, ...seen]
   } finally {
     await sinkhole.close()
   }

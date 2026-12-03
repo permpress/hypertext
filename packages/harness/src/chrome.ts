@@ -16,7 +16,7 @@ const CHROME_PATHS = [
 ]
 const STOP_TIME_LIMIT_MS = 10_000
 // Enough of the end of Chrome's error output to name why it left.
-const KEPT_ERROR_OUTPUT = 4000
+const KEPT_ERROR_OUTPUT_CHARS = 4000
 // A helper process that outlives the browser holds the end of that output back.
 const ERROR_OUTPUT_WAIT_MS = 500
 
@@ -116,7 +116,7 @@ export function connect(browser: ChildProcess): DevTools {
   browser.on('error', fail)
   let errorOutput = ''
   browser.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-    errorOutput = (errorOutput + chunk).slice(-KEPT_ERROR_OUTPUT)
+    errorOutput = (errorOutput + chunk).slice(-KEPT_ERROR_OUTPUT_CHARS)
   })
   browser.on('exit', (code, signal) => {
     const left = () => fail(new Error(`Chrome exited early (${signal ?? code}): ${errorOutput}`))

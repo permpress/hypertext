@@ -62,7 +62,8 @@ jobs:
         with: { bun-version-file: .bun-version }
       - run: make install
       - run: make check-code
-      # The offline tests use the runner's own Chrome, whose version changes with the image.
+      # The offline tests use the runner's own Chrome, whose version changes with the image. The
+      # printed version shows whether a changed result came with a new Chrome.
       - run: google-chrome --version
       - run: make test
 

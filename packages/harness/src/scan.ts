@@ -187,8 +187,12 @@ function trimAddress(value: string): string {
   return trimEnd(text.slice(start), isSpaceOrControl)
 }
 
+// Long enough to show the host and path of a usual address, short enough that a data URL does not
+// flood a report.
+const SHOWN_ADDRESS_CHARS = 200
+
 /** An address cut to a length that a finding can carry. */
-export const shortAddress = (address: string): string => address.slice(0, 200)
+export const shortAddress = (address: string): string => address.slice(0, SHOWN_ADDRESS_CHARS)
 
 function refuseAddress(address: string, context: Context): void {
   const script = /^(javascript|vbscript):/i.test(address)

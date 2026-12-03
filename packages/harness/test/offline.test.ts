@@ -20,7 +20,7 @@ import {
 import type { Finding } from '../src/scan.ts'
 import { startSinkhole } from '../src/sinkhole.ts'
 
-const BROWSER = { timeout: 120_000 }
+const BROWSER_TEST = { timeout: 120_000 }
 const POLICY = `<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'">`
 
 const page = (body: string, head = POLICY) =>
@@ -55,47 +55,56 @@ function assertFound(found: Finding[], where: BrowserSignal, detail: string): vo
   )
 }
 
-test('the browser sends nothing past the sinkhole, whatever a file tries', BROWSER, async () => {
-  const reached: string[] = []
-  const web = createServer((socket) => {
-    reached.push('TCP')
-    socket.destroy()
-  })
-  const datagrams = createSocket('udp4').on('message', () => reached.push('UDP'))
-  await new Promise<void>((done) => web.listen(0, '127.0.0.1', done))
-  await new Promise<void>((done) => datagrams.bind(0, '127.0.0.1', done))
-  try {
-    const { port } = web.address() as AddressInfo
-    const udp = datagrams.address().port
-    const found = await check(
-      page(
-        `<img src="http://127.0.0.1:${port}/a"><img src="http://localhost:${port}/b">
+test(
+  'the browser sends nothing past the sinkhole, whatever a file tries',
+  BROWSER_TEST,
+  async () => {
+    const reached: string[] = []
+    const web = createServer((socket) => {
+      reached.push('TCP')
+      socket.destroy()
+    })
+    const datagrams = createSocket('udp4').on('message', () => reached.push('UDP'))
+    await new Promise<void>((done) => web.listen(0, '127.0.0.1', done))
+    await new Promise<void>((done) => datagrams.bind(0, '127.0.0.1', done))
+    try {
+      const { port } = web.address() as AddressInfo
+      const udpPort = datagrams.address().port
+      const found = await check(
+        page(
+          `<img src="http://127.0.0.1:${port}/a"><img src="http://localhost:${port}/b">
 <script>
 fetch('http://fetch.invalid/').catch(() => {})
 new WebSocket('ws://socket.invalid/')
-new WebTransport('https://127.0.0.1:${udp}/').ready.catch(() => {})
-const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udp}' }] })
+new WebTransport('https://127.0.0.1:${udpPort}/').ready.catch(() => {})
+const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udpPort}' }] })
 peer.createDataChannel('d')
 peer.createOffer().then((offer) => peer.setLocalDescription(offer))
 </script>`,
-        '',
-      ),
-    )
-    assert.deepEqual(reached, [])
-    for (const to of [`127.0.0.1:${port}`, `localhost:${port}`, 'fetch.invalid', 'socket.invalid'])
-      assertFound(found, 'sinkhole', to)
-  } finally {
-    web.close()
-    datagrams.close()
-  }
-})
+          '',
+        ),
+      )
+      assert.deepEqual(reached, [])
+      for (const to of [
+        `127.0.0.1:${port}`,
+        `localhost:${port}`,
+        'fetch.invalid',
+        'socket.invalid',
+      ])
+        assertFound(found, 'sinkhole', to)
+    } finally {
+      web.close()
+      datagrams.close()
+    }
+  },
+)
 
-test('a correct file with ordinary links passes', BROWSER, async () => {
+test('a correct file with ordinary links passes', BROWSER_TEST, async () => {
   assert.deepEqual(await checkOffline(saved('correct/page.html')), [])
 })
 
 for (const [position, pageWith] of Object.entries({ 'at the top': page, 'in a frame': framed })) {
-  test(`a remote image that the policy blocks fails ${position}`, BROWSER, async () => {
+  test(`a remote image that the policy blocks fails ${position}`, BROWSER_TEST, async () => {
     const found = await check(pageWith('<img src="http://blocked.invalid/a.png">'))
     assertFound(found, 'content security policy', 'img-src blocked http://blocked.invalid/a.png')
     assertFound(found, 'browser request', 'http://blocked.invalid/a.png')
@@ -105,49 +114,49 @@ for (const [position, pageWith] of Object.entries({ 'at the top': page, 'in a fr
     )
   })
 
-  test(`a bare preconnect fails ${position}`, BROWSER, async () => {
+  test(`a bare preconnect fails ${position}`, BROWSER_TEST, async () => {
     const found = await check(pageWith('<link rel="preconnect" href="https://early.invalid">'))
     assertFound(found, 'sinkhole', 'early.invalid:443')
   })
 
-  test(`a remote srcset fails ${position}`, BROWSER, async () => {
+  test(`a remote srcset fails ${position}`, BROWSER_TEST, async () => {
     const found = await check(pageWith('<img srcset="http://set.invalid/b.png 1x">'))
     assertFound(found, 'browser request', 'http://set.invalid/b.png')
   })
 }
 
-test('a refresh tag fails', BROWSER, async () => {
+test('a refresh tag fails', BROWSER_TEST, async () => {
   const refresh = '<meta http-equiv="refresh" content="0;url=http://refresh.invalid/">'
   const found = await check(page('', `${refresh}${POLICY}`))
   assertFound(found, 'sinkhole', 'refresh.invalid:80')
 })
 
-test('a reference placed before the policy tag fails', BROWSER, async () => {
+test('a reference placed before the policy tag fails', BROWSER_TEST, async () => {
   const found = await checkOffline(saved('faulty/load.remote-stylesheet.html'))
   assertFound(found, 'sinkhole', 'example.invalid:443')
 })
 
-test('a file beside the saved one fails', BROWSER, async () => {
+test('a file beside the saved one fails', BROWSER_TEST, async () => {
   const found = await check(page('<img src="sibling.png">', ''))
   assertFound(found, 'browser request', 'sibling.png')
 })
 
 // Chrome behind a proxy looks no name up early, and it runs no refresh in a sandboxed frame. Only
 // the static scan reports these. A failure here means the browser run now sees more.
-test('a dns-prefetch hint and a refresh in a frame are not observed', BROWSER, async () => {
+test('a dns-prefetch hint and a refresh in a frame are not observed', BROWSER_TEST, async () => {
   const hint = '<link rel="dns-prefetch" href="//lookup.invalid">'
   const refresh = '<meta http-equiv="refresh" content="0;url=http://inner.invalid/">'
   assert.deepEqual(await check(page(hint)), [])
   assert.deepEqual(await check(framed(refresh)), [])
 })
 
-interface Running {
+interface RunningProcess {
   pid: number
   group: number
   command: string
 }
 
-function runningProcesses(): Running[] {
+function runningProcesses(): RunningProcess[] {
   const listing = execFileSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,command='], {
     encoding: 'utf8',
     maxBuffer: 2 ** 26,
@@ -175,7 +184,7 @@ async function leavesNothingBehind(use: (tempRoot: string) => Promise<void>): Pr
   }
 }
 
-test('a browser that stops answering fails in time and leaves nothing', BROWSER, async () => {
+test('a browser that stops answering fails in time and leaves nothing', BROWSER_TEST, async () => {
   const endless = page('<script>for (;;) {}</script>', '')
   await leavesNothingBehind((tempRoot) =>
     assert.rejects(
@@ -185,7 +194,7 @@ test('a browser that stops answering fails in time and leaves nothing', BROWSER,
   )
 })
 
-test('a file that cannot be opened fails and leaves nothing', BROWSER, async () => {
+test('a file that cannot be opened fails and leaves nothing', BROWSER_TEST, async () => {
   await leavesNothingBehind((tempRoot) =>
     assert.rejects(checkOffline(join(scratch, 'absent.html'), { tempRoot }), /could not open/),
   )
@@ -208,35 +217,36 @@ async function waitFor<T>(what: string, look: () => T | undefined): Promise<T> {
   throw new Error(`waited in vain for ${what}`)
 }
 
+// The main process leads the group of the others.
+const isMain = ({ pid, group }: RunningProcess) => pid === group
+
 /** Kills the processes that match among those of the browser whose profile is under `folder`. */
-async function killInBrowser(folder: string, matches: (found: Running) => boolean): Promise<void> {
-  // The main process leads the group of the others.
-  const main = await waitFor('a browser', () =>
-    processesNaming(folder).find(({ pid, group }) => pid === group),
-  )
+async function killInBrowser(
+  folder: string,
+  matches: (found: RunningProcess) => boolean,
+): Promise<void> {
+  const main = await waitFor('a browser', () => processesNaming(folder).find(isMain))
   for (const found of runningProcesses())
     if (found.group === main.pid && matches(found)) process.kill(found.pid, 'SIGKILL')
 }
 
-const isMain = ({ pid, group }: Running) => pid === group
-
 const DEATHS = {
   'the browser dies': { matches: isMain, reason: /Chrome exited early/ },
   'the page crashes': {
-    matches: ({ command }: Running) => command.includes('--type=renderer'),
+    matches: ({ command }: RunningProcess) => command.includes('--type=renderer'),
     reason: /the page crashed/,
   },
 }
 
 // The sinkhole is the test's own, so that it can tell when the page has loaded.
 for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
-  test(`the check fails when ${death} after the page has loaded`, BROWSER, async () => {
+  test(`the check fails when ${death} after the page has loaded`, BROWSER_TEST, async () => {
     const url = pathToFileURL(await write(BUSY)).href
     const sinkhole = await startSinkhole()
     try {
       await leavesNothingBehind(async (tempRoot) => {
-        const browser = { proxyPort: sinkhole.port, timeLimitMs: 90_000, tempRoot }
-        const watching = withIsolatedChrome(browser, (devTools) =>
+        const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs: 90_000, tempRoot }
+        const watching = withIsolatedChrome(chromeOptions, (devTools) =>
           watchPage(devTools, url, () => sinkhole.attempts().length),
         )
         const rejected = assert.rejects(watching, reason)
@@ -250,7 +260,7 @@ for (const [death, { matches, reason }] of Object.entries(DEATHS)) {
   })
 }
 
-test('the check fails at once when the browser dies before the load', BROWSER, async () => {
+test('the check fails at once when the browser dies before the load', BROWSER_TEST, async () => {
   const endless = page('<script>for (;;) {}</script>', '')
   await leavesNothingBehind(async (tempRoot) => {
     const rejected = assert.rejects(
@@ -285,7 +295,7 @@ test('the check fails when the page is detached after the load', async () => {
   )
 })
 
-test('the check fails when the page stops answering after the load', BROWSER, async () => {
+test('the check fails when the page stops answering after the load', BROWSER_TEST, async () => {
   const stuck = page(
     "<script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 100))</script>",
     '',
@@ -293,11 +303,11 @@ test('the check fails when the page stops answering after the load', BROWSER, as
   await assert.rejects(check(stuck, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
 })
 
-test('a page that never falls quiet fails at the time limit', BROWSER, async () => {
+test('a page that never falls quiet fails at the time limit', BROWSER_TEST, async () => {
   await assert.rejects(check(BUSY, { timeLimitMs: 6000 }), /did not finish within 6000 ms/)
 })
 
-test('a load that follows others after the load event is seen', BROWSER, async () => {
+test('a load that follows others after the load event is seen', BROWSER_TEST, async () => {
   const chain = `<script>let step = 0
 const next = () => {
   step += 1
@@ -308,14 +318,18 @@ addEventListener('load', next)</script>`
   assertFound(await check(page(chain, '')), 'browser request', 'http://step8.invalid/')
 })
 
-test('whatever the policy blocks is reported, also without a remote address', BROWSER, async () => {
-  const written = await check(page('<script>ran()</script><p onclick="ran()">x</p>'))
-  assertFound(written, 'content security policy', 'script-src-elem blocked something in the file')
-  const embedded = '<object data="data:text/plain,x"></object>'
-  assertFound(await check(page(embedded)), 'content security policy', 'object-src blocked data')
-})
+test(
+  'whatever the policy blocks is reported, also without a remote address',
+  BROWSER_TEST,
+  async () => {
+    const inline = await check(page('<script>ran()</script><p onclick="ran()">x</p>'))
+    assertFound(inline, 'content security policy', 'script-src-elem blocked something in the file')
+    const embedded = '<object data="data:text/plain,x"></object>'
+    assertFound(await check(page(embedded)), 'content security policy', 'object-src blocked data')
+  },
+)
 
-test('a delayed refresh and a lazy image far below are not observed', BROWSER, async () => {
+test('a delayed refresh and a lazy image far below are not observed', BROWSER_TEST, async () => {
   const refresh = '<meta http-equiv="refresh" content="5;url=http://later.invalid/">'
   assert.deepEqual(await check(page('', `${refresh}${POLICY}`)), [])
   const lazy =
@@ -323,11 +337,11 @@ test('a delayed refresh and a lazy image far below are not observed', BROWSER, a
   assert.deepEqual(await check(page(lazy, '')), [])
 })
 
-test('a failure to clean up does not hide why the run failed', BROWSER, async () => {
+test('a failure to clean up does not hide why the run failed', BROWSER_TEST, async () => {
   const tempRoot = await mkdtemp(join(tmpdir(), 'pm-'))
-  const browser = { proxyPort: 1, timeLimitMs: 20_000, tempRoot }
+  const chromeOptions = { proxyPort: 1, timeLimitMs: 20_000, tempRoot }
   try {
-    const run = withIsolatedChrome(browser, async () => {
+    const run = withIsolatedChrome(chromeOptions, async () => {
       // The profile can then no longer be removed from its folder.
       await chmod(tempRoot, 0o500)
       throw new Error('the reason the run failed')
