@@ -1,48 +1,44 @@
-# B5: Measure whether a saved file keeps the text, resources, layout and pixels
+# B5b: Score the text a saved file keeps
 
 | Field | Value |
 |---|---|
-| ID | `B5` |
+| ID | `B5b` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
-| Depends on | B4c |
+| Depends on | B5a |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `test/b5-fidelity-checks` |
-| PR title | `test(harness): compare saved files with the live page` |
-| Size | L (split into B5a, text and resources, and B5b, layout and pixels, before starting) |
+| Branch | `test/b5b-text-scores` |
+| PR title | `test(harness): score the text a saved file keeps` |
+| Size | M (planned) |
 | PR | — |
 
 ## Goal
 
-Compare a live fixture page with a saved file and score text, resources, boxes and pixels.
+Compare the visible text of a live fixture page with a hand-written saved file and fail on lost, extra or reordered text.
 
 ## Context
 
 - [Plan](../../plans/packmein-v1.md), section 7.2: measures and starting thresholds.
-- Section 7.1: read reference text and state through the debugging interface, not through packmein code.
 
 ## Scope
 
-**In scope:** scores, thresholds in one file, and deletion tests.
+**In scope:** three scores, thresholds in one file, saved files for the fixtures whose text needs no embedded resource, and deleted paragraphs.
 
-**Out of scope:** real-page runs; state, size, time and memory measures ([B7](B7-state-and-cost-measures.md)).
+**Out of scope:** frames ([B5c](B5c-frame-text.md)) and resources ([B5d](B5d-resources.md)).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/harness/src/reference.ts` | (new) text, resources and boxes read over the DevTools Protocol |
 | `packages/harness/src/compare.ts` | (new) `compare(reference, saved): Scores` |
-| `packages/harness/fixtures/<name>/saved.html` | (new) hand-written correct file that passes B4c |
 | `packages/harness/src/thresholds.ts` | (new) |
+| `packages/harness/fixtures/<name>/saved.html` | (new) hand-written correct files that pass `checkOffline` |
 | `packages/harness/test/compare.test.ts` | (new) |
 
 ## Steps
 
-- [ ] When splitting, make B5a depend on B4c and B5b on B5a, and update every `Depends on` that names B5.
-- [ ] Capture the reference at one moment, with animations stopped.
-- [ ] Score visible text kept, extra text and order; missing resources by area; boxes within 2 px; differing pixels.
-- [ ] For each correct file, delete one paragraph, image, font and frame in turn and expect a failure.
+- [ ] Score visible text kept, extra text and order.
+- [ ] Delete each paragraph of each correct file in turn and expect a failure.
 
 ## Edge cases (must be covered)
 
@@ -51,16 +47,14 @@ Compare a live fixture page with a saved file and score text, resources, boxes a
 | Text that is present but hidden in the saved file | Counts as lost |
 | Extra visible text | Fails |
 | The same words in another order | Fails the order measure |
-| Images of different size | Fails, not a crash |
-| Content only inside a shadow tree or frame | Measured |
 
 ## Acceptance criteria
 
-Correct files pass every measure and each deletion fails one.
+Correct files pass every score and each deletion fails one.
 
 ## Tests
 
-`node:test` with fixtures, offline.
+`node:test` with fixtures, offline; at least one case for each edge case.
 
 ## Verification
 
