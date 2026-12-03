@@ -35,7 +35,7 @@ Makefile                            single task entry point; CI runs its targets
 docs/                               everything written down; every folder has a README index
   agents/ decisions/ plans/ todos/{ready,ongoing,done}/ bugs/
   research/ guidelines/ standards/ guides/ reference/
-scripts/                            repo tooling (todo, doc-index and fact-log checks, tests, worktree helpers)
+scripts/                            repo tooling (todo, doc-index and fact-log checks, fact-log tests, worktree helpers)
 .github/                            workflows, dependabot, PR and issue templates
 ```
 
