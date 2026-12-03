@@ -204,7 +204,7 @@ Versions are those read in December 2026; recheck them when work starts.
 | Command-line arguments | `util.parseArgs` | commander |
 | Repository | One pnpm workspace holding every package | |
 | Checks | knip, jscpd, a license allow-list | |
-| Release | npm trusted and staged publishing, Changesets with one shared version; the owner first publishes each package | Independent versions |
+| Release | npm trusted and staged publishing, Changesets with one shared version; the owner first publishes each package. Whether staged approval fits automatic releases is [open](../agents/ci-and-release.md) | Independent versions |
 
 ### Packages split by runtime and dependency
 

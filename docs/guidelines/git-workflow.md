@@ -25,7 +25,7 @@ scripts/worktree-new.sh feat/b2a-login-form   # fetches origin/main, creates ../
 
 ## Commits
 
-Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, no period, about 72 characters. Breaking changes use `!` or a `BREAKING CHANGE:` footer. The body explains **why**. Agent commits end with the attribution trailer the harness configures.
+Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, no period, about 72 characters. Breaking changes use `!` or a `BREAKING CHANGE:` footer. The body explains **why**. Commits and PR descriptions carry no AI attribution lines (see `AGENTS.md`).
 
 ## Pull requests
 
@@ -35,13 +35,22 @@ Conventional Commits: `type(scope): summary`. Summary is imperative, lowercase, 
 - Docs change in the same PR as the code.
 - Claim a todo by opening the PR at once, with a first commit that moves the todo to `ongoing/` marked `[skip ci]`.
 
-## Review
+## Every PR gets two code reviews, and its prose gets a writing review
 
-1. `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments.
-2. Fix findings in new commits; each message lists the findings it fixes. A regression test for a finding should fail on the pre-fix code.
-3. More than 6 confirmed findings: run a second, lower-effort review. A finding shown false does not count.
-4. Prose changes: `/writing-review` after the code is final. If a prose fix changed code, run one more low review, then stop; further findings go in the PR description as follow-ups.
-5. Reviewer order: correctness and safety, API surface, boundaries, tests, then docs and style. Leave to tools what a tool can enforce.
+Draft all prose with the `/writing` skill. Prose means text a person reads, such as docs, PR descriptions and messages a program shows; commit messages are left out. A second code review reads the fixes, which can bring faults of their own. Review each PR in this order:
+
+1. Run `/code-review high <PR#>` without `--comment`, so findings stay out of PR comments. Set `model: opus` and high effort on the reviewer subagents the skill starts.
+2. Fix the findings in new commits; each message lists the findings it fixes and how. A regression test for a finding should fail on the code before the fix.
+3. Run a second `/code-review` after the fixes. Use `medium` if the first review confirmed more than 7 findings, otherwise `low`. A finding shown false does not count.
+4. Fix the second review's findings the same way. No third review follows, except as step 5 says.
+5. Run `/writing-review` on the prose the PR adds or changes, after the code is final. If a writing fix changed code, run one more `low` code review, then stop and list further findings in the PR description as follow-ups.
+
+Reviewers look at correctness and safety first, then API surface, boundaries and tests; docs and style come last. Leave to tools what a tool can enforce.
+
+### The owner asked for two code reviews and a writing review (2026-12-03)
+
+- The owner's words, given without a question from us: "we'll make sure to user [sic] /writing for writing and add an additional review /writing-review for any copy add this in addition to the /code-review process that we have - one high (on opus), followed by one medium if there are more than 7 issues or low if there are less than 7 issues".
+- Our reading (the owner may correct it): "copy" means all prose, and "issues" means confirmed findings. Exactly 7 findings call for `low`. Opus applies to the first review; the second may use any model. Leaving out commit messages, and step 4, are our additions.
 
 ## Squash-merge with an explicit body
 
