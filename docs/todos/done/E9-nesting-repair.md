@@ -10,7 +10,7 @@
 | Branch | `docs/e9-nesting-repair` |
 | PR title | `docs(research): record E9 nesting repair results` |
 | Size | M |
-| PR | — |
+| PR | [#40](https://github.com/permpress/packmein/pull/40) |
 
 ## Goal
 
