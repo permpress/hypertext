@@ -57,6 +57,28 @@ jobs:
         with: { node-version-file: .nvmrc }
       - run: make check-docs
 
+  actions-lock:
+    # Fails when the workflows and .github/workflows/actions.lock disagree. Runs on every pull
+    # request, not only when a workflow changes: the check also reports a pinned tag that has moved.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      # The token only reads public repositories: it lets gh download the extension and resolve
+      # each action's tag without the 60 requests an hour that anonymous calls get.
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      # The runner image ships gh. The extension is a binary from a GitHub release; --pin takes a
+      # tag, and v0.4.1 is the version this check was tried with. Raise it by hand.
+      - name: Install gh actions-lock
+        run: gh extension install github/gh-actions-lock --pin v0.4.1
+      - name: Verify the lockfile (read-only, frozen)
+        run: gh actions-lock --verify
+
   code:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -96,7 +118,7 @@ jobs:
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
   gate:
     if: always()
-    needs: [changes, docs, code]
+    needs: [changes, docs, actions-lock, code]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

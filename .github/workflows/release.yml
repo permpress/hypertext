@@ -45,9 +45,10 @@ jobs:
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
 
-  build:
-    # Builds and tests the commit and packs what is to be published. This job runs the
-    # repository's dependencies and tests, so it has no identity token to lose.
+  test:
+    # Decides whether this push releases anything and, if so, runs every check and test on the
+    # commit. It installs apt packages and browser builds, which may alter what a job produces, so
+    # it packs nothing: the build job does that on a clean runner.
     if: github.repository == 'permpress/packmein'
     # As the code job of ci.yml: the browsers that playwright-core installs need system packages
     # that its installer knows for 24.04.
@@ -90,10 +91,45 @@ jobs:
       - name: Run every check and test (make ci)
         if: steps.plan.outputs.any == 'true'
         run: make ci
-      # Packed after the tests, so the tarballs hold what the tests saw.
+
+  build:
+    # Packs what is to be published, on a clean runner: no apt packages, no browser downloads, no
+    # tests. It decides again what to pack instead of trusting a file from the test job, so that
+    # nothing the test job produced reaches a tarball, and the script's own rules (the registry
+    # lacks the version, this push set it, not older than `latest`) hold for what is packed. This
+    # job has no identity token to lose.
+    needs: test
+    if: github.repository == 'permpress/packmein' && needs.test.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+      - name: Set up Node, without a dependency cache
+        uses: actions/setup-node@v7.1.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - name: Decide what this push releases
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/release.mjs plan "$RUNNER_TEMP/release"
+      - name: Install the pinned dependencies
+        if: steps.plan.outputs.any == 'true'
+        run: make install
+      # The tarballs are built here, not in test, so the check that make ci ran there is run again.
+      - name: Check what each package would publish
+        if: steps.plan.outputs.any == 'true'
+        run: node scripts/check-publishable.mjs
       - name: Pack the tarballs to publish
         if: steps.plan.outputs.any == 'true'
         run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
+      # Never set overwrite: the test job could have uploaded an artifact of this name, and a
+      # duplicate name must make this job fail rather than replace it.
       - name: Hand the tarballs to the publish job
         if: steps.plan.outputs.any == 'true'
         uses: actions/upload-artifact@v7.0.2
