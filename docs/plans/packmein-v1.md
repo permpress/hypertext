@@ -330,7 +330,7 @@ Still **proposed**, from E3 and E4, for the Chrome step's own todos to settle:
 
 ### 9.2 The first todos
 
-Rows 1 to 7 and E7 have todo files. Rows 8 onward get theirs when the harness works. The harness step closes with row 7.
+Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes the walker's shape. The harness step closes with row 7.
 
 | Order | Pull request | Proof |
 |---|---|---|
@@ -342,9 +342,9 @@ Rows 1 to 7 and E7 have todo files. Rows 8 onward get theirs when the harness wo
 | 5 | [B5a](../todos/done/B5a-live-page.md): opening live pages; [B5b](../todos/done/B5b-visible-text.md), [B5c](../todos/done/B5c-text-scores.md), [B5d](../todos/done/B5d-frame-text.md): visible text, text scores, frames; [B5e](../todos/done/B5e-resources.md), [B5f](../todos/done/B5f-layout-boxes.md), [B5g](../todos/done/B5g-pixels.md): resource, box and pixel checks | Correct files pass; each deletion fails |
 | 6 | [B6](../todos/done/B6-firefox-and-webkit.md): offline checks in Firefox and WebKit | Correct files pass; gaps listed |
 | 7 | [B7](../todos/done/B7-state-and-cost-measures.md): state, size, time and memory measures | Each planted change fails |
-| 8 | Record and report types in `core` | Typecheck |
-| 9 | Serializer and browser verifier | Hostile cases from E2 |
-| 10 | Page walker and injected bundle | First fixture passes |
+| 8 | [B8](../todos/ready/B8-record-and-report-types.md): record, report and option types in `core` | Typecheck |
+| 9 | Serializer and browser verifier, in six pull requests: [B9a](../todos/ready/B9a-serializer-documents.md) documents, [B9b](../todos/ready/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/ready/B9c-spooling-packer.md) spooling packer, [B9d](../todos/ready/B9d-browser-verifier.md) browser verifier, [B9e](../todos/ready/B9e-hostile-cases.md) and [B9f](../todos/ready/B9f-hostile-generated-trees.md) hostile cases | Hostile cases from E2 |
+| 10 | [B10](../todos/ready/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
 | 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
