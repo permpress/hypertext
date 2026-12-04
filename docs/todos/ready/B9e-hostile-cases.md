@@ -126,7 +126,7 @@ make ci
 - **Case recovery.** The spike branch is not merged and may disappear. Copy the case names into the todo's Implementation Record, so the list survives.
 - **Referee limits.** E2 says a random test cannot show that no other bypass exists, and one Chrome build compared with itself proves little about other builds. Firefox and WebKit are not run here.
 - **Style cases are weak.** With all CSS dropped they pass by absence. They become real when the CSS rewriting lands (row 11); this todo's `style` rows then change from "absent" to "neutralized".
-- **Nesting cases may change expectation (E9, recommended, awaiting owner).** The ten invalid-nesting cases are `rejected` while B9a refuses. If the owner accepts repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)), the `p` with a block, table part and same-element cases become `released` with a loss and an exact tree match in the later repair todo, and the rest stay `rejected`. Keep the cases and their names either way.
+- **Nesting cases may change expectation (E9, recommended, awaiting owner).** The ten invalid-nesting cases are `rejected` while B9a refuses. If the owner accepts repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)), the `p` with a block, table part and same-element cases become `released` with a loss and an exact tree match in the later repair todo, and the rest stay `rejected`, except that `html`, `body` and `head` inside the page need a decision (drop with children, unwrap, or refuse). Keep the cases and their names either way.
 
 ## Definition of done
 
