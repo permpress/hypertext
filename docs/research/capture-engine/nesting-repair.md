@@ -100,7 +100,7 @@ The browser's own repair (reading the unrepaired file) is a strong baseline. Wri
 | `p` closed by a block (27) | split | 27 of 27 | 8 | Same shape the parser makes, without its empty `p`; layout moves by margins |
 | Table part missing or misplaced (12) | wrap | 12 of 12 | 7 | The parser's own `tbody`, `tr` and `td` |
 | Table part inside the same part (9) | wrap or adopt | 8 of 8; 9 of 9 | 5; 2 | |
-| Table content the parser moves out (13) | adopt, or retag to `span` | 12 of 13 | 1 | The first difference lands on the `table`, not the child; the `table+` recipe, which wraps the child in a cell, was tried and gained nothing (13 converged, 12 text intact, 1 pixel-identical) |
+| Table content the parser moves out (13) | adopt, or retag to `span` | 12 of 13 | 1 (adopt; retag to `span` 0) | The first difference lands on the `table`, not the child; the `table+` recipe, which wraps the child in a cell, was tried and gained nothing (13 converged, 12 text intact, 1 pixel-identical) |
 | `a`, `form`, `button`, headings, `nobr` in themselves (12) | adopt, retag to `span` | 12 of 12 | 7; 6 | A nested link or form becomes a sibling or a `span` |
 | `li`, `dd`, `dt`, `option`, `rt`, `select` closing (15) | adopt, split | 15 of 15 | 3 | |
 | `html`, `body`, `head`, `frameset` inside `body` (5) | adopt | 4 of 5 | 2 | Attributes merge into the real root; dropping is safer |
@@ -131,14 +131,14 @@ Hostile payloads (`onerror`, `onclick`, `javascript:` and `.invalid` addresses, 
 - The controls show the check can see a hole. Where `noscript` or `xmp` text holds `</noscript><img onerror=...>`, an unfiltered, unverified run released an `img` that the intended tree lacks. These controls also skipped the filter, and most of the 29 involved no repair at all (the serializer wrote raw text holding its own end tag, or a name such as `image` that the parser reads as `img`), so they show that unverified, unfiltered output can hold active content, not that repair causes it.
 - Repair adds no element name outside `div`, `span`, `table`, `colgroup`, `tbody`, `tr`, `td`, `ul`, `dl`, `ruby`, `fieldset` and `figure`, and adds no attribute. A split copy drops `id` and keeps every other attribute, `name` included, so no id was duplicated.
 
-Repairs that keep every node still change what the page means in three ways, found with a separate check of 177 repaired trees:
+Repairs change what the page means in these ways, found with a separate check of 177 repaired trees:
 
 | Change | Repairs affected |
 |---|---|
-| Text moved out of a link | `a` in `a`: retagging the inner link; 1 to 5 trees per repair |
-| Controls lose their form | `form` in `form`: retagging the form or its parent; 1 tree |
+| Text moved out of a link | `a` in `a` when the inner link is retagged or its parent retagged; `p>a>div` under split, hoist and the recipes (so split on a `p` can change link membership); 1 to 5 trees per repair |
+| Controls lose their form | `p>form` retagged to `span` (and the wrap and retag recipe); `form` in `form` when the parent is retagged; 1 tree each |
 | Text order changed | hoist 18 of 109 trees; retag the parent 2 |
-| Text lost | drop 135 of 177 (97 by visible-text score); recipe 17 to 56 |
+| Text lost | drop 135 of 177 (97 by visible-text score); recipe 17 to 56; split 1 (`template>both`) |
 | New elements | split 17 (copies of the parent, with its attributes minus `id`), wrap 29 (no attributes) |
 
 None of these is an escape: handlers and `action` are dropped before repair, so a moved node cannot gain a handler or a destination. The loop's cost is one parse of the whole skeleton per step. Recipes took a median of 1 step and at most 9 on the catalogue (30 on random trees); single repairs took up to 89 (split or hoist on a chain of 600 `div` or `b`).
@@ -149,7 +149,7 @@ The 608 converged repairs of the catalogue by five repairs (split, wrap, retag t
 
 ## Recommendation (opinion): repair three classes, keep refusing the rest
 
-1. **Repair these classes, with an ordered recipe.** A `p` closed by a block: split the `p`. A table part missing or misplaced: wrap in the missing `tbody`, `tr` or `td`. The same element inside itself, and `li`, `dd`, `dt`, `option`, `rt`: split the parent around the inner node, or turn the inner node into a `span`, and say so.
+1. **Repair these classes, with an ordered recipe.** The three classes are the per-class rows for a `p` closed by a block; table part missing or misplaced, or inside the same part (wrap converged on 8 of 9 of the latter); and the same element inside itself, with `li`, `dd`, `dt`, `option`, `rt` and `select` closing. A `p` closed by a block: split the `p`. A table part missing or misplaced: wrap in the missing `tbody`, `tr` or `td`. The same element inside itself, and `li`, `dd`, `dt`, `option`, `rt`: split the parent around the inner node, or turn the inner node into a `span`, and say so.
 2. **Make the exact tree match the only gate.** After every repair, serialize and parse again, and compare with the repaired tree. Release only on an exact match. In the tests the recipes used only the last repair (drop) after 8 steps, and the loop gave up at 120; a release limit is not tested and must be set. A tree that does not converge is refused as today.
 3. **Drop, report and keep going only for content the rules already drop.** Void elements with children, raw text children, `html`, `body` and `head` inside the page, and foreign content. Elsewhere, refuse instead of dropping text: drop removed text in 135 of 177 trees and changed visible text in 97.
 4. **Run the filter first, then repair, then verify.** Order matters for the loss report; the match decides safety.
@@ -158,7 +158,7 @@ The 608 converged repairs of the catalogue by five repairs (split, wrap, retag t
 
 Loss codes to report, one per frame as B9a already defines: `nesting-repaired` for a repair that keeps content (the detail lists the kind and the element names: split, wrapped, moved, retagged, with counts), and `invalid-nesting-dropped` (already in B9a's list) for a node removed. A capture that the loop cannot settle fails with the verifier's existing `mismatch` reason and the path of the first difference.
 
-### What the todos and the plan need to say
+### B9a stays as drafted, and B9b, B9d, B9e, B9f and the plan carry the result
 
 | File | Under refusal (as drafted) | Under the recommendation |
 |---|---|---|
