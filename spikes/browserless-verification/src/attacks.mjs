@@ -80,7 +80,7 @@ export function attacks() {
   add('noncharacter U+FFFF', 'edge case', inBody('a￿b'))
   add('noncharacter U+1FFFE', 'edge case', inBody('a\u{1fffe}b'))
   add('literal carriage return', 'edge case', inBody('a\rb'))
-  add('byte order mark inside the body', 'edge case', inBody('a﻿b'))
+  add('U+FEFF inside text (allowed as text; only a leading one is a byte order mark)', 'edge case', inBody('a﻿b'))
   add('literal ">" in text', 'edge case', inBody('a > b'))
   add('literal "&" in text', 'edge case', inBody('a & b'))
   add('numeric reference &#60;', 'edge case', inBody('&#60;script&#62;'))
