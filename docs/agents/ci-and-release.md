@@ -35,7 +35,7 @@ Why `npm publish` and not `pnpm publish`: npm's trusted publishing page names on
 
 ### Why the release workflow is built this way
 
-- `permissions` default to `contents: read`. Only `publish` has `id-token: write`, and only `version` has `contents: write` and `pull-requests: write`.
+- `permissions` default to `contents: read`. Only `publish` has `id-token: write`, and no job has any other write permission: the `version` job pushes and opens its pull request with the fine-grained token in the `RELEASE_PR_TOKEN` secret (contents and pull requests, read and write, on this repository only), so that the pull request starts CI.
 - `publish` runs none of the repository's dependencies, tests or build: those run in `build`, which has no identity token to lose. It stores no npm token and no `NODE_AUTH_TOKEN`, so a failed exchange shows as an authentication failure. Our limit: code that runs in `build` could alter a tarball before it is uploaded, so the lockfile, the seven-day minimum release age and review of dependency updates are what protect it.
 - The workflow runs on `push` to `main` only, so a pull request from a fork cannot start it, and each job checks the repository name.
 - One `release` concurrency group never cancels a running release. GitHub may replace a run that is still waiting with a newer one, so a version is published only by the run of the push that set it. A version that is missing from the registry but was set by an earlier push is skipped with a warning; rerun that push's run. Merging this workflow with the manifest at an unpublished 0.0.1 therefore publishes nothing.
@@ -46,8 +46,7 @@ Why `npm publish` and not `pnpm publish`: npm's trusted publishing page names on
 
 These are repository and npm settings, which agents do not change:
 
-- Allow Actions to create pull requests: in the repository's **Settings**, **Actions**, **General**, turn on "Allow GitHub Actions to create and approve pull requests". It is off today, and the `version` job cannot open its pull request without it.
-- Make the version pull request run CI: a pull request opened with the default `GITHUB_TOKEN` does not start other workflows, so the required `gate` check never reports. Our reading of GitHub's documented behaviour, not tried here. Options are to pass a token from a GitHub App or a fine-grained token as `github-token` to the `changesets/action` step, or to close and reopen the pull request by hand. Choosing is the owner's.
+- The version pull request gets its CI from the token in the `RELEASE_PR_TOKEN` secret, which the owner made and stored. Turning on "Allow GitHub Actions to create and approve pull requests" is then not needed. Not yet tried: the first run on `main` shows whether `changesets/action` can push and open the pull request with this token while checkout keeps no credentials. The token expires on the date the owner chose; the `version` job fails when it does, and the owner makes a new one.
 - Configure the trusted publisher on npmjs.com last, as the [first publish guide](../guides/first-publish.md) says, because it expires unless a publish succeeds within two days. Our reading: do it when the first version pull request is ready to merge. If the run of that merge fails before the publisher exists, rerun it from the Actions page once the publisher is set.
 
 ### The owner's words
