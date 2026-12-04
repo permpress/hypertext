@@ -8,6 +8,7 @@ export const WATCHED_DOMAINS = ['Inspector', 'Page', 'Network', 'Audits', 'Debug
 
 const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
 // A service worker does not belong to a page, so it is attached from the browser, and only it.
+// The filter says: service workers, and nothing else.
 const ATTACH_SERVICE_WORKERS = {
   ...AUTO_ATTACH,
   filter: [{ type: 'service_worker' }, { exclude: true }],
@@ -29,8 +30,10 @@ interface TargetAttached {
 }
 
 export interface FrameFollower {
-  /** Every frame in another process that has been attached so far, parents before children. */
-  children: readonly ChildFrame[]
+  /** Each frame in another process that is attached now, parents before children. */
+  children(): ChildFrame[]
+  /** How many frames in other processes have been attached in all, those gone again included. */
+  attachedCount(): number
   /** Starts the following, for the frames of the page of this session and for service workers. */
   begin(): Promise<void>
   /**
@@ -38,16 +41,25 @@ export interface FrameFollower {
    * set up, unless it went away meanwhile.
    */
   settled(): Promise<void>
+  /** Whether the session of a frame has been detached. */
+  isGone(sessionId: string): boolean
 }
 
 /**
  * Attaches every frame in another process, those of frames in turn included, and sets it up as the
- * page is: its domains enabled and its pauses skipped. `watchingFailed` ends the waits.
+ * page is: its domains enabled and its pauses skipped. It ends none of its own waits; the caller
+ * races `settled()` against the loss of the page.
  */
+/** Whether the error says that the frame or its session is gone, which Chrome says in answers. */
+export const isTargetGoneError = (error: unknown): boolean =>
+  /navigated or closed|Session with given id not found|Frame with the given id was not found/.test(
+    `${error}`,
+  )
+
 export function followFrames(devTools: DevTools, pageSessionId: string): FrameFollower {
   const children: ChildFrame[] = []
   const known = new Set([pageSessionId])
-  const gone = new Set<string>()
+  const goneSessions = new Set<string>()
   const preparing: Promise<void>[] = []
   const failures: unknown[] = []
 
@@ -62,17 +74,18 @@ export function followFrames(devTools: DevTools, pageSessionId: string): FrameFo
     await send('Runtime.runIfWaitingForDebugger')
   }
 
-  /** Whether the target is a service worker of the page's own origins, such as a served page's. */
+  /** Whether the target is a service worker served over http or https, not one of Chrome's own. */
   const isOurServiceWorker = ({ type, url }: TargetAttached['targetInfo']) =>
     type === 'service_worker' && /^https?:/.test(url)
 
   /** Whether the target is gone, which Chrome may say in a command's answer before in an event. */
-  const wentAway = (sessionId: string, error: unknown): boolean =>
-    gone.has(sessionId) || /navigated or closed|Session with given id not found/.test(`${error}`)
+  const goneSession = (sessionId: string, error: unknown): boolean =>
+    goneSessions.has(sessionId) ||
+    /navigated or closed|Session with given id not found/.test(`${error}`)
 
   devTools.listen(({ method, params, sessionId: parent }) => {
     if (method === 'Target.detachedFromTarget')
-      gone.add((params as { sessionId: string }).sessionId)
+      goneSessions.add((params as { sessionId: string }).sessionId)
     if (method !== 'Target.attachedToTarget') return
     const { sessionId, targetInfo } = params as TargetAttached
     const isFrame = targetInfo.type === 'iframe' && parent !== undefined && known.has(parent)
@@ -89,19 +102,24 @@ export function followFrames(devTools: DevTools, pageSessionId: string): FrameFo
     // A target that went away before it was set up has nothing left to watch.
     const setUp = prepare(sessionId, isFrame)
     preparing.push(
-      setUp.catch((error) => void (wentAway(sessionId, error) || failures.push(error))),
+      setUp.catch((error) => {
+        if (!goneSession(sessionId, error)) failures.push(error)
+      }),
     )
   })
 
   return {
-    children,
+    children: () => children.filter(({ sessionId }) => !goneSessions.has(sessionId)),
+    attachedCount: () => children.length,
+    isGone: (sessionId) => goneSessions.has(sessionId),
     async begin() {
       await devTools.send('Target.setAutoAttach', AUTO_ATTACH, pageSessionId)
       await devTools.send('Target.setAutoAttach', ATTACH_SERVICE_WORKERS)
     },
     async settled() {
       // Setting one frame up may attach the frames inside it, so the list can grow meanwhile.
-      for (let done = 0; done < preparing.length; ) {
+      let done = 0
+      while (done < preparing.length) {
         const batch = preparing.slice(done)
         done += batch.length
         await Promise.all(batch)

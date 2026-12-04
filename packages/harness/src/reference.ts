@@ -13,7 +13,8 @@ import {
 
 // Elements that may hold a page of their own.
 const FRAME_ELEMENTS = new Set(['IFRAME', 'FRAME', 'OBJECT', 'EMBED'])
-// Of these, a page that cannot be had is no text; of the others, no page is a frame left unread.
+// An object or an embed may hold no page, such as a plugin or an image, so a missing page there is no
+// text. A missing page in any other frame element is a frame that was not read, which must fail.
 const MAY_HOLD_NO_PAGE = new Set(['OBJECT', 'EMBED'])
 
 interface BoxStyles {
@@ -77,10 +78,11 @@ export function visibleText(tree: SnapshotTree, documentIndex = 0): string[] {
     return styles?.visibility === 'visible' && !hidesContent(styles) && !hasHidingAround(node)
   }
   const textOfFrame = (node: number): string[] => {
-    const sameProcess = documentHeldBy(node, nodes.contentDocumentIndex)
-    if (sameProcess !== undefined) return visibleText(tree, sameProcess)
-    const other = frames.get(nodes.backendNodeId[node] ?? -1)
-    if (other) return visibleText(other)
+    const innerDocumentIndex = documentHeldBy(node, nodes.contentDocumentIndex)
+    if (innerDocumentIndex !== undefined) return visibleText(tree, innerDocumentIndex)
+    // No node has the id -1, so a node without an id finds no frame.
+    const otherProcessTree = frames.get(nodes.backendNodeId[node] ?? -1)
+    if (otherProcessTree) return visibleText(otherProcessTree)
     const name = stringAt(nodes.nodeName[node])
     if (MAY_HOLD_NO_PAGE.has(name)) return []
     throw new Error(`the page has a ${name.toLowerCase()} that was not read`)
@@ -106,8 +108,7 @@ export async function readLiveText(
   localOrigins: readonly string[],
   options: LiveOptions = {},
 ): Promise<string[]> {
-  const { snapshot, frames } = await openLivePage(url, localOrigins, options)
-  return visibleText({ snapshot, frames })
+  return visibleText((await openLivePage(url, localOrigins, options)).tree)
 }
 
 /**
@@ -122,5 +123,5 @@ export async function readSavedText(
   const file = resolve(path)
   if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
   const { page } = await watchIsolated(pathToFileURL(file).href, { tempRoot })
-  return visibleText({ snapshot: page.snapshot, frames: page.frames })
+  return visibleText(page.tree)
 }

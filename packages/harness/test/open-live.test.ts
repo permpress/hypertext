@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createServer as createHttpServer } from 'node:http'
 import { type AddressInfo, createServer } from 'node:net'
 import { test } from 'node:test'
 import { fillOrigins, loadFixtures } from '../src/manifest.ts'
@@ -179,6 +180,9 @@ test('a live page with a form asks for nothing of its own', BROWSER_TEST, async 
   })
 })
 
+// A 1 by 1 pixel image.
+const GIF = Buffer.from('R0lGODlhAQABAAAAACw=', 'base64')
+
 const OTHER_ORIGIN_FRAME = '<iframe src="{{ORIGIN_B}}/scratch/inside.html"></iframe>'
 
 test(
@@ -267,3 +271,26 @@ test('a live page whose worklet fails to load fails', BROWSER_TEST, async () => 
     await assert.rejects(openLivePage(url, server.origins), /got 404 for .*missing-worklet\.js/)
   })
 })
+
+test(
+  'a frame on the other origin does not end the wait for the page to load',
+  BROWSER_TEST,
+  async () => {
+    // The frame is loaded long before this image, whose server answers late.
+    const slow = createHttpServer((_, response) => {
+      setTimeout(() => response.writeHead(200, { 'content-type': 'image/gif' }).end(GIF), 2500)
+    })
+    await new Promise<void>((done) => slow.listen(0, '127.0.0.1', done))
+    const origin = `http://127.0.0.1:${(slow.address() as AddressInfo).port}`
+    try {
+      const body = `${OTHER_ORIGIN_FRAME}<img src="${origin}/slow.gif" alt="">`
+      const files = { 'inside.html': htmlDocument('<p>Inside</p>') }
+      await serving({ body, files }, async (server, url) => {
+        await assert.doesNotReject(openLivePage(url, [...server.origins, origin]))
+      })
+    } finally {
+      slow.closeAllConnections()
+      slow.close()
+    }
+  },
+)

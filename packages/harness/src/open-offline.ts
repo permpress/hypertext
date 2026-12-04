@@ -11,7 +11,7 @@ import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
-import { type ChildFrame, followFrames, WATCHED_DOMAINS } from './frames.ts'
+import { type FrameFollower, followFrames, isTargetGoneError, WATCHED_DOMAINS } from './frames.ts'
 import {
   type Finding,
   type FindingKind,
@@ -298,8 +298,8 @@ export interface PageReport {
   sent: Reading[]
   /** The page once quiet, taken at one moment. */
   snapshot: Snapshot
-  /** The frames of the page that run in other processes; `SnapshotTree` says how they are keyed. */
-  frames: Map<number, SnapshotTree>
+  /** `snapshot` with the snapshots of the frames of the page that run in other processes. */
+  tree: SnapshotTree
   /** The events that arrived before the snapshot did. */
   eventsBySnapshot: readonly DevToolsEvent[]
   /** The address of the document that took the place of the one asked for, if one did. */
@@ -368,7 +368,7 @@ export interface SnapshotTree {
  */
 async function captureFrameTree(
   sessionId: string,
-  children: readonly ChildFrame[],
+  followed: FrameFollower,
   events: readonly DevToolsEvent[],
   sendToPage: SendToPage,
 ): Promise<SnapshotTree> {
@@ -379,16 +379,22 @@ async function captureFrameTree(
     sessionId,
   )
   const frames = new Map<number, SnapshotTree>()
+  const children = followed.children()
   for (const child of children.filter(({ parentSessionId }) => parentSessionId === sessionId)) {
-    const owner = await sendToPage<{ backendNodeId: number }>(
-      'DOM.getFrameOwner',
-      { frameId: child.frameId },
-      sessionId,
-    )
-    frames.set(
-      owner.backendNodeId,
-      await captureFrameTree(child.sessionId, children, events, sendToPage),
-    )
+    try {
+      const owner = await sendToPage<{ backendNodeId: number }>(
+        'DOM.getFrameOwner',
+        { frameId: child.frameId },
+        sessionId,
+      )
+      frames.set(
+        owner.backendNodeId,
+        await captureFrameTree(child.sessionId, followed, events, sendToPage),
+      )
+    } catch (error) {
+      // A frame that left the page, or went to another process, after it was attached has no text.
+      if (!followed.isGone(child.sessionId) && !isTargetGoneError(error)) throw error
+    }
   }
   return { snapshot, frames }
 }
@@ -421,7 +427,8 @@ export async function watchPage(
     if (failure) pageLost.abort(new Error(failure))
     events.push(event)
     // A load event from before the file was asked for belongs to the empty page.
-    if (isFileRequested && event.method === 'Page.loadEventFired') loaded.resolve()
+    if (isFileRequested && event.method === 'Page.loadEventFired' && event.sessionId === sessionId)
+      loaded.resolve()
   })
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
   const sendToPage: SendToPage = <Result>(
@@ -447,12 +454,13 @@ export async function watchPage(
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
   await unlessAborted(watchingFailed, followed.settled())
-  const { snapshot, frames } = await captureFrameTree(
-    sessionId,
-    followed.children,
-    events,
-    sendToPage,
-  )
+  const attached = followed.attachedCount()
+  const tree = await captureFrameTree(sessionId, followed, events, sendToPage)
+  // A frame that came while the others were read may have been caught before it was set up.
+  await unlessAborted(watchingFailed, followed.settled())
+  if (followed.attachedCount() !== attached)
+    throw new Error('a frame was attached while the page was read')
+  const { snapshot } = tree
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
@@ -463,10 +471,10 @@ export async function watchPage(
   const leftOut = await readLeftOutBodies(events, loaderId, sendToPage, watchingFailed)
   return {
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
-    shown: treeReadings({ snapshot, frames }),
+    shown: treeReadings(tree),
     sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
     snapshot,
-    frames,
+    tree,
     eventsBySnapshot,
     // A move within the document, such as to a fragment, keeps its loader.
     replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
