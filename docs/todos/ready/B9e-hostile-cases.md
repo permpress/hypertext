@@ -51,7 +51,7 @@ interface HostileCase {
 }
 ```
 
-The pipeline for each case: `pack(items, { verify: chromeVerify, sink, route: 'test', version: '0' })`, where `chromeVerify` takes the bytes, decodes them with `decodeUtf8Strict`, runs `parseTree` in Chrome through `evaluateInChrome` (B9d) and judges with `matchTrees`. For `released` cases the bytes go to a temp file and `checkOffline(file)` must return `[]`. The same bytes with the policy `meta` removed (a string replace of that one tag) are checked again, so the policy cannot hide a fault (E2 did the same). The `evaluateInChrome` calls should batch: one browser per group of cases, not per case.
+The pipeline for each case: open one `ChromeSession` per topic group (B9d), then `pack(items, { verify: chromeVerify(session), sink, route: 'test', version: '0' })`. For `released` cases the bytes go to a temp file and `checkOffline(file)` must return `[]`. The same bytes with the policy `meta` removed (a string replace of that one tag) are checked again, so the policy cannot hide a fault (E2 did the same).
 
 ## The cases
 
@@ -59,19 +59,20 @@ Group the cases by E2's topics. Counts are minimums; recover the exact list from
 
 | Topic | Cases | Expected |
 |---|---|---|
-| Invalid nesting that HTML cannot express: `p` in `div`, `a` in `a`, `form` in `form`, `table` with `div`, `li` in `li`, `button` in `button`, `h1` in `h2`, `p` in `table`, `body` in `div`, `tr` in `div`, stray text in `html` | 11 | `rejected` |
+| Invalid nesting that HTML cannot express: `p` in `div`, `a` in `a`, `form` in `form`, `table` with `div`, `li` in `li`, `button` in `button`, `h1` in `h2`, `p` in `table`, `body` in `div`, `tr` in `div` (10 cases; E2's `nest-text-in-html` is marked `null` in `cases.js`, and the 11th reject in E2's prose is the `srcdoc` case below) | 10 | `rejected` |
+| Stray text directly inside `html` | 1 | `rejected` (B9a writes it) |
 | `xmp`, `noembed`, `noframes`, `iframe` text, `plaintext`, `noscript` (text, attribute and style forms), `textarea` and `title` with a closing tag in the text | 12 | `released`, tag absent (`absent`) |
 | Text that holds `</script>`, `<!--`, `-->`, `--!>`, `<![CDATA[`; comment-breakout strings as text | 6 | `released`, text escaped |
 | Page `template` (content, light child, `shadowrootmode="closed"` attribute) | 3 | `released`, template and attribute absent |
 | Newlines in `pre`, `textarea`, `listing`; CR, NUL, lone surrogates in text and attribute values | 2 | `released`; tree and file agree |
 | HTML-namespace `svg`, `math`, `image`, `mglyph`, `malignmark` | 5 | `released`, element absent |
-| Attribute names by case (`ONERROR`, `OnLoad`, `onclick`), prefixed names, a name with a quote | 4 | `released`, attribute absent |
+| Attribute names by case (`ONERROR`, `OnLoad`, `onclick`), prefixed names (`xlink:href`, `zz:href`), a name with a quote | 4 | `released`, attribute absent |
 | Nested `srcdoc` frames: an inner document with invalid nesting; an inner handler written as text; fragment links | 4 | one `rejected`, others `released` |
 | Declarative shadow roots: open, nested, a closed one in the records | 3 | `released`; closed written open |
 | Form clobbering: elements named `id`, `name`, `attributes`, `children`, `nodeType` inside a `form` (this tests the walker's saved getters in [B10](B10-page-walker-and-bundle.md); here the records hold them as plain attributes) | 2 | `released`, form intact |
 | `style` elements split by a closing tag, `<!--<script>*/</style><script>`, adopted sheets, `@import`, `url()` with escapes, `image-set`, `var()` | 8 | `released`, no `style`, `url(` or `@import` in the bytes |
 
-**The planted bad files (14).** Each is a byte string that a serializer never writes. It goes straight to `verifyBytes` with the intended tree of a clean document, and must be `rejected`. Recover them from `run.mjs` and `cases.js` of E2. They must include the `<select><div><img onerror>` case, the closed declarative shadow root with a handler, a `preconnect` link, an SVG `set` animation and the `<textarea><a x="</textarea><select><img src=x onerror=1></select>">` string. If fewer than 14 can be recovered, record how many and why.
+**The planted bad files (14).** Each is a byte string that a serializer never writes. It goes to `chromeVerify(session)` with its own intended tree, written by hand as what a correct serializer would have meant (the same document without the fault), and must be `rejected`. A shared "clean" tree would make every file fail trivially. Recover them from `run.mjs` and `cases.js` of E2. They must include the `<select><div><img onerror>` case, the closed declarative shadow root with a handler, a `preconnect` link, an SVG `set` animation and the `<textarea><a x="</textarea><select><img src=x onerror=1></select>">` string. If fewer than 14 can be recovered, record how many and why.
 
 **The three review inputs** from E2 ("Review passed inputs that made requests or ran code"): SVG `style` text split by a tag inside `<select>`, also inside `iframe srcdoc`; SVG `mask` and `cursor` attributes with remote `url()` inside `<select>`; a file declaring ISO-2022-JP with escape bytes in attributes. All `rejected`; the third is also loaded in Chrome to show the handler that it ran.
 

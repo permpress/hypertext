@@ -51,7 +51,7 @@ Every name is exported from `src/index.ts`. The shapes are **proposals**: the pl
 // limits.ts
 export const RECORD_LIMITS: {
   readonly chunkBytes: 262_144        // E4: 256 KiB raw per resource chunk
-  readonly opsPerBatch: 1_000         // node operations in one `nodes` record
+  readonly opsPerBatch: 1_000         // node operations in one `nodes` record (ours, not from E4)
   readonly textLength: 1_048_576      // UTF-16 code units in one text node or one stylesheet segment
   readonly attributeLength: 4_194_304 // code units in one attribute value
   readonly nodes: 100_000             // elements plus text nodes in one capture
@@ -132,8 +132,8 @@ The rules that go with the shapes:
 - Only a `ResourceChunk` holds bytes (D18). A `data:` address that a page already holds is a resource too: the route turns it into a `ResourceRecord` and chunks, so no base64 sits in any record.
 - Stream order: a `frame` record before the `nodes` of its frame; a `resource` record before its chunks; chunk indexes count up from 0 and exactly one chunk has `last: true`. B8 documents the order; [B9c](B9c-spooling-packer.md) enforces it.
 - Parents come before children in a `nodes` record. The first `element` of a frame has `parent: 0`.
-- `boundsViolation(item)` returns a message, or `undefined` when the item is within `RECORD_LIMITS`: a chunk over `chunkBytes`; a `nodes` record over `opsPerBatch` operations; a text operation or stylesheet segment over `textLength`; an attribute value over `attributeLength`.
-- `LOSS_CODES` lists the two codes that fixtures already use (`packages/harness/fixtures/*/fixture.json`). Later todos append to it; `Loss.code` stays `string`, as in the plan.
+- `boundsViolation(item)` returns a message, or `undefined` when the item is within `RECORD_LIMITS`: a chunk over `chunkBytes`; a `nodes` record over `opsPerBatch` operations; a text operation or stylesheet segment over `textLength`; an attribute value, a `url` or a `media` string over `attributeLength`. A stylesheet split into many segments is not caught here: [B9c](B9c-spooling-packer.md) also sums text per stylesheet against `textLength`.
+- `LOSS_CODES` lists the two codes that fixtures already use (`packages/harness/fixtures/*/fixture.json`). Each later todo that creates a loss code appends it (B9a to B9c list theirs); `Loss.code` stays `string`, as in the plan.
 
 ## Steps
 
@@ -150,7 +150,7 @@ The rules that go with the shapes:
 
 ## How knip sees the exports
 
-`knip.json` makes `test/**/*.test.ts` and the `exports` entry of `package.json` the entry points of each package. Knip does not report names exported from an entry file, and reports an export in any other file that nothing imports. Checked on 2026-12-04 in a scratch file: a type re-exported from `src/index.ts` passed; an unre-exported type and constant in the same file were reported. So every name in the list above must be re-exported from `src/index.ts`, and the tests import them from `../src/index.ts`, never from the inner files. A type that the tests cannot exercise at run time is exercised by `types.test.ts` (below), which `tsc -p tsconfig.test.json` checks as part of `typecheck`.
+Knip reports an export in a source file that nothing imports, and ignores names exported from an entry file (`knip.json`: `test/**/*.test.ts` and the `exports` entry of `package.json`). Checked on 2026-12-04 in a scratch file: a type re-exported from `src/index.ts` passed; an unre-exported type and constant in the same file were reported. So every name above is re-exported from `src/index.ts`, which is also the public API, and the tests import from `../src/index.ts`. A type with no run-time use is exercised by `types.test.ts`, which `tsc -p tsconfig.test.json` checks in `typecheck`.
 
 ## Edge cases (must be covered)
 
@@ -197,6 +197,7 @@ make ci
 - **The record shapes are ours.** The plan gives the record kinds but no fields. Any field here may change in a later todo, as long as that todo changes the type, the walker and the packer together.
 - **Stylesheets as text segments.** `StylesheetRecord` follows E4 (CSS as text segments and handles). Whether the walker sends rule text or computed styles is decided in the first todo of row 11. If it chooses computed styles, that todo changes this type.
 - **No error code for "page too large".** E4 says a page over a limit must fail with a named reason and release nothing. The eight codes have none. Proposal for [B9c](B9c-spooling-packer.md) and [B10](B10-page-walker-and-bundle.md): throw `INVALID_INPUT` with the limit in the message. Question for the owner: add a ninth code, or accept this?
+- **Limits come from the Workers table of E4.** `nodes: 100_000` and the 1 MiB text limit are E4's recommendations for Workers, which D18 keeps provisional; E4 says Node and Bun "can allow more". B9c and B10 apply them on every route as a proposal. Question for the owner: one set of limits for all routes, or one per route?
 - **Default `timeouts` and `limits` are not in the plan.** `OPTION_DEFAULTS` leaves them out on purpose. They must be decided before a route enforces them; B9c and B10 work without defaults and say so.
 - **Where `sha256` comes from.** `ResourceRecord.sha256` is optional because core cannot name `crypto` and has no hash of its own. Question: does the host hash while it reads (proposal), or does core carry a small SHA-256 (about 60 lines, would need its own tests)?
 - **`Report.stopReason` and `Report.route`** stay free-form strings, as in the plan. A fixed list would help callers; none is decided.

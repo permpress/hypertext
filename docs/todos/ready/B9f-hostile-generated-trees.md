@@ -42,7 +42,7 @@ Show, over many generated trees, what E2 showed for 10,000: the verifier's verdi
 - The run takes seeds `1..N`, with `N = Number(process.env.HOSTILE_SEEDS ?? 300)`. For each: `pack` with the Chrome verifier of B9e; the verdict is released or rejected.
 - For every seed, the invariants: a released file contains none of `<script`, `javascript:`, `<style` and no attribute starting `on` (case-insensitive), and the nothing-written-on-reject rule holds.
 - For the first 10 released seeds of each parity and for every released seed that contains a frame or a shadow root, up to 40 files in all, the bytes are opened with `checkOffline` and must return `[]`. This keeps the run within a few minutes; `HOSTILE_LOADS` raises the number.
-- The comparison of verdicts with a file load (E2's "released, but the file load differs"): for the same sampled files, `readSavedText` (harness) must equal the visible text that the intended tree implies. If this is too costly, record that it was not done.
+- E2's "released, but the file load differs" comparison is not repeated here: the verifier's tree is already the file's parse, and `checkOffline` covers behaviour. State that in the Implementation Record.
 - Two counters printed at the end: released and rejected. E2's released ratio (about 79%) is an informational comparison, not an assertion; the new serializer drops more, so it will differ.
 
 ## Steps

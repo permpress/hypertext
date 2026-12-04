@@ -12,6 +12,15 @@
 | Size | M (planned 350 to 400 lines, tests included) |
 | PR | — |
 
+## Decision needed before this todo starts
+
+Plan 5.2 says the packer "verifies the bytes it will write", and E2 verifier rule 1 says to verify the encoded bytes. This todo, as drafted, verifies a **skeleton** whose binary data is replaced by tokens, because E4 showed that parsing whole large outputs does not fit memory. E4 marks that repair "proposed and untested", and it narrows plan 5.2. The owner must choose before work starts, and the answer goes into this file in the owner's words:
+
+- **A (drafted here):** verify the skeleton, with the safety argument below, proved only by the hostile cases of [B9e](B9e-hostile-cases.md). A failure there returns this todo to design.
+- **B (fallback):** verify the full encoded bytes, with a size cap above which the in-page route refuses (`INVALID_INPUT`). The cap is unmeasured; E4 found whole-output parsing fails for large pages. B drops the tokens, the skeleton check (step 4) and the insertion step; the rest stays.
+
+Which to pick may need a small experiment first (call it E8: A's tokens against E4's two bypass inputs, and a 200 MiB output verified in Chrome). That is research, not a step of this todo.
+
 ## Goal
 
 Turn a stream of `CaptureItem`s into output bytes and a `Report`, holding resource bytes in a spool, verifying the document skeleton with a host-supplied verifier, and writing to the caller's sink only after the verifier passes.
@@ -52,6 +61,7 @@ export function base64Chunks(chunks: AsyncIterable<Uint8Array>): AsyncIterable<U
 export interface Spool {
   write(handle: ResourceHandle, index: number, data: Uint8Array): Promise<void>
   read(handle: ResourceHandle): AsyncIterable<Uint8Array>   // chunks in index order
+  discard(handle: ResourceHandle): Promise<void>              // drops one resource's chunks
   release(): Promise<void>                                    // always called, also after a failure
 }
 export interface Sink { write(bytes: Uint8Array): Promise<void> }
@@ -74,14 +84,20 @@ export function pack(items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>, 
 ## How `pack` works
 
 1. **Read the stream.** Each item goes through `boundsViolation` (B8); a violation throws `INVALID_INPUT` naming it. Order is enforced: a second `frame` record with the same id, a `nodes` record for an unknown frame, a chunk without its `resource` record, a gap in chunk indexes, a chunk after `last`, or a stream that ends inside a resource are `INVALID_INPUT`. Chunks go straight to the spool; the packer keeps counts, not bytes.
-2. **Limits.** More than `options.limits.nodes ?? RECORD_LIMITS.nodes` element and text operations: `INVALID_INPUT` naming the limit (proposal; no error code fits better, see B8). A resource over `limits.resourceBytes`, or one that would pass `limits.totalBytes`, is marked `oversized`: its chunks are discarded, its attribute is dropped and the `Report` says `oversized`. A header whose `bytes` differs from the count of chunk bytes marks the resource `failed` with loss `resource-unreadable`. Neither limit has a default (open question).
+2. **Limits.** More than `options.limits.nodes ?? RECORD_LIMITS.nodes` element and text operations: `INVALID_INPUT` naming the limit (proposal; no error code fits better, see B8). A stylesheet record whose segments add up to more than `RECORD_LIMITS.textLength` is `INVALID_INPUT`. A resource over `limits.resourceBytes`, or one that would pass `limits.totalBytes`, is marked `oversized`: `spool.discard(handle)` runs, its attribute is dropped and the `Report` says `oversized`. A header whose `bytes` differs from the count of chunk bytes marks the resource `failed` with loss `resource-unreadable`. Neither limit has a default (open question).
 3. **Serialize** the top frame (the first `frame` record, id 0) with `serializeFrame`, using one `chooseTokenPrefix` over all strings of the capture.
 4. **Check the skeleton against its uses.** Each `ResourceUse` token must occur exactly once in the skeleton bytes, and no other occurrence of the prefix may exist. If not, throw `UNSAFE_OUTPUT`.
 5. **Verify.** `encodeUtf8(skeleton.html)` and `skeleton.tree` go to `setup.verify`. A result with `ok: false` throws `UNSAFE_OUTPUT`, with `reason`, `path` and `detail` in the message. Nothing has been written to the sink. The spool is released.
 6. **Write.** Walk the skeleton bytes, find each token, and write the bytes before it to the sink, then the base64 of that resource's spool chunks (`base64Chunks(spool.read(handle))`), then continue. A signal that has aborted stops the loop with `ABORTED`; a sink error ends the run, and the bytes already written are the caller's to discard.
-7. **Report.** `status` is `complete` when no loss was recorded and every resource is `embedded`, else `partial` (proposal). `stopReason` is `finished` (proposal). `capturedAt` is `now().toISOString()`. Each resource appears once in `resources`, with `outcome`, and `bytes`, `sha256` and `via` from its header when present.
+7. **Report.** `status` is `complete` when no loss was recorded and every resource is `embedded`, else `partial` (proposal). `stopReason` is `finished` (proposal). `capturedAt` is `now().toISOString()`. Each resource that some attribute used appears once in `resources`, with `outcome`, and `bytes`, `sha256` and `via` from its header when present. A resource that nothing used (its only user was dropped) is listed `failed`-free: it is left out of `resources`, and its chunks are discarded (proposal).
 
-Why this is safe, in one place: every byte the packer inserts after verification is from `A-Za-z0-9+/=`, and each insertion point is a token that sat inside a double-quoted attribute value of the verified tree. The verifier's exact tree match (B9d) proves the token is where the serializer put it; base64 cannot end a quoted value or open a tag, inside `srcdoc` either. **This argument is not tested.** E4 marks the repair "proposed and untested", so the hostile cases in B9e must include E4's two bypass inputs, and a failure there returns this todo to design.
+Why design A is safe, in three claims:
+
+1. Every byte inserted after verification is from `A-Za-z0-9+/=`.
+2. Each insertion point is a token inside a double-quoted attribute value of the verified tree; the exact tree match (B9d) proves the token is where the serializer put it.
+3. Base64 cannot end a quoted value or open a tag, inside `srcdoc` either.
+
+These claims are **untested**. B9e must include E4's two bypass inputs.
 
 ## Steps
 
@@ -111,7 +127,9 @@ Why this is safe, in one place: every byte the packer inserts after verification
 | Same handle used by two `img` | Both tokens replaced; resource listed once; bytes counted once in the report |
 | A resource with status `blocked` | `blocked` in the report; attribute dropped |
 | A sink that throws on the second write | The error propagates; spool released |
-| Peak memory with a 200 MiB resource of 800 chunks and a spool that drops chunks after reading | Packer holds at most one chunk and the skeleton (checked by a counting spool, not by measuring RSS) |
+| One 200 MiB resource of 800 chunks, used once, with a counting spool | The packer holds at most one chunk and the skeleton at a time (checked by the counting spool, not by RSS); a resource used twice is read from the spool twice |
+| A loaded resource that nothing uses | Left out of `resources`; `spool.discard` called |
+| A stylesheet record of 3 segments of 600,000 units each | `INVALID_INPUT` |
 
 ## Acceptance criteria
 
@@ -134,7 +152,7 @@ The plan, section 9.2; `packages/core/README.md`.
 
 ## Risks and open questions
 
-- **The placeholder scheme is the E4 proposal and is untested.** If B9e's cases break it, the fallback is verifying the full encoded bytes up to a size cap, and holding larger pages out of the in-page route. Deciding whether the owner accepts the scheme before B9e, or only after its cases pass, is the owner's call. A small experiment (E8: placeholders against E4's bypass inputs and a 200 MiB output in Chrome) would settle it faster than building first; this needs research if the owner wants the scheme proved before it is built.
+- **Owner decision A or B** (top of this file). It may need research (E8) if the owner wants the scheme proved before it is built.
 - **Verifying very large output in Chrome** (transfer to Chrome included) is untested, as the plan says; the Chrome step must show it. Here the skeleton is small because resource bytes never enter it.
 - **No default for `limits.resourceBytes` and `limits.totalBytes`.** E4 found 200 MiB of output workable for memory only; CPU, time and request limits are unmeasured. Without a default a page can ask for unbounded spool.
 - **`status: 'partial'` for any loss** is our reading of plan 5.4 ("A timeout with a usable page gives a partial file"). With every style dropped (B9a), any styled page is `partial`. The owner may prefer losses that are only informational.

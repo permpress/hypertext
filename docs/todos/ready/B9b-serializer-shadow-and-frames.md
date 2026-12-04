@@ -47,13 +47,13 @@ frameDepth: number   // from CaptureOptions.limits.frameDepth, DEFAULT_FRAME_DEP
 - **Shadow root.** The host's element is written with, as its first child, `<template shadowrootmode="open">` holding the shadow children, then the light children. The tree gives the host a `template` child element with attribute `shadowrootmode="open"` and `content` holding the shadow children. `ShadowOp.mode: 'closed'` is written as `open`. A shadow root on an element that cannot host one (the parser attaches shadow roots only to custom elements and to `article aside blockquote body div footer h1 h2 h3 h4 h5 h6 header main nav p section span`) is dropped with `element-dropped`; its children are not written.
 - **Frame.** An `iframe` with `childFrame` is written as `<iframe sandbox="" srcdoc="…">` where the value is the child's own `html`, escaped as an attribute value. The tree element carries both the `srcdoc` attribute and `srcdoc`: the child's `TreeDocument`. Kept attributes: `id`, `class`, `title`, `name`, `width`, `height`. Everything else is dropped, including `src`, `srcdoc`, `sandbox`, `allow`, `allowfullscreen`, `csp`, `credentialless`, `referrerpolicy` and `loading`. An `iframe` has no children.
 - **Unreadable frame.** `childFrame` set but no entry in `frames`, or no `childFrame` and the page's `iframe` had one: write the `iframe` with an empty `srcdoc` document and report `frame-unreadable`.
-- **Depth.** A frame deeper than `frameDepth` is written as an unreadable frame, with `frame-unreadable` and the depth in the detail.
+- **Depth.** The top document is depth 0; a frame inside it is depth 1. `frameDepth` is the deepest depth that is written, so with `frameDepth: 1` a frame at depth 2 is written as an unreadable frame, with `frame-unreadable` and the depth in the detail. The verifier takes its limit from the intended tree (B9d), so the two never disagree.
 - **Fragment links in frames.** In a frame at depth 1 or more, `href="#id"` becomes `href="about:srcdoc#id"`. At depth 0 it stays as written. `ResourceUse` tokens from child frames join the parent's `uses`, and the one counter in the context keeps tokens unique.
 - Each child document gets the same scaffold as the top one, including its own policy and prefetch tags (E1: both the parent and the child carry them).
 
 ## Steps
 
-- [ ] Add `frames`, `frameDepth` and `DEFAULT_FRAME_DEPTH` to the context; export the constant from `index.ts`.
+- [ ] Add `frames`, `frameDepth` and `DEFAULT_FRAME_DEPTH` to the context; export the constant from `index.ts`. Append `frame-unreadable` use and any new loss code to `LOSS_CODES`.
 - [ ] Write shadow handling, then frame handling, with one function each.
 - [ ] Rewrite fragment links by depth.
 - [ ] Write the tests.
@@ -74,7 +74,7 @@ frameDepth: number   // from CaptureOptions.limits.frameDepth, DEFAULT_FRAME_DEP
 | `iframe` text child `</iframe><img src=x onerror=1>` | No child written |
 | `iframe src="http://remote/"` with no `childFrame` | `src` dropped; unreadable-frame output |
 | `a href="#t"` at depth 0, and inside a frame | `#t`, and `about:srcdoc#t` |
-| `a href="about:srcdoc#t"` from the page inside a frame | Left as written; allowed |
+| `a href="about:srcdoc#t"` from the page inside a frame | Dropped, as B9a drops every page `about:` address; only the rewrite of `#t` produces one |
 | A `srcdoc` attribute on a `div` | Dropped (not an iframe) |
 | A page string containing the token prefix, inside a child frame | Prefix chosen over all frames' strings |
 
@@ -102,6 +102,7 @@ The plan, section 9.2.
 - **Closed roots written open.** The saved file has no script, so the page cannot read the root through `mode`, but the mode in the file differs from the page's. No loss is reported; the owner may want one.
 - **`DEFAULT_FRAME_DEPTH` of 8 is a proposal.** The plan lists `limits.frameDepth` without a default.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
+- **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
 
 ## Definition of done

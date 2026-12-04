@@ -5,7 +5,7 @@
 | ID | `B10` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.3, 6, 7 and 9.2 (row 10) |
-| Depends on | B9c, B9d, B9f |
+| Depends on | B9c, B9d, B9e |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `feat/b10-page-walker-and-bundle` |
 | PR title | `feat(browser): walk a page into records and build the injected bundle` |
@@ -70,7 +70,7 @@ export interface SnapshotHooks extends CaptureHooks { closedShadowRoot?: ClosedS
 // inject.ts, after the bundle runs: globalThis.__packmein
 interface Injected {
   walk(optionsJson: string): CaptureRecord[]
-  run(optionsJson: string): Promise<{ chunks: string[]; report: Report }>   // output as base64 chunks of at most 256 KiB raw
+  run(optionsJson: string): Promise<{ chunks: string[]; report: Report }>   // output as base64 chunks of at most 8 MiB raw
 }
 ```
 
@@ -79,11 +79,11 @@ The hooks are types only in this todo. `snapshot` takes no hooks yet, because a 
 ## What `walk` does
 
 - Reads `document.documentElement` and below in document order. Ids count from 1 per frame; the document is 0. Emits one `frame` record (`frame: 0`, `url: document.URL`, `compatMode` mapped from `document.compatMode`), then `nodes` records of at most `RECORD_LIMITS.opsPerBatch` operations.
-- Element: `namespace` from `namespaceURI` (`html`, `svg`, `math`; any other namespace throws `INVALID_INPUT`), `name` as `localName`, every attribute in order as `{ name, namespace?, value }` with the raw value. The walker judges nothing; the serializer applies the rules, so one place holds them.
+- Element: `namespace` from `namespaceURI` (`html`, `svg`, `math`; any other namespace throws `INVALID_INPUT`), `name` as `localName`, every attribute in order as `{ name, namespace?, value }` with the raw value. The walker judges nothing; the serializer applies the rules, so one place holds them. One exception, so that relative links survive (plan 5.7: ordinary links stay): for `href` on `a` and `area`, the value is the resolved address from the saved `HTMLAnchorElement` or `HTMLAreaElement` `href` getter, except that a raw value starting with `#` is kept as written, so fragment links stay fragments.
 - Text: `Text` nodes only. Comments, processing instructions and CDATA are skipped. A document whose `contentType` is not `text/html`, or whose root is not `html`, throws `INVALID_INPUT`.
 - Limits: more element and text nodes than `limits.nodes ?? RECORD_LIMITS.nodes`, a text over `textLength` or an attribute value over `attributeLength` throws `INVALID_INPUT` naming the limit (proposal, see B8).
-- Form controls (proposal, until the forms todo): the `value` attribute of every `input`, and the text children of `textarea`, are not recorded unless `formText` is true. Typed text is not read at all in this todo, and the secrets rules of plan 5.6 for form state are not met yet. The text fixture has no form.
-- **Saved getters.** `saveGetters()` reads, once, when the module runs, the property descriptors of `Node.prototype` (`firstChild`, `nextSibling`, `nodeType`), `Element.prototype` (`localName`, `namespaceURI`, `attributes`), `Attr.prototype` (`name`, `value`, `namespaceURI`) and `CharacterData.prototype` (`data`); `walk` calls them with `Reflect.apply`, never through the page object's own properties. This follows E2's rule. It protects against a page that changes an element's properties; it does not protect against a page that replaced the prototype getters **before** the bundle ran (see the open questions).
+- Form controls (proposal, until the forms todo): the `value` attribute of every `input`, and the text children of `textarea`, are never recorded. Typed text is not read, and the secrets rules of plan 5.6 for form state are not met yet. The text fixture has no form.
+- **Saved getters.** `saveGetters()` reads, once, on the first call of `walk` (never when the module loads, because `Node` does not exist in Node or Bun and the package is imported there by tests and by `smoke`), and again never, the property descriptors of `Node.prototype` (`firstChild`, `nextSibling`, `nodeType`), `Element.prototype` (`localName`, `namespaceURI`, `attributes`), `Attr.prototype` (`name`, `value`, `namespaceURI`), `CharacterData.prototype` (`data`) and `HTMLAnchorElement.prototype` and `HTMLAreaElement.prototype` (`href`); `walk` calls them with `Reflect.apply`, never through the page object's own properties. This follows E2's rule. It protects against a page that changes an element's properties; it does not protect against a page that replaced the prototype getters **before** the bundle ran (see the open questions).
 
 ## `snapshot` and the page route's options
 
@@ -98,16 +98,17 @@ The hooks are types only in this todo. `snapshot` takes no hooks yet, because a 
 | `viewport` | Unsupported (proposal: a page cannot resize itself) |
 | `timeouts` | Unsupported (proposal: nothing waits yet) |
 | `allowPrivateNetwork: true` | Unsupported (proposal: the page's own network rules apply) |
-| `formText`, `media`, `fonts`, `limits`, `signal` | Accepted |
+| `formText: true` | Unsupported until the forms todo reads typed text (it would otherwise be ignored) |
+| `media`, `fonts`, `limits`, `signal`, `formText: false` | Accepted |
 
-The injected `run(optionsJson)` parses the JSON (a `signal` cannot cross it), calls `snapshot(document, options)` and returns the bytes as base64 strings of at most 256 KiB raw each (D18), plus the report.
+The injected `run(optionsJson)` parses the JSON (a `signal` cannot cross it), calls `snapshot(document, options)` and returns the bytes as base64 strings of at most 8 MiB raw each (E6: messages up to 31 MiB pass, and chunks of 8 MiB or less are the advice), plus the report.
 
 ## The bundle
 
 - `scripts/bundle.mjs` calls esbuild's API: entry `src/inject.ts`, `bundle: true`, `format: 'iife'`, `platform: 'browser'`, `target: 'es2024'`, `minify: false`, `write: false`. It writes `src/generated/injected.ts` as `export const INJECTED_SCRIPT = <JSON string of the output>` with a header comment saying "generated by scripts/bundle.mjs, do not edit". The bundle contains core and the browser package, nothing from Node.
-- The file is **committed**, and `test/bundle.test.ts` runs the build in memory and fails if the committed text differs, as the harness already does for fixture assets (`pnpm --filter @packmein/harness assets`). Committing it avoids an ordering problem: `check-code` runs `typecheck` before `build`, or after, depending on B9d's change, and a gitignored module would be missing at the first of them. The `bundle` script rewrites it.
+- The file is **committed**, and `test/bundle.test.ts` runs the build in memory and fails if the committed text differs, as the harness already does for fixture assets (`pnpm --filter @packmein/harness assets`). Committing it avoids a missing file: B9d makes `check-code` build before it typechecks, but a gitignored module would still be absent on a clean clone until `bundle` ran. The `bundle` script rewrites it.
 - `packages/browser/package.json` scripts: `"bundle": "node scripts/bundle.mjs"`. `build` stays `tsc`. Biome and jscpd skip `src/generated/` (`biome.json` `files.includes`, `.jscpd.json` `ignore`); knip sees the file through `src/index.ts`.
-- **esbuild** is named by the plan and is not yet in the repository. Before adding it: check its license (MIT) and those of its `@esbuild/*` platform packages with `scripts/check-licenses.mjs`, use an exact version at least seven days old (`pnpm-workspace.yaml` enforces this), and run `pnpm install`. esbuild runs an install script; pnpm may ask for its build scripts to be approved in `pnpm-workspace.yaml` (the setting's name in pnpm 12 must be read from its documentation). If either fails, the plan's alternative is rolldown; record why in the pull request.
+- **esbuild** is named by the plan and is not yet in the repository. Before adding it: check its license (MIT) and those of its `@esbuild/*` platform packages with `scripts/check-licenses.mjs`, use an exact version at least seven days old (`pnpm-workspace.yaml` enforces this), and run `pnpm install`. Try it without approving any build script first: esbuild takes its binary from an optional `@esbuild/*` package, so its install script may not be needed (unverified). If pnpm 12 blocks the install, read pnpm's current documentation for the setting that approves it and ask the owner before changing `pnpm-workspace.yaml`. If either check fails, the plan's alternative is rolldown; record why in the pull request.
 
 ## Steps
 
@@ -147,7 +148,10 @@ Further tests (same file or neighbours):
 | More nodes than `limits.nodes` (set to 5), and a 1,048,577-unit text node | `INVALID_INPUT` naming the limit; nothing released |
 | An element in a namespace other than HTML, SVG or MathML | `INVALID_INPUT` |
 | A page that mutates itself in a timer while `run` awaits packing | The records come from one instant: `walk` finishes before any await |
-| `<input value="x">` with `formText` false | No `value` attribute in the records |
+| `<input value="x">` | No `value` attribute in the records |
+| `snapshot(document, { formText: true })` | `UNSUPPORTED_OPTION` |
+| `a href="other.html"` and `a href="#t"` | Records hold the resolved address, and `#t` as written |
+| `import '@packmein/browser'` in Node | No error (getters are saved on the first `walk`) |
 | Comments, processing instructions and CDATA | Not in the records |
 | `bundle.test.ts` after a source edit with no regenerated file | Fails with the command to run |
 | `INJECTED_SCRIPT` evaluated twice in one page | Second run replaces `__packmein` without error |
@@ -176,7 +180,7 @@ make ci
 ## Risks and open questions
 
 - **Pristine DOM getters.** In a page, the bundle runs after the page's scripts, which may have replaced `Node.prototype` accessors. E2 did not test this. Options: save them at injection time (this todo; works when a host injects before page scripts, as the Chrome route can); read them from a fresh `about:blank` frame's realm (adds a DOM node to the page and mutates it); or accept the limit and report it. Question for the owner: which, and must the in-page route defend against it at all? The answer needs a small experiment (a page that replaces the getters, run against each option) if the owner wants a defense.
-- **Which options a page honors.** Four rows of the option table are mine (explicit `'isolated'`, `viewport`, `timeouts`, `allowPrivateNetwork`). The owner may prefer to accept them and let them mean nothing; that would break the plan's "rather than ignoring" rule.
+- **Which options a page honors.** Several rows of the option table are ours (explicit `'isolated'`, `viewport`, `timeouts`, `allowPrivateNetwork`). The owner may prefer to accept them and let them mean nothing; that would break the plan's "rather than ignoring" rule.
 - **The page route returns bytes.** The plan names only `snapshot(document, options)`. Returning `{ bytes, report }` is a proposal; a `Blob` suits a page that downloads it, and a stream suits large output. The Chrome step may need a different handoff (E6: messages up to 31 MiB pass, so chunks of 8 MiB or less) and reuses `walk` and the bundle only.
 - **Bundle committed or built.** Committing a generated file makes review noisy. The alternative (build in `typecheck`) changes `check-code` and conflicts with CI work in flight.
 - **esbuild's install script and pnpm.** If pnpm blocks it, an owner decision on `pnpm-workspace.yaml` is needed; if its licenses fail the allow-list, rolldown is the plan's alternative.

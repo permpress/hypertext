@@ -95,17 +95,18 @@ The scaffold is `<!doctype html><html` then `lang` and `dir` if present and shor
 
 | Rule (E2 table or plan 5.7) | What the serializer does |
 |---|---|
-| Always produce `head` and `body`, charset and policy first | Scaffold above. A frame whose root is not `html` fails with `INVALID_INPUT`. A missing `head` or `body` is written empty. |
-| Charset must be read by the browser as written | `lang` over 64 characters and `dir` over 3 are dropped, so `<meta charset>` sits in the first 1,024 bytes, where a file load looks for it. Any `meta` with `charset` or `http-equiv` in the page is dropped. |
+| Always produce `head` and `body`, charset and policy first | Scaffold above. A frame whose root is not `html` fails with `INVALID_INPUT`. A missing `head` or `body` is written empty. Children of `html` other than `head` and `body`: whitespace-only text is dropped without a loss; any other text or element is written after `</body>`'s position as recorded, so the verifier rejects it (E2: stray text in `html`). |
+| Charset must be read by the browser as written | `lang` over 64 characters and `dir` over 3 are dropped, so `<meta charset>` sits in the first 1,024 bytes, where a file load looks for it. Any `meta` with `charset` in the page is dropped **without a loss**, because the scaffold replaces it; a `meta` with `http-equiv` is dropped with `element-dropped`. |
 | Drop `script`, `noscript`, `noembed`, `noframes` | Element and subtree dropped; loss `element-dropped`. |
 | Turn `plaintext` and `xmp` into `pre`; no `iframe` text | Renamed; an `iframe` keeps no text children (B9b writes the element). |
 | Drop `link`, `base`, refresh `meta`, animation elements | Dropped, with `element-dropped`. Also dropped, as a proposal beyond E2: `object`, `embed`, `applet`, `param`, `template` (a page's own template), `style`. |
 | Reject HTML-namespace `svg`, `math`, `image`, `mglyph`, `malignmark` | Element and subtree dropped (the parser would read these names as foreign content). |
 | SVG and MathML only from a list | Foreign-namespace elements are dropped with `foreign-content-dropped` in this todo. |
-| Attribute names by case | An HTML attribute name must match `^[a-z][a-z0-9_.:-]*$`; others are dropped. `on*` is dropped in any letter case. |
+| Attribute names by case | An attribute name in the HTML namespace must match `^[a-z][a-z0-9_.-]*$`; others are dropped, so every prefixed name (`xlink:href`, `xml:lang`, `zz:href`) goes. `on*` is dropped in any letter case. |
+| Element names | An HTML element name must match `^[a-z][a-z0-9-]*$`; others (`SCRIPT`) are dropped with their subtree. |
 | Strip `shadowrootmode` and related attributes | Dropped from page elements (`shadowrootmode`, `shadowrootdelegatesfocus`, `shadowrootclonable`, `shadowrootserializable`, `shadowrootcustomelementregistry`). |
-| Loaded resources only as `data:`, a fragment or `about:srcdoc#id` | A `{ resource }` value on `img src`, `video src`, `video poster`, `audio src`, `source src` becomes `data:<mediaType>;base64,<token>`. A string value on `src`, `poster`, `data`, `background`, `action`, `formaction`, `ping`, `srcset`, `imagesrcset`, `cite`, `usemap`, `manifest`, `longdesc` and `codebase` is dropped (`reference-dropped`). |
-| Ordinary link addresses stay | `href` on `a` and `area` stays when it is a fragment, or its scheme is `http`, `https`, `mailto` or `tel`; else dropped. |
+| Loaded resources only as `data:`, a fragment or `about:srcdoc#id` | A `{ resource }` value on `img src`, `video src`, `video poster`, `audio src`, `source src` becomes `data:<mediaType>;base64,<token>`. A string value on `src`, `poster`, `data`, `background`, `action`, `formaction`, `ping`, `srcset`, `imagesrcset`, `cite`, `usemap`, `manifest`, `longdesc` and `codebase` is dropped (`reference-dropped`). A `{ resource }` value on any other attribute is dropped with `reference-dropped` too. |
+| Ordinary link addresses stay | `href` on `a` and `area` stays when it starts with `#`, or when its scheme is `http`, `https`, `mailto` or `tel`. Scheme algorithm (core has no `URL`): remove tab, newline and carriage return anywhere and leading C0 controls and spaces, lowercase, and take the text before the first `:` if it matches `^[a-z][a-z0-9+.-]*$`. So `java\tscript:1`, `JaVaScRiPt:1` and ` data:` are judged by their cleaned scheme. An address with no scheme (relative) is dropped: the walker records the resolved address instead ([B10](B10-page-walker-and-bundle.md)). `about:` from a page is dropped; only B9b writes `about:srcdoc#id`. |
 | `style` attribute and `style` element | Dropped with `style-dropped`, once per frame. Stylesheet records are ignored with the same loss. |
 | Form state | State records are ignored, with `state-dropped`, once per frame. |
 | Replace lone surrogates and NUL; CR as a reference; extra newline in `pre`, `textarea`, `listing` | Text and attribute values get U+FFFD for each lone surrogate and NUL; `\r` becomes `&#13;`; a text that starts with `\n` inside those three gets one more `\n`. The tree holds the text without the extra newline. |
@@ -124,6 +125,7 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 - [ ] Write `serializeFrame`: build the element tree from the operations, then write it and the `TreeDocument` in one walk, so the string and the tree cannot disagree.
 - [ ] Write `chooseTokenPrefix` and the token counter.
 - [ ] Write the tests. Expected output strings are literals in the test.
+- [ ] Append the loss codes this todo creates (`element-dropped`, `attribute-dropped`, `reference-dropped`, `style-dropped`, `state-dropped`, `foreign-content-dropped`, `media-type-refused`, `invalid-nesting-dropped`, `resource-unreadable` already present) to `LOSS_CODES` in `report.ts`.
 - [ ] Re-export the names from `index.ts`; run `pnpm exec knip`.
 
 ## Edge cases (must be covered)
@@ -150,7 +152,11 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 | `lang` of 200 characters | `lang` dropped; the charset meta starts before byte 1,024 of the output |
 | `meta http-equiv="refresh"`, `meta charset="iso-2022-jp"`, `base`, `link rel=stylesheet` in the page head | None in the output |
 | `style` element, `style` attribute, a stylesheet record, a state record | Nothing written; `style-dropped` and `state-dropped`, once each |
-| `title` with an element child | Child not written; loss `invalid-nesting-dropped` (this is a text-only element, so no tree can match) |
+| `title` or `textarea` with an element child | Child not written; loss `invalid-nesting-dropped` (text-only elements, so no tree can match) |
+| An attribute `xlink:href` or `zz:href`; an element `SCRIPT` | Dropped |
+| `a href="java\tscript:1"`, `" JAVASCRIPT:1"`, `about:srcdoc#t`, `other.html` | Dropped |
+| Whitespace-only text between `head` and `body` in the records, and a `meta charset="utf-8"` in the page head | Dropped with no loss; the text fixture reports `losses: []` |
+| Text `x` directly inside `html` | Written; B9d's verifier rejects it |
 | `p` containing `div` | Written as recorded; B9d's verifier rejects it |
 | Root element named `div` | `PackmeinError` with `INVALID_INPUT` |
 | 2,000 seeded random operation lists | Output never contains (case-insensitive) `<script`, ` on\w+=`, `<style`, `javascript:` outside escaped text |
