@@ -95,7 +95,7 @@ Group the cases by E2's topics. Counts are minimums; recover the exact list from
 
 | Input | Expected |
 |---|---|
-| The E8 token attacks, if the owner picks A (28: deleted, doubled, moved into `alt`, text, comment, attribute name, element name, `style`, `href`, a bare `src`; swapped; retyped; extended; unknown), and the 13 forged-by-page-text cases, of which the five split-prefix cases are `rejected` under a fixed prefix and released under a nonce | `rejected`; none released |
+| The E8 token attacks, if the owner picks A (28: deleted, doubled, moved into `alt`, text, comment, attribute name, element name, `style`, `href`, a bare `src`; swapped; retyped; extended; unknown), and the 13 forged-by-page-text cases | the token attacks `rejected`; of the forged cases the split-prefix ones are `rejected` under a fixed prefix, the rest released and inert |
 | The E8 poisoned-serializer cases (a resource of type `text/html` on `iframe src` and `object data`, `embed src` with `image/svg+xml`, `img src` with `text/html`), with the strict scan | `rejected`; with the lax scan the first two are released and run code, so keep one as the case that proves the scan |
 | SVG and HTML bytes labelled with each allowed media type, on `img`, `video`, `audio`, `source` and `video poster` (E8) | `released`; no request, no script |
 | A case marked `rejected` that Chrome and the serializer agree on | The test fails: a rejected case must be rejected by the verifier, so a serializer fix that removes the nesting changes the case to `released` in the same change |

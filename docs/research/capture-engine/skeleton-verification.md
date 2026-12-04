@@ -8,7 +8,7 @@ The experiment asked which of two designs the packer should use. Design A verifi
 
 | Part | Result | Evidence |
 |---|---|---|
-| A: nothing it releases runs code or makes a request, policy removed | Fails as drafted in one case, passes once hardened | 131 hand-built attacks, 1,500 generated pages, 6,000 skeleton mutants, 14 CSS cases. Released files were inert, except where the serializer was made to write `iframe src`, `object data` or `embed src` with an HTML type: the drafted scan released them and they ran code. A strict scan stopped them |
+| A: nothing it releases runs code or makes a request, policy removed | Fails as drafted in one class (serializer-written `data:` holes), passes once hardened | 131 hand-built attacks, 1,500 generated pages, 6,000 skeleton mutants, 14 CSS cases. Released files were inert, except two CSS cases (a relative `url()` and an `@import` of a `text/css` address, both known to be outside what the verifier judges) and where the serializer was made to write `iframe src`, `object data` or `embed src` with an HTML type: the drafted scan released them and they ran code. A strict scan stopped them |
 | A: the replacer's own checks catch every lost, duplicated, moved or forged token | Partly | The drafted checks caught 11 of 28 token attacks; with an anchor on each token, 27 of 28; the verifier's handler check caught the last. Of the 17 the drafted checks missed, the verifier's tree match caught 12 and its scan 5 |
 | B: a 200 MiB output verified in Chrome | Pass, with limits | 3.9 s, 199 MiB peak in Node, 2.1 GiB in Chrome; 500 MiB worked; 600 MiB, one 100 MiB message and Chrome's `setDocumentContent` at 200 MiB failed |
 
@@ -23,7 +23,7 @@ Versions: macOS 27.0.1 on an Apple M1 Pro with 16 GB, Node 24.19.0, Google Chrom
 ```sh
 cd spikes/skeleton-verification && npm install   # playwright-core 1.65.2 only
 node run-checks.mjs && node run-attacks.mjs && node run-css.mjs
-N_MODELS=6000 N_MUT=30000 LOAD_CHROME=1500 LOAD_OTHER=300 CALIBRATE=1500 node run-fuzz.mjs
+N_MODELS=1500 N_MUT=6000 LOAD_CHROME=600 LOAD_OTHER=150 CALIBRATE=600 SEED=1 node run-fuzz.mjs
 ./run-big.sh "A none 200 single" "B fetch 200 single"     # one huge case per process
 ```
 
@@ -31,9 +31,9 @@ Every released file was written without its policy meta element (at every `srcdo
 
 The oracle has blind spots. In Firefox and WebKit the run drops every `file:` request and sees no compiled scripts, so a handler that throws nothing leaves no trace there; one planted relative `url()` was a request in Chrome and invisible in Firefox. Chrome's frames were not auto-attached, the quiet window was 120 ms, and synthetic events do not bubble. Tree equality is the main safety evidence; the activity counts are a second layer that is weaker outside Chrome.
 
-Each attack was packed four ways: as the todos draft it; with an anchored replacer (each token must follow `data:<its type>;base64,` and precede a double quote or `&`); with the anchor plus a strict scan in the verifier; and with every check off, to show which attacks are active at all. The anchor rule is the one that was tested; other end characters were not.
+Each attack was packed four ways. First as the todos draft it, then with an anchored replacer (each token must follow `data:<its type>;base64,` and precede a double quote or `&`), then with the anchor plus a strict scan in the verifier, and last with every check off, to show which attacks are active at all. The anchor rule is the one that was tested; other end characters were not.
 
-## No file was active that the hardened checks released, and eighteen active attacks were stopped
+## With the anchor and the strict scan, no released file was active, and eighteen active attacks were stopped
 
 | Group | Attacks | Released as drafted | Released, strict | Active when loaded unchecked |
 |---|---|---|---|---|
@@ -49,16 +49,16 @@ Each attack was packed four ways: as the todos draft it; with an anchored replac
 | Serializer made to write a hole (resource of type `text/html` on `iframe src` or `object data`, and two more) | 4 | 4 | 0 | 2 |
 | **All** | **121** | **68** | **64** | **20** |
 
-Twenty attacks were active in Chrome when loaded with every check off. Eighteen were rejected, and the other two are the poisoned cases discussed below. Of the 68 released cases, 32 were neutralized by the throwaway serializer before any check ran (it dropped the hostile attribute, element or type), so those rows test its drop rules and not the verifier or the replacer. The released files were loaded in Chrome, Firefox and WebKit, each with and without `sandbox=""`, 136 loads per engine. In every engine the loaded tree equalled the intended tree, and the only active loads were the poisoned ones: four per engine.
+Twenty attacks were active in Chrome when loaded with every check off. Eighteen were rejected, and the other two are the poisoned cases discussed below. Of the 68 released cases, 37 were neutralized by the throwaway serializer before any check ran (it dropped the hostile attribute, element or type), so those rows test its drop rules and not the verifier or the replacer. The released files were loaded in Chrome, Firefox and WebKit, each with and without `sandbox=""`, 136 loads per engine. In every engine the loaded tree equalled the intended tree, and the only active loads were the poisoned ones: four per engine.
 
-E4's two bypass inputs are inert as page text, as attributes and inside a frame, because under this design the packer never searches for base64. They are just strings. As raw bytes in the skeleton they were rejected by the verifier (`depth`, `violation`). With a real token as the tag name they were rejected by the token count or by the verifier, and all six raw variants (with or without a token) were active when loaded unchecked.
+E4's two bypass inputs are inert as page text, as attributes and inside a frame, because under this design the packer never searches for base64. They are only strings. As raw bytes in the skeleton they were rejected by the verifier (`depth`, `violation`). With a real token as the tag name they were rejected by the token count or by the verifier, and all six raw variants (with or without a token) were active when loaded unchecked.
 
-### The tokens
+### The drafted step 4 caught 11 of 28 token attacks, and an anchor caught 27
 
 - **Lost, repeated and unknown tokens** were all caught by the drafted step 4 (11 of 28). It does not catch a token that moved but is still there once.
 - **Moved, swapped, retyped and extended tokens** (17 more) were caught by the verifier: 12 by the tree match, because the intended tree holds each token in one attribute, and 5 by its scan (`style` element, `href`, a bare `src`, a handler). One attack, a quote and a handler after the token, was caught only by the verifier's handler check, not by the anchor.
-- **The anchor** (`data:<type>;base64,` before, a character outside base64 after) caught 16 of the 17 without the verifier. It is cheap, runs in the replacer, and does not depend on the verifier's reading. Opinion: it should also protect the CSS case below, although the anchor as tested expects a double quote after the token and rejected the single-quoted and unquoted forms.
-- **Forged by page text.** With the prefix `pmtoken` and a counter, a page that splits the prefix across two text operations, or around an element the serializer drops, makes the prefix appear in the output although no single string held it. The drafted step 4 failed closed on all five such cases, so the capture fails closed (opinion: a page, or third-party text on it, can block its own capture). A random nonce prefix removed the problem in the one case tried with it.
+- **The anchor** (`data:<type>;base64,` before, a double quote or `&` after) caught 16 of the 17 without the verifier. It is cheap, runs in the replacer, and does not depend on the verifier's reading. Opinion: it should also protect the CSS case below, although the anchor as tested expects a double quote after the token and rejected the single-quoted and unquoted forms.
+- **Forged by page text.** With the prefix `pmtoken` and a counter, a page that splits the prefix across two text operations, or around an element the serializer drops, makes the prefix appear in the output although no single string held it. Seven attacks split the prefix. The drafted step 4 failed closed on five; the other two were released and inert (a kept element whose handler was dropped, and a prefix split by surrogates and NUL, which in fact never split it). The capture fails closed (opinion: a page, or third-party text on it, can block its own capture). A random nonce prefix removed the problem in the one case tried with it; the other cases were not rerun with a nonce.
 
 ## One real gap: the verifier's scan let `data:` addresses through on any element
 
@@ -70,14 +70,14 @@ Resource bytes are never inspected by either design. SVG and HTML bytes labelled
 
 ## The CSS cases show the anchor needs rules per context, and that the styles step must write its own
 
-Row 11 will put tokens inside `url()` in style text. A preview serializer wrote tokens as `url("data:<type>;base64,<token>")`, quoted, single-quoted and unquoted, in `@font-face`, `background`, `image-set()`, a comment and a frame. All 14 cases ran with the style element allowed in the scan.
+The styles step will put tokens inside `url()` in style text. A preview serializer wrote tokens as `url("data:<type>;base64,<token>")`, quoted, single-quoted and unquoted, in `@font-face`, `background`, `image-set()`, a comment and a frame. All 14 cases ran with the style element allowed in the scan.
 
 - The correct forms were released and inert in all three engines. A token cannot close a quote or a comment, since base64 holds none of `"`, `'`, `*`, `<`, `>`, `)` or `-`.
 - A token moved to `url("TOKEN")` or `@import "TOKEN"` was rejected by the tree match (the style text is a text node) and by the anchor. Unchecked, both made a request for a `file:` address built from the base64, which contains `/`.
-- The anchor rejected the single-quoted and the unquoted forms of the correct case too, because it expects a double quote or `&` after the token. It also rejected a single-quoted HTML attribute that was inert. The anchor rule needs end characters per context; B9c's new wording (any character outside base64) is broader than what was tested.
+- The anchor rejected the single-quoted and the unquoted forms of the correct case too, because it expects a double quote or `&` after the token. It also rejected a single-quoted HTML attribute that was inert. The anchor rule needs end characters per context;
 - Page CSS with a relative `url()` and no token was released and made a `file:` request. The verifier cannot judge CSS, so the styles step must rewrite it, as E2 said.
 
-## Ten more attacks after review, and the generated runs
+## Generated pages and mutants released nothing active in Chrome
 
 Ten attacks were added after the first review: the three poisoned cases without the base image, tokens after `&#` and `&amp` in text and inside a `srcdoc` with bytes whose base64 starts with digits, a single-quoted attribute, a token in a `textarea`, a 300,000-byte resource across 262,144-byte chunks, and bytes whose base64 spells handlers.
 
@@ -88,16 +88,22 @@ Ten attacks were added after the first review: the three poisoned cases without 
 
 Generated runs (seed 1; the code is in the spike's `run-fuzz.mjs`). A first run with larger counts was killed by the system after about 45 minutes on a loaded machine and left no result, so this run is smaller.
 
-- **Generated pages.** 1,500 hostile page models with random elements, attributes, shadow roots and frames; 294 were released and 1,206 were rejected at the verifier. Mostly the rejects are page content the throwaway serializer cannot keep, such as `script`, so this shows the verifier's false-rejection rate on hostile input, not on real pages. 150 released models were loaded, with and without `sandbox=""`, in all three engines. The loaded tree equalled the intended tree in every case, and no request, script or dialog was seen in Chrome.
+- **Generated pages.** 1,500 hostile page models with random elements, attributes, shadow roots and frames; 294 were released and 1,206 were rejected at the verifier. The run did not record the reasons for model rejections, so it says nothing about false rejection on real pages. 150 released models were loaded in Chrome, with and without `sandbox=""` (300 loads), and the first 75 of them in Firefox and WebKit (150 loads each). The loaded tree equalled the intended tree in every case, and no request, script or dialog was seen in Chrome.
 - **Mutants.** 6,000 skeletons were mutated by one to three byte edits near tokens and `srcdoc` values (snippets, deletions, copied, moved, swapped and retyped tokens, charset and quote changes). 5,821 changed the skeleton. The drafted checks rejected 5,787 and released 34 changed skeletons: 2,847 by tree mismatch, 2,670 by the token count, 250 by the scan, 12 by frame depth and 8 by a closed shadow root. All 34 released mutants were loaded in Chrome with and without `sandbox=""`; none was active. Firefox and WebKit loaded model files only, since mutants came later in the queue, so they did not load any mutant.
 - **Calibration.** 600 rejected mutants were loaded with every check off: 31 (5.2 percent) were active. The generator reaches active content in a small share, so a result of zero active released mutants is weak evidence with 34 files.
-- **Four files differed in Chrome.** Two released mutants had whitespace or a slash inserted into the policy meta, so the oracle's exact-text strip left the policy on. Stripped with a tolerant pattern, all four loaded inert in all three engines. The oracle had a gap here, and the rows of this run that touch the policy meta rely on that recheck.
-- **Firefox flagged 14 loads and WebKit one.** All Firefox cases were media-decoder warnings for SVG or HTML bytes under an image type, which the oracle's filter missed by wording. WebKit made one `blob:null` image request, its own handling of a `data:` address with SVG bytes; no connection reached the sinkhole.
+- **Four files differed in Chrome.** Two released mutants had whitespace or a slash inserted into the policy meta, so the oracle's exact-text strip left the policy on. Stripped with a tolerant pattern, the four files (two mutants, each with and without sandbox) loaded with no activity in all three engines; their trees were not compared again, and the recheck output was not saved. The oracle had a gap here, and only that recheck covers mutants of the policy meta.
+- **Firefox flagged 14 loads and WebKit one.** The 10 recorded Firefox cases were media-decoder warnings for image-typed addresses on `video` or `audio` elements, which the oracle's filter missed by wording; the other 4 were not recorded. Pairing a slot with a type is not enforced and not tested. WebKit made one `blob:null` image request, its own handling of a `data:` address with SVG bytes; no connection reached the sinkhole.
 
 
 ## Whole bytes verified in Chrome up to 500 MiB, by a route the drafted call does not use
 
-Each case ran in its own process, and times are from process start to the end of the case, so they include about 0.9 s of Chrome start and the writing of the file (a fetch of 200 MiB took about 2.5 s from request to verdict). The output was written to disk by a streaming writer, with one image of 10, 50, 200, 400, 500 or 600 MiB of output, or many images of 100 KiB. Resource bytes are a valid 1 by 1 PNG followed by a seeded keystream, so Chrome keeps the address and decodes a tiny image. Peak memory of Node is the maximum resident size from `/usr/bin/time -l`. Peak memory of Chrome is the sum of resident sizes of every process below the driver, read every 150 ms. A Chrome with a blank page uses about 700 MiB, shown by design A. Whole-bytes verification returns the parsed tree with attribute values over 64 KiB replaced by their length and SHA-256, and Node compares that with the intended tree, built the same way from regenerated bytes. Every `ok` below is a tree match on the whole bytes.
+Each case ran in its own process. Times run from process start to the end of the case, so they include about 0.9 s of Chrome start and the writing of the file. A fetch of 200 MiB took about 2.5 s from request to verdict.
+
+The output was written to disk by a streaming writer, with one image of 10, 50, 200, 400, 500 or 600 MiB of output, or many images of 100 KiB. Resource bytes are a valid 1 by 1 PNG followed by a seeded keystream, so Chrome keeps the address and decodes a tiny image.
+
+Peak memory of Node is the maximum resident size from `/usr/bin/time -l`. Peak memory of Chrome is the sum of resident sizes of every process below the driver, read every 150 ms. A Chrome with a blank page uses about 700 MiB, shown by design A.
+
+Whole-bytes verification returns the parsed tree with attribute values over 64 KiB replaced by their length and SHA-256, and Node compares that with the intended tree, built the same way from regenerated bytes. Every `ok` below is a tree match on the whole bytes.
 
 | Output (single image) | A: skeleton only | B: page fetches from a loopback server | B: chunks of 4 MiB by `Runtime.evaluate` | B: Chrome loads the file, the loaded DOM is read |
 |---|---|---|---|---|
@@ -127,7 +133,7 @@ I recommend design A, with these changes to the todos:
 
 1. A random nonce for the token prefix, instead of `pmtoken` plus a counter checked against page strings.
 2. An anchored check on each token in the packer, in addition to the count.
-3. An allowlist scan in the verifier for loading addresses, `sandbox=""` on every `iframe`, and no `object`, `embed`, `applet`, `frame` or `frameset`.
+3. An allowlist scan in the verifier for loading addresses, `sandbox=""` on every `iframe`, and no `object`, `embed`, `applet`, `frame` or `frameset` (the last two were not tested).
 4. E8's attacks added to the hostile cases.
 
 Reasons (reasoning from the runs, not tests): it needs no transfer of large bytes, so none of the limits above applies. It should suit the in-page route and Workers, where holding the whole output is the risk; neither was tried. The attacks that released active content all needed a hole in the serializer or the scan, which B would share. What B gains and A gives up: B checks the replacer, the encoder and the anchor logic, the new code that A adds, and it needs no reading of the HTML tokenizer to argue safety.
@@ -138,8 +144,8 @@ A mix is the alternative worth keeping: A always, and a whole-bytes pass on rout
 |---|---|---|---|
 | B9a | Nonce prefix; tokens stay | No tokens; the intended tree names a large value by length and SHA-256 | As A, and the whole-bytes pass derives its intended tree by replacing tokens with real base64 or digests |
 | B9b | No change | The same change as B9a for tokens in frames | As A |
-| B9c | Anchor in step 4; verify the skeleton, then write | Drop steps 4 and 6's replacement; write to the spool, verify the spool, then the sink; cap output at 400 MiB | A, plus a verify of the whole spool after step 6 on Chrome routes up to the cap |
-| B9d | Allowlist scan, with `frame` and `frameset` banned too; skeleton goes in one message | Allowlist scan; a streaming `Verifier` (loopback fetch or chunks); decode length check; digest-valued trees | A, plus digest-valued trees and a length check; the streaming `Verifier` only above about 90 MiB |
+| B9c | Anchor in step 4; verify the skeleton, then write | Drop steps 4 and 6's replacement; write to the spool, verify the spool, then the sink; cap output at 400 MiB | A, but step 6 writes to the spool; verify the spool on Chrome routes up to the cap; then copy it to the sink |
+| B9d | Allowlist scan, with `frame` and `frameset` banned too; skeleton goes in one message | Allowlist scan; a streaming `Verifier` (loopback fetch or chunks); decode length check; digest-valued trees | A, plus digest-valued trees and a length check; a streaming `Verifier` only if the cap is raised above about 90 MiB |
 | Plan 5.2 | "verifies a skeleton, then writes the same skeleton with tokens replaced"; the transfer sentence points at this page | Keeps "verifies the bytes it will write" and adds the cap and the streaming rule | Both sentences |
 
 ## Much was not tested
@@ -147,6 +153,7 @@ A mix is the alternative worth keeping: A always, and a whole-bytes pass on rout
 - **The in-page route.** Chrome was driven from outside. A page parsing its own output with its own `DOMParser`, its memory, and a hostile page that patches the DOM were not tried. Trusted Types was not tried.
 - **Workers and Browser Run.** Nothing ran there. The earlier experiment found 31 MiB messages pass and 33 MiB fail on that route, so the whole-bytes route would need chunks of 8 MiB or less, and its time over the network is unknown.
 - **Real pages.** All inputs are synthetic. The serializer is a throwaway from the todos, not the product's.
+- **Unreported runs.** A 200 MiB many-image literal run was killed by me (exit 143) and a second 200 MiB single literal run left no result; neither counts as evidence.
 - **Variance.** Most large cases ran once, on a loaded machine (the 100 MiB single message ran twice). Firefox and WebKit ran the attacks, the CSS cases and a few model files from the generated run, not generated mutants and not the large files.
 - **Attack classes not tried.** Tokens inside `style` attributes and after CSS escapes; a skeleton changed between verification and writing, or a spool or sink error that leaves a truncated file; the nonce prefix in the generated runs; slot and type pairing (a `video/webm` label was accepted on `video poster`); other quote styles in every context. Several attack names promise more than they do: the 200-character `lang` case, the 1,024-byte case and one nested-escape case did not test their stated target, and two pairs of attacks are duplicates.
 - **What the bytes are.** Media decoders were not fuzzed. SVG and HTML bytes under image and media types were inert, which is one bypass class and not all.

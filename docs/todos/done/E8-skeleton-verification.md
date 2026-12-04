@@ -50,7 +50,7 @@ Answer the first open question of [B9c](../ready/B9c-spooling-packer.md): does t
 | Input | Expected |
 |---|---|
 | Both E4 bypass inputs, as strings and as raw bytes | Strings inert; raw bytes rejected |
-| The three E2 review inputs | Rejected |
+| The three E2 review inputs | Rejected as bytes; inert as page text |
 | SVG or HTML inside `data:`, a token inside an attribute that changes meaning, a value that closes a quote or a comment | Rejected or inert |
 | A token lost, repeated, moved, swapped or forged by page text | Rejected by the replacer's checks or the verifier |
 | CSS `url()` and `srcdoc` nesting | Inert, or rejected |
@@ -84,7 +84,7 @@ Passing generated and hand-built tests is not a proof. The owner has not yet cho
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/` (the file was created in `done/`, as no todo existed before the experiment)
 - [x] Follows the applicable guidelines
 - [x] Both review rounds run per `AGENTS.md` (first on Opus); findings and fixes in commit messages
-- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] `/write-readable-code` not needed: no code reaches `main`
 - [x] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
@@ -93,7 +93,7 @@ Passing generated and hand-built tests is not a proof. The owner has not yet cho
 
 - **Built:** throwaway code on branch `spike/e8-skeleton-verification` (commit `8887bc8`); [results](../../research/capture-engine/skeleton-verification.md).
 - **Verdict:** partly: the skeleton design passes once four hardening changes are made; partly for the replacer's own checks (the drafted ones caught 11 of 28 token attacks, an anchored check 27, the verifier the rest). Whole bytes verified in Chrome up to 500 MiB by a loopback fetch; failures at 100 MiB in one message, 200 MiB in `setDocumentContent` (Chrome exited) and above 512 MiB (no decoding).
-- **Evidence:** 131 hand-built attacks (none active except two cases where the serializer was made to write a hole, which a strict scan stops), `1,500 generated pages and 6,000 skeleton mutants (34 changed skeletons released, none active)`, 14 CSS cases, three engines.
+- **Evidence:** 131 hand-built attacks (none active once the anchor and strict scan were on; as drafted, five released files were active), 1,500 generated pages and 6,000 skeleton mutants (34 changed skeletons released, none active), 14 CSS cases, three engines.
 - **Found on the way:** the drafted verifier scan accepts any `data:` address in a loading attribute; a token prefix checked string by string can be forged by text around a dropped element; the anchor of the CSS case needs its own end characters.
 - **Recommendation (the owner decides):** A with the nonce prefix, an anchored token check and the allowlist scan. Written into B9a to B9e as "recommended, awaiting owner".
 - **Not tested:** the in-page route, Workers and Browser Run, real pages, media decoder flaws, variance across runs, real clicks, name lookups, any proof.
