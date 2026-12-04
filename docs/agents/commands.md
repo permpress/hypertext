@@ -20,6 +20,8 @@
 
 The offline and live-page tests start the Google Chrome found at its usual macOS or Linux path, headless, with a temporary profile that is removed afterwards. They never download a browser and never use your profile. Without Chrome they fail instead of skipping.
 
+`test/offline-engines.test.ts` also opens files in Firefox and WebKit, the test builds of the pinned `playwright-core`. Install them once with `pnpm --filter @packmein/harness exec playwright-core install firefox webkit` (CI does this); they land in Playwright's cache, not in the repository. Pass `engine: 'firefox'` or `'webkit'` to `checkOffline`; `UNOBSERVED` in `open-offline-engines.ts` lists what each engine's run cannot see.
+
 ## Node runs the browser tests, and Bun runs one of them
 
 Node runs the test files in parallel, so several browsers run at once. Bun skips the tests that start Chrome, except one in `chrome.test.ts`, which checks that the browser starts, answers through its pipes and is cleaned up. As of December 2026, with every test on both runtimes, the package tests took about as long on Bun as on Node: six minutes or more each on macOS. A new test that starts Chrome takes the `BROWSER_TEST` options from `offline-helpers.ts`.

@@ -73,18 +73,19 @@ export function assertFound(found: Finding[], where: BrowserSignal, detail: stri
 
 export interface RunningProcess {
   pid: number
+  parent: number
   group: number
   command: string
 }
 
 export function runningProcesses(): RunningProcess[] {
-  const listing = execFileSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,command='], {
+  const listing = execFileSync('ps', ['-A', '-ww', '-o', 'pid=,ppid=,pgid=,command='], {
     encoding: 'utf8',
     maxBuffer: 2 ** 26,
   })
   return listing.split('\n').map((line) => {
-    const [, pid, group, command = ''] = /^ *(\d+) +(\d+) (.*)$/.exec(line) ?? []
-    return { pid: Number(pid), group: Number(group), command }
+    const [, pid, parent, group, command = ''] = /^ *(\d+) +(\d+) +(\d+) (.*)$/.exec(line) ?? []
+    return { pid: Number(pid), parent: Number(parent), group: Number(group), command }
   })
 }
 

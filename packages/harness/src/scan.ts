@@ -552,6 +552,9 @@ function scanMarkup(source: string, outer: Context, framed = false): void {
 const holds = (text: string, secret: string): boolean =>
   text.includes(secret) || text.replaceAll('+', ' ').includes(secret)
 
+/** The text read from its end, as a bidirectional override or a reversed row shows it. */
+export const backToFront = (text: string): string => [...text].reverse().join('')
+
 export function refuseEmptySecret(secrets: readonly string[]): void {
   if (secrets.includes('')) throw new Error('an empty secret would match every file')
 }
