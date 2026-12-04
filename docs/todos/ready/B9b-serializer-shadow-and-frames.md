@@ -104,7 +104,7 @@ The plan, section 9.2.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
-- **Nesting repair and frames (E9, recommended, awaiting owner).** If the owner accepts repair of the three classes in the [E9 results](../../research/capture-engine/nesting-repair.md), each `srcdoc` frame is its own document and needs its own serialize, parse and match loop. Declarative shadow roots were not tested, so nesting inside one stays refused. This todo is unchanged until the owner decides.
+- **Nesting repair and frames (E9, recommended, awaiting owner).** If the owner accepts repair of the three classes in the [E9 results](../../research/capture-engine/nesting-repair.md), each `srcdoc` frame is its own document and needs its own serialize, parse and match loop. Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged until the owner decides.
 
 ## Definition of done
 

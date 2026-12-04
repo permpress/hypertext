@@ -59,7 +59,7 @@ Several expected failures do not happen. A `li` or a `dd` outside a list, an `op
 |---|---|
 | Does a file load equal a parse inside a page (`srcdoc` iframe)? | Yes for all 416; the loop used the page parse, and files confirmed it |
 | Does `DOMParser`, which has scripting off, equal a file load? | No for 8 trees: six with `noscript`, two with a lone surrogate |
-| Does a Chrome file load with scripting off equal one with it on? | The number of trees that survive is the same (239), but six `noscript` trees flip each way |
+| Does a Chrome file load with scripting off equal one with it on? | The number of trees that survive is the same (239), but three `noscript` trees flip each way |
 | Do the three engines agree? | Chrome 239, Firefox 237, WebKit 236 survive; they differ on 3 trees |
 | Does the newline fix after `pre` matter? | Yes: 7 more trees fail without it |
 
@@ -91,7 +91,7 @@ Each tree that changes was repaired by a loop: serialize, parse in Chrome, find 
 
 Percentages are of the trees where the repair converged, so a repair that fits few trees can look good. "Text intact" means the harness's `kept`, `order` and `noExtra` scores all equal 1. "Pixel-identical" means the 800 by 600 screenshot has no pixel outside a tolerance of 8 per channel. The harness's box score is keyed on element names, so any retag counts as a lost box; it is left out of the table and the scores are in the spike's `out/`.
 
-The browser's own repair (reading the unrepaired file) is a strong baseline. Writing the tree the parser read, then looking again until it reads back as itself, converged for 173 of 177 trees in one pass, one in two, and not for 3 (all `plaintext` cases) after 12; for the 1,500 random trees every case settled within two. That is a seventh candidate, "adopt", with the same fidelity as the reference row. Its weakness is below: it adopts hostile structure too unless a filter runs on each tree it reads.
+The browser's own repair (reading the unrepaired file) is a strong baseline. Writing the tree the parser read, then looking again until it reads back as itself, converged for 173 of 177 trees in one pass, one in two, and not for 3 (all `plaintext` cases) after 12; for the 1,500 random trees every case settled within two. That is a seventh candidate, "adopt", with the same fidelity as the reference row, by construction (its output was not scored separately). Its weakness is below: it adopts hostile structure too unless a filter runs on each tree it reads.
 
 ### Per class, a different repair wins
 
@@ -112,24 +112,24 @@ The browser's own repair (reading the unrepaired file) is a strong baseline. Wri
 
 The "text intact" count for raw text and foreign classes is of visible text, which these elements often do not show; read it as "dropping costs nothing visible", not as repair.
 
-The recipe `wrap`, `split`, `retag to span`, `drop` needed the drop fallback in 25 of 177 trees and finished in at most 9 steps; with no split in it, 77 needed it. On random trees, which hold far more faults than real pages, 79% to 82% needed drop, with a median of 10 losses. Drop always converges, and it loses visible text in 135 of 177 trees when used alone.
+The recipe `wrap`, `split`, `retag to span`, `drop` needed the drop fallback in 25 of 177 trees and finished in at most 9 steps; with no split in it, 77 needed it. On random trees, which hold far more faults than real pages, 79% to 82% needed drop, with a median of 10 losses. Drop always converges, and it removes text in 135 of 177 trees (visible text in 97) when used alone.
 
 ## No repair opened a hole in the tests, and a skipped check did
 
-Hostile payloads (`onerror`, `onclick`, `javascript:` and `.invalid` addresses, `noscript`, `xmp`, `iframe`, `style`, `plaintext` and `textarea` text, the known `mglyph`, `svg` and `form` mutation strings) were placed at 38 nesting defects. Each was run with every repair, in four orders, in Chrome. Each final file was then loaded with no policy in Chrome, Firefox and WebKit, with synthetic events sent to every element. "Filter" is the serializer's drop rules reduced to elements, attributes and addresses.
+Hostile payloads (`onerror`, `onclick`, `javascript:` and `.invalid` addresses, `noscript`, `xmp`, `iframe`, `style`, `plaintext` and `textarea` text, the known `mglyph`, `svg` and `form` mutation strings) were placed at 38 nesting defects. Each was run with 11 of the 12 repairs (not the `table+` recipe), in four orders, in Chrome. Each final file was then loaded with no policy in Chrome, Firefox and WebKit, with synthetic events sent to every element. "Filter" is the serializer's drop rules reduced to elements, attributes and addresses.
 
 | Order | Runs | Converged | Reloaded tree held active content the intended tree did not |
 |---|---|---|---|
 | Filter, repair, verify | 418 | 395 | 0 |
 | Repair, filter, verify | 418 | 329 before the filter, 393 equal after | 0 |
-| No filter, repair, verify (control) | 418 | 329 | 25 runs, only when the loop had not converged |
+| No filter, repair, verify (control) | 418 | 329 | 25 runs, all stuck at step 0 with no repair applied |
 | One repair step, no second look (control) | 340 | 0 | 29 runs |
 
 - Every run that converged had a reloaded tree equal to its intended tree: 0 exceptions.
 - The 70 distinct files from the first order made no request, ran no script and opened no dialog in any of the three engines.
 - The 23 runs that did not converge were refused by the match, which is the intended outcome.
-- The controls show the check can see a hole. Where `noscript` or `xmp` text holds `</noscript><img onerror=...>`, an unfiltered, unverified run released an `img` that the intended tree lacks. These controls also skipped the filter, and most of the 29 involved no repair at all (the serializer wrote raw text holding its own end tag), so they show that unverified, unfiltered output can hold active content, not that repair causes it.
-- Repair adds no element name outside `div`, `span`, `table`, `colgroup`, `tbody`, `tr`, `td`, `ul`, `dl`, `ruby`, `fieldset` and `figure`, and adds no attribute. A split copy drops `id` and `name`, and no id was duplicated.
+- The controls show the check can see a hole. Where `noscript` or `xmp` text holds `</noscript><img onerror=...>`, an unfiltered, unverified run released an `img` that the intended tree lacks. These controls also skipped the filter, and most of the 29 involved no repair at all (the serializer wrote raw text holding its own end tag, or a name such as `image` that the parser reads as `img`), so they show that unverified, unfiltered output can hold active content, not that repair causes it.
+- Repair adds no element name outside `div`, `span`, `table`, `colgroup`, `tbody`, `tr`, `td`, `ul`, `dl`, `ruby`, `fieldset` and `figure`, and adds no attribute. A split copy drops `id` and keeps every other attribute, `name` included, so no id was duplicated.
 
 Repairs that keep every node still change what the page means in three ways, found with a separate check of 177 repaired trees:
 
@@ -139,9 +139,9 @@ Repairs that keep every node still change what the page means in three ways, fou
 | Controls lose their form | `form` in `form`: retagging the form or its parent; 1 tree |
 | Text order changed | hoist 18 of 109 trees; retag the parent 2 |
 | Text lost | drop 135 of 177 (97 by visible-text score); recipe 17 to 56 |
-| New elements | split 17, wrap 29; none carry attributes |
+| New elements | split 17 (copies of the parent, with its attributes minus `id`), wrap 29 (no attributes) |
 
-None of these is an escape: handlers and `action` are dropped before repair, so a moved node cannot gain a handler or a destination. The loop's cost is one parse of the whole skeleton per step. Recipes took a median of 1 step and at most 9 on the catalogue (30 on random trees); single repairs took up to 89 (`split` on a `p` chain 600 deep).
+None of these is an escape: handlers and `action` are dropped before repair, so a moved node cannot gain a handler or a destination. The loop's cost is one parse of the whole skeleton per step. Recipes took a median of 1 step and at most 9 on the catalogue (30 on random trees); single repairs took up to 89 (split or hoist on a chain of 600 `div` or `b`).
 
 ## Repaired files read the same in all three engines, except beyond 510 levels
 
@@ -163,11 +163,11 @@ Loss codes to report, one per frame as B9a already defines: `nesting-repaired` f
 | File | Under refusal (as drafted) | Under the recommendation |
 |---|---|---|
 | B9a | Writes nesting as recorded; the verifier rejects | Keep for the first pull request: B9a has no parser, so it cannot run the loop. Add that a later todo adds repair on top |
-| B9b | Not affected | Each `srcdoc` frame is its own document and needs its own loop. Declarative shadow roots were not tested and stay refused |
+| B9b | Not affected | Each `srcdoc` frame is its own document and needs its own loop. Repair inside declarative shadow roots was not tested and stays refused |
 | B9d | The verifier returns a path and a reason | It must also return the nodes at the first difference, and a cost: one parse per repair step |
 | B9e and B9f | Ten nesting cases and generated trees are `rejected` | The classes above become `released` with a loss and an exact match; the rest stay `rejected` |
 | Plan, D16 | Accepted as "repair with a reported loss" | Add the E9 result as our reading; do not change the owner's words |
-| Plan, 5.7 | "Repair is untested" | Repair is tested for three classes, with the limits below |
+| Plan, 5.7 | "Repair is untested" | Repair is tested, and recommended for three classes, with the limits below |
 
 A new todo for the repair loop, after the verifier, is the natural home: it needs the parser that only B9d brings.
 
