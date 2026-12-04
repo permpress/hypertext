@@ -208,11 +208,17 @@ export async function assertStillLoading(opening: Promise<unknown>, addresses: R
  * it in. A part left out takes with it every frame inside it.
  */
 export function savedFramesPage({ middle = true, inner = true } = {}): string {
-  // The frames carry titles and the page a language, which the lint of the fixture files asks for.
-  const titled = (document: string) => frame(document).replace('<iframe ', '<iframe title="Frame" ')
-  const innerFrame = titled(page('<p>Inner frame back on the first origin.</p>'))
+  // The frames carry titles and the page a language, which the lint of the fixture files asks for,
+  // and the sizes that the fixture gives its frames, which its boxes depend on.
+  const titled = (document: string, size: string) =>
+    frame(document).replace('<iframe ', `<iframe title="Frame" ${size} `)
+  const innerFrame = titled(
+    page('<p>Inner frame back on the first origin.</p>'),
+    'width="320" height="100"',
+  )
   const middleFrame = titled(
     page(`<p>Middle frame on the second origin.</p>${inner ? innerFrame : ''}`),
+    'width="400" height="220"',
   )
   return page(`<p>Outer page on the first origin.</p>${middle ? middleFrame : ''}`).replace(
     '<html>',
