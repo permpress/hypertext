@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B7` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7 and 9.2 |
 | Depends on | B5g |
 | ADRs | None |
