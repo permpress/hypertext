@@ -61,7 +61,7 @@ export function pixelVerdict({ pixels }: PixelScores): 'pass' | 'review' | 'fail
 /** Every form, dialog, shadow and canvas state of a fixture must be held. The plan sets none for real pages. */
 export const FIXTURE_STATE_THRESHOLDS: Thresholds<StateScores> = { state: 1 }
 
-/** A fixture's output may take at most 1.6 times its unique resource bytes plus its markup. */
+/** A fixture's output may not go past the size budget of `compareSize`. */
 export const FIXTURE_SIZE_THRESHOLDS: Thresholds<SizeScores> = { size: 1 }
 
 /** What each score that is below its threshold says, empty when the text passes. */

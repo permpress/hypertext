@@ -235,8 +235,8 @@ export interface StateScores {
 }
 
 /**
- * Compares the state of two pages, each as lines of text. A line of the reference is kept when the
- * saved page has as many of it; a page with no state scores 1, and state that only the saved page
+ * Compares the state of two pages, each as lines of text, as multisets: a line of the reference is
+ * kept when the saved page has as many of the same line; a page with no state scores 1, and state that only the saved page
  * holds costs nothing here.
  */
 export function compareState(reference: readonly string[], saved: readonly string[]): StateScores {

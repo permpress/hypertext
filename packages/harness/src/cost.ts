@@ -7,6 +7,9 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 
 /** How many times the unique resource bytes the output may take, before the markup is added. */
+/** A `data:` address, up to the quote, parenthesis or space that ends it. */
+const DATA_ADDRESS = /data:[^"')\s]*/g
+
 const SIZE_FACTOR = 1.6
 
 export interface SizeScores {
@@ -24,7 +27,7 @@ export interface OutputSize {
 /** The size of the saved file at `path`, with the bytes that its embedded resources take left out. */
 export async function readOutputSize(path: string): Promise<OutputSize> {
   const text = await readFile(path, 'utf8')
-  const markup = text.replace(/data:[^"')\s]*/g, 'data:')
+  const markup = text.replace(DATA_ADDRESS, 'data:')
   return { outputBytes: (await stat(path)).size, markupBytes: Buffer.byteLength(markup) }
 }
 
@@ -97,7 +100,7 @@ export async function measured<T>(
     return {
       result,
       milliseconds: performance.now() - started,
-      peakMemoryBytes: undefined === peak ? undefined : peak * 1024,
+      peakMemoryBytes: peak === undefined ? undefined : peak * 1024,
     }
   } finally {
     sampling = false

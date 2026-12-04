@@ -17,9 +17,10 @@ const { write } = scratchPages()
 const savedPath = (name: string) => join(FIXTURES_ROOT, name, 'saved.html')
 
 test('the size budget is 1.6 times the unique resource bytes plus the markup', () => {
+  // The budget is 1.6 * 1000 + 400 = 2000 bytes.
   const size = (outputBytes: number) => compareSize(1000, { outputBytes, markupBytes: 400 })
   assert.deepEqual(size(2000), { size: 1 })
-  assert.deepEqual(size(2001 + 0), { size: 2000 / 2001 })
+  assert.deepEqual(size(2001), { size: 2000 / 2001 })
   assert.equal(failedScores(size(2001), FIXTURE_SIZE_THRESHOLDS).length, 1)
 })
 
@@ -49,7 +50,7 @@ test('a resource embedded twice goes past the size limit', BROWSER_TEST, async (
   const html = await readFile(savedPath('image'), 'utf8')
   const image = /<img [^>]*>/.exec(html)?.[0] ?? ''
   assert.notEqual(image, '')
-  // The same bytes again, as one more image and as a style rule, as a careless writer might.
+  // The same image three times, as a careless writer might write it.
   const twice = html.replace(image, `${image}${image}${image}`)
   const server = await startFixtureServer()
   try {
