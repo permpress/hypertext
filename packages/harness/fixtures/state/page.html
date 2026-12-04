@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Page state</title>
+  </head>
+  <body>
+    <form>
+      <label><input type="checkbox" id="agree"> I agree to the terms</label>
+      <label>Name <input type="text" id="name"></label>
+      <label>Size
+        <select id="size">
+          <option value="small">Small</option>
+          <option value="large">Large</option>
+        </select>
+      </label>
+      <label>Surname <input type="text" id="surname"></label>
+      <fieldset>
+        <legend>Plan</legend>
+        <label><input type="radio" name="plan" id="free"> Free</label>
+        <label><input type="radio" name="plan" id="paid"> Paid</label>
+      </fieldset>
+      <label>Notes <textarea id="notes" rows="2" cols="20">Start</textarea></label>
+    </form>
+    <dialog id="note"><p>A note that the page opened.</p></dialog>
+    <div id="host">
+      <template shadowrootmode="open">
+        <label><input type="checkbox" id="inner"> Checked inside a shadow tree</label>
+      </template>
+    </div>
+    <canvas id="art" width="120" height="60"></canvas>
+    <script>
+      // The state below is set by the page and is in no attribute of the markup.
+      document.getElementById('agree').checked = true
+      document.getElementById('name').value = 'Ada'
+      document.getElementById('size').value = 'large'
+      document.getElementById('surname').value = 'Lovelace'
+      document.getElementById('paid').checked = true
+      document.getElementById('notes').value = 'Dear Ada'
+      document.getElementById('note').show()
+      // Showing a dialog focuses it, and a focus ring is no state that a saved file keeps.
+      document.activeElement.blur()
+      document.getElementById('host').shadowRoot.getElementById('inner').checked = true
+      const art = document.getElementById('art').getContext('2d')
+      art.fillStyle = 'rgb(200 30 30)'
+      art.fillRect(10, 10, 60, 30)
+      art.fillStyle = 'rgb(30 60 200)'
+      art.fillRect(50, 25, 60, 30)
+    </script>
+  </body>
+</html>

@@ -1,4 +1,5 @@
 export { readLiveBoxes, readSavedBoxes } from './boxes.ts'
+export { compareSize, measured, readOutputSize } from './cost.ts'
 export {
   type Expectation,
   FIXTURES_ROOT,
@@ -17,3 +18,4 @@ export { readLiveText, readSavedText, visibleText } from './reference.ts'
 export { readLiveResources, readSavedResources } from './resources.ts'
 export { type Finding, type FindingKind, scanFile } from './scan.ts'
 export { type FixtureServer, startFixtureServer } from './server.ts'
+export { readLiveState, readSavedState } from './state.ts'
