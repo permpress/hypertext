@@ -78,7 +78,7 @@ make ci
 
 ## Risks and open questions
 
-Firefox and WebKit runs are [B6](../ready/B6-firefox-and-webkit.md). Name lookups may not be observable on CI; record what was not checked.
+Firefox and WebKit runs are [B6](../ongoing/B6-firefox-and-webkit.md). Name lookups may not be observable on CI; record what was not checked.
 
 ## Definition of done
 
@@ -143,7 +143,7 @@ Tests also show nothing for a refresh delayed by five seconds, or for a lazy ima
 
 - **Split:** script runs, planted secrets and the planted faults moved to [B4c](B4c-browser-scripts-secrets.md).
 - **Chrome is not pinned:** the todo before the split asked CI to install a pinned Chromium. CI uses the runner's Google Chrome and prints its version, so a new runner image can change results.
-- **Resolver log:** not read. [B6](../ready/B6-firefox-and-webkit.md) now holds the search for a way to observe lookups.
+- **Resolver log:** not read. [B6](../ongoing/B6-firefox-and-webkit.md) now holds the search for a way to observe lookups.
 - **Size:** about 1,100 changed lines of code and tests, past the limit of about 400.
 - **Scan messages:** commit 65c9f43, labelled a refactor, also raised the length of an address in a static scan finding from 80 to 200 characters. Both checks now cut alike.
 - **Edge case not met:** `dns-prefetch` does not fail in the browser run. The static scan reports it.
