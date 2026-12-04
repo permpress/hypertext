@@ -5,11 +5,9 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { declarationsOf, fontFacesOf } from './css.ts'
 import { type LiveOptions, openLivePage } from './open-live.ts'
-import { type SnapshotTree, TEXT_NODE, watchIsolated } from './open-offline.ts'
+import { ELEMENT_NODE, type SnapshotTree, TEXT_NODE, watchIsolated } from './open-offline.ts'
 import { documentsOf, NO_STRING, type PageDocument } from './page-documents.ts'
 import type { LoadedResource, ResourceReads, StyleSheetText } from './resource-reads.ts'
-
-const ELEMENT_NODE = 1
 
 /** An image or a font that a page shows, found by what its bytes are and not by where it came from. */
 interface ResourceUse {

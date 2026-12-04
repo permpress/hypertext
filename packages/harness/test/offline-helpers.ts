@@ -203,6 +203,10 @@ export async function assertStillLoading(opening: Promise<unknown>, addresses: R
   })
 }
 
+/** The sizes, in pixels, that the "frames" fixture gives its frames. */
+export const FRAMES_MIDDLE_SIZE = { width: 400, height: 220 }
+export const FRAMES_INNER_SIZE = { width: 320, height: 100 }
+
 /**
  * The saved file of the "frames" fixture: its three texts, each inside the frame the fixture nests
  * it in. A part left out takes with it every frame inside it.
@@ -210,15 +214,15 @@ export async function assertStillLoading(opening: Promise<unknown>, addresses: R
 export function savedFramesPage({ middle = true, inner = true } = {}): string {
   // The frames carry titles and the page a language, which the lint of the fixture files asks for,
   // and the sizes that the fixture gives its frames, which its boxes depend on.
-  const titled = (document: string, size: string) =>
-    frame(document).replace('<iframe ', `<iframe title="Frame" ${size} `)
-  const innerFrame = titled(
-    page('<p>Inner frame back on the first origin.</p>'),
-    'width="320" height="100"',
-  )
+  const titled = (document: string, { width, height }: { width: number; height: number }) =>
+    frame(document).replace(
+      '<iframe ',
+      `<iframe title="Frame" width="${width}" height="${height}" `,
+    )
+  const innerFrame = titled(page('<p>Inner frame back on the first origin.</p>'), FRAMES_INNER_SIZE)
   const middleFrame = titled(
     page(`<p>Middle frame on the second origin.</p>${inner ? innerFrame : ''}`),
-    'width="400" height="220"',
+    FRAMES_MIDDLE_SIZE,
   )
   return page(`<p>Outer page on the first origin.</p>${middle ? middleFrame : ''}`).replace(
     '<html>',
