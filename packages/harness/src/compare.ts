@@ -1,5 +1,6 @@
 // Scores a saved file against the live page it was saved from: its text, and its images, fonts and
 // style.
+import type { PageBox } from './boxes.ts'
 import type { PageResources } from './resources.ts'
 
 export interface Scores {
@@ -134,4 +135,44 @@ export function compareResources(reference: PageResources, saved: PageResources)
     resources: total > 0 ? 1 - lost / total : 1 - lostCount / Math.max(reference.uses.length, 1),
     styles: share(kept, reference.declarations.length),
   }
+}
+
+export interface BoxScores {
+  /** The share of the area of the reference's boxes that the saved page has where they stand. */
+  boxes: number
+}
+
+const isNear = (first: number, second: number, limit: number): boolean =>
+  Math.abs(first - second) <= limit
+
+/**
+ * Compares where two pages put their boxes. A box of the reference is matched with the box of the
+ * saved page of the same kind that comes in the same place in order (the third paragraph with the
+ * third paragraph), and is kept when its corner and its size are each within `limit` pixels. The
+ * score is the share of the area of the reference's boxes that are kept; a page with no box scores 1.
+ */
+export function compareBoxes(
+  reference: readonly PageBox[],
+  saved: readonly PageBox[],
+  limit: number,
+): BoxScores {
+  const savedByKind = Map.groupBy(saved, ({ kind }) => kind)
+  const seen = new Map<string, number>()
+  let total = 0
+  let kept = 0
+  for (const box of reference) {
+    const nth = seen.get(box.kind) ?? 0
+    seen.set(box.kind, nth + 1)
+    const other = savedByKind.get(box.kind)?.[nth]
+    const area = box.width * box.height
+    total += area
+    const isKept =
+      other !== undefined &&
+      isNear(box.x, other.x, limit) &&
+      isNear(box.y, other.y, limit) &&
+      isNear(box.width, other.width, limit) &&
+      isNear(box.height, other.height, limit)
+    if (isKept) kept += area
+  }
+  return { boxes: total === 0 ? 1 : kept / total }
 }

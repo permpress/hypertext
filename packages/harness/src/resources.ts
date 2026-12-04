@@ -5,18 +5,11 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { declarationsOf, fontFacesOf } from './css.ts'
 import { type LiveOptions, openLivePage } from './open-live.ts'
-import {
-  type SnapshotDocument,
-  type SnapshotTree,
-  STYLE_AT,
-  TEXT_NODE,
-  watchIsolated,
-} from './open-offline.ts'
+import { type SnapshotTree, TEXT_NODE, watchIsolated } from './open-offline.ts'
+import { documentsOf, NO_STRING, type PageDocument } from './page-documents.ts'
 import type { LoadedResource, ResourceReads, StyleSheetText } from './resource-reads.ts'
 
 const ELEMENT_NODE = 1
-// A snapshot's index of -1 stands for no string.
-const NO_STRING = -1
 
 /** An image or a font that a page shows, found by what its bytes are and not by where it came from. */
 interface ResourceUse {
@@ -58,48 +51,6 @@ function familiesOfFonts(sheets: readonly StyleSheetText[]): Map<string, string>
   return families
 }
 
-const areaOf = ([, , width = 0, height = 0]: readonly number[]): number => width * height
-
-/** What a laid-out node shows: how much room it takes and the font families that it names. */
-interface Box {
-  area: number
-  fontFamilies: string[]
-}
-
-/** The boxes of a document by the index of their node; a node without a box has no entry. */
-function boxesByNode({ layout }: SnapshotDocument, stringAt: (index: number) => string) {
-  const boxes = new Map<number, Box>()
-  for (const [box, node] of layout.nodeIndex.entries()) {
-    const family = stringAt(layout.styles[box]?.[STYLE_AT.fontFamily] ?? NO_STRING)
-    boxes.set(node, {
-      area: areaOf(layout.bounds[box] ?? []),
-      fontFamilies: family.split(',').map(familyKey),
-    })
-  }
-  return boxes
-}
-
-/** A document of the page, with the strings that its indexes point into. */
-interface PageDocument {
-  document: SnapshotDocument
-  stringAt: (index: number) => string
-  boxes: Map<number, Box>
-}
-
-/** Every document of the tree, those of frames in other processes included. */
-function documentsOf({ snapshot, frames }: SnapshotTree): PageDocument[] {
-  // An index of -1 stands for no string.
-  const stringAt = (index: number) => snapshot.strings[index] ?? ''
-  return [
-    ...snapshot.documents.map((document) => ({
-      document,
-      stringAt,
-      boxes: boxesByNode(document, stringAt),
-    })),
-    ...[...frames.values()].flatMap(documentsOf),
-  ]
-}
-
 /** Each `img` that has a box and a load of known bytes, weighed by its box. */
 function imageUses(
   documents: readonly PageDocument[],
@@ -133,7 +84,7 @@ function textAreaByFamily(documents: readonly PageDocument[]): Map<string, numbe
     for (const [node, box] of boxes) {
       const isText = document.nodes.nodeType[node] === TEXT_NODE
       if (!isText || stringAt(document.nodes.nodeValue[node] ?? NO_STRING).trim() === '') continue
-      for (const family of new Set(box.fontFamilies))
+      for (const family of new Set(box.fontFamily.split(',').map(familyKey)))
         area.set(family, (area.get(family) ?? 0) + box.area)
     }
   return area
