@@ -1,7 +1,7 @@
 // What a saved file costs: its size against the bytes of the resources it holds, and the time and
 // memory of opening it.
 import { execFile } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -22,11 +22,12 @@ export interface OutputSize {
 }
 
 /**
- * The text with each `data:` address cut down to its scheme: one inside quotes, which may run over
- * lines and hold the other kind of quote, one inside `url(` and `)`, and else one up to a space.
+ * The text with each `data:` address cut down to its scheme: one inside quotes or their entities,
+ * which may run over lines and hold the other kind of quote, one inside `url(` and `)`, and else one up to a space.
  */
 function withoutDataAddresses(text: string): string {
   return text
+    .replace(/(&quot;|&#39;)data:[\s\S]*?\1/gi, '$1data:$1')
     .replace(/(["'])data:(?:(?!\1)[\s\S])*\1/gi, '$1data:$1')
     .replace(/url\(\s*data:[^)]*\)/gi, 'url(data:)')
     .replace(/(?<![\w-])data:[^\s"'()<>]*/gi, 'data:')
@@ -34,9 +35,9 @@ function withoutDataAddresses(text: string): string {
 
 /** The size of the saved file at `path`, with the bytes that its embedded resources take left out. */
 export async function readOutputSize(path: string): Promise<OutputSize> {
-  const text = await readFile(path, 'utf8')
-  const markup = withoutDataAddresses(text)
-  return { outputBytes: (await stat(path)).size, markupBytes: Buffer.byteLength(markup) }
+  // Read as latin1 so that each byte is one character, and bytes that are not UTF-8 count once.
+  const text = (await readFile(path)).toString('latin1')
+  return { outputBytes: text.length, markupBytes: withoutDataAddresses(text).length }
 }
 
 /**

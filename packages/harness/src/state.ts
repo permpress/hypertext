@@ -10,7 +10,7 @@ import { ELEMENT_NODE, type SnapshotTree, TEXT_NODE, watchIsolated } from './ope
 import { documentsOf, NO_STRING } from './page-documents.ts'
 import { decodePng, type Pixels } from './png.ts'
 
-/** Each piece of state as a line of text, such as `checkbox#0:checked` or `value#1:Ada`. */
+/** Each piece of state as a line of text, such as `checkbox:checked` or `value:Ada`. */
 export type PageState = string[]
 
 /** Input types that hold no value that a person typed or chose, or that may hold a secret. */
@@ -122,24 +122,19 @@ function stateOfElement(
 }
 
 /**
- * The state of the page, in the order of the snapshot, each line named by the kind of control and
- * how many of its kind came before it, so that two controls that swap what they hold are told apart.
- * An option that is not selected holds nothing and has no line, but is counted. The value of a
- * password, hidden or file field is not state, as it may be a secret.
+ * The state of the page, in the order of the snapshot, as lines of `kind:content`. An option that
+ * is not selected holds nothing and has no line. The value of a password, hidden or file field is
+ * not state, as it may be a secret.
  */
 function stateOf(tree: SnapshotTree, pixels: Pixels): PageState {
   const state: PageState = []
-  const counts = new Map<string, number>()
   for (const page of documentsOf(tree)) {
     const isMainDocument = page.document === tree.snapshot.documents[0]
     for (const [node, type] of page.document.nodes.nodeType.entries()) {
       const found =
         type === ELEMENT_NODE ? stateOfElement(page, node, pixels, isMainDocument) : undefined
-      if (!found) continue
-      const nth = counts.get(found.kind) ?? 0
-      counts.set(found.kind, nth + 1)
-      if (found.content !== '' || found.kind !== 'option')
-        state.push(`${found.kind}#${nth}:${found.content}`)
+      if (found && (found.content !== '' || found.kind !== 'option'))
+        state.push(`${found.kind}:${found.content}`)
     }
   }
   return state

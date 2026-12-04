@@ -14,9 +14,19 @@ const SAVED = join(FIXTURES_ROOT, 'state', 'saved.html')
 const { write } = scratchPages()
 
 test('state that the saved page holds is kept, extra state costs nothing, and none scores 1', () => {
-  assert.deepEqual(compareState(['a', 'b', 'b'], ['b', 'a', 'b', 'c']), { state: 1 })
-  assert.deepEqual(compareState(['a', 'b', 'b'], ['a', 'b']), { state: 2 / 3 })
-  assert.deepEqual(compareState([], ['a']), { state: 1 })
+  assert.deepEqual(compareState(['a:1', 'b:1', 'b:2'], ['b:1', 'a:1', 'b:2', 'c:1']), { state: 1 })
+  assert.deepEqual(compareState(['a:1', 'b:1', 'b:2'], ['a:1', 'b:1']), { state: 2 / 3 })
+  assert.deepEqual(compareState([], ['a:1']), { state: 1 })
+})
+
+test('within a kind, state is kept in order: a swap loses a line and a lost control shifts none', () => {
+  const kept = (reference: string[], saved: string[]) => compareState(reference, saved).state
+  assert.equal(kept(['value:Ada', 'value:Lovelace'], ['value:Lovelace', 'value:Ada']), 0.5)
+  // A control that the saver dropped, and one that it added, early in the page.
+  assert.equal(kept(['value:a', 'value:b', 'value:c'], ['value:b', 'value:c']), 2 / 3)
+  assert.equal(kept(['value:b', 'value:c'], ['value:a', 'value:b', 'value:c']), 1)
+  // Kinds are compared apart, so state of another kind cannot make up for it.
+  assert.equal(kept(['radio:checked'], ['checkbox:checked']), 0)
 })
 
 let server: FixtureServer
@@ -35,17 +45,17 @@ function liveState(): Promise<PageState> {
 test('the state of a live page is what its script set, in every kind', BROWSER_TEST, async () => {
   const state = await liveState()
   assert.deepEqual(state.slice(0, 9), [
-    'checkbox#0:checked',
-    'value#0:Ada',
-    'option#1:Large',
-    'value#1:Lovelace',
-    'radio#0:unchecked',
-    'radio#1:checked',
-    'value#2:Dear Ada',
-    'dialog#0:open',
-    'checkbox#1:checked',
+    'checkbox:checked',
+    'value:Ada',
+    'option:Large',
+    'value:Lovelace',
+    'radio:unchecked',
+    'radio:checked',
+    'value:Dear Ada',
+    'dialog:open',
+    'checkbox:checked',
   ])
-  assert.match(state[9] ?? '', /^canvas#0:[0-9a-f]{16}$/)
+  assert.match(state[9] ?? '', /^canvas:[0-9a-f]{16}$/)
   assert.equal(state.length, 10)
 })
 
@@ -66,10 +76,11 @@ const PLANTED: Record<string, [from: string, to: string] | ((html: string) => st
     '<input type="checkbox"> I agree',
   ],
   'a changed text field': ['value="Ada"', 'value="Grace"'],
-  'two text fields that swap their values': [
-    '<input type="text" value="Ada"></label>\n<label>Size',
-    '<input type="text" value="Lovelace"></label>\n<label>Size',
-  ],
+  'two text fields that swap their values': (html) =>
+    html
+      .replace('value="Ada"', 'value="@@"')
+      .replace('value="Lovelace"', 'value="Ada"')
+      .replace('value="@@"', 'value="Lovelace"'),
   'another option selected': [
     '<option>Small</option><option selected>Large</option>',
     '<option selected>Small</option><option>Large</option>',
@@ -101,7 +112,7 @@ test('the value of a password field is not state', BROWSER_TEST, async () => {
   const body =
     '<input type="password" value="hunter2"><input type="hidden" value="secret"><input value="shown">'
   await serving({ body }, async (other, url) => {
-    assert.deepEqual(await readLiveState(url, other.origins), ['value#0:shown'])
+    assert.deepEqual(await readLiveState(url, other.origins), ['value:shown'])
   })
 })
 
@@ -113,9 +124,9 @@ test(
       '<div style="display:none"><dialog open>hidden</dialog></div><input type="time" value="10:00"><input type="foo" value="x">'
     await serving({ body }, async (other, url) => {
       assert.deepEqual(await readLiveState(url, other.origins), [
-        'dialog#0:open',
-        'value#0:10:00',
-        'value#1:x',
+        'dialog:open',
+        'value:10:00',
+        'value:x',
       ])
     })
   },
@@ -132,7 +143,27 @@ test(
       await serving({ body: body(color) }, async (other, url) => {
         lines.push(await readLiveState(url, other.origins))
       })
-    assert.deepEqual(lines[0], ['canvas#0:outside', 'canvas#1:outside'])
+    assert.deepEqual(lines[0], ['canvas:outside', 'canvas:outside'])
     assert.deepEqual(lines[1], lines[0])
+  },
+)
+
+test(
+  'a canvas is read where it is scrolled to, as one that was never scrolled',
+  BROWSER_TEST,
+  async () => {
+    const draw = `<script>const c = document.getElementById('c').getContext('2d'); c.fillStyle = 'rgb(200 30 30)'; c.fillRect(5, 5, 40, 20)</script>`
+    const page = (spacer: number, scroll: number) =>
+      `<div style="height:${spacer}px"></div><canvas id="c" width="60" height="30"></canvas><div style="height:2000px"></div>${draw}<script>scrollTo(0, ${scroll})</script>`
+    const lines: string[] = []
+    for (const [spacer, scroll] of [
+      [1500, 1200],
+      [300, 0],
+    ] as const)
+      await serving({ body: page(spacer, scroll) }, async (other, url) => {
+        lines.push(...(await readLiveState(url, other.origins)))
+      })
+    assert.match(lines[0] ?? '', /^canvas:[0-9a-f]{16}$/)
+    assert.equal(lines[0], lines[1])
   },
 )

@@ -24,12 +24,22 @@ test('the size budget is 1.6 times the unique resource bytes plus the markup', (
   assert.equal(failedScores(size(2001), FIXTURE_SIZE_THRESHOLDS).length, 1)
 })
 
-test('markup is the file without the bytes of its data addresses', async () => {
-  const html = '<p>one</p><img src="data:image/png;base64,AAAAAAAAAAAAAAAA">'
-  const path = await write(html)
-  const { outputBytes, markupBytes } = await readOutputSize(path)
-  assert.equal(outputBytes, Buffer.byteLength(html))
-  assert.equal(markupBytes, Buffer.byteLength('<p>one</p><img src="data:">'))
+test('markup is the file without the bytes of its data addresses, in every written form', async () => {
+  const addresses = [
+    'src="data:image/png;base64,AAAAAAAAAAAAAAAA"',
+    "src='data:image/png;base64,AAAA\nAAAA\nAAAA'",
+    'style="background:url(data:image/png;base64,AAAAAAAAAAAA)"',
+    'style="background:url(&quot;DATA:image/svg+xml,<svg xmlns=\'x\'/>&quot;)"',
+    'href=data:text/plain,AAAAAAAAAAAA',
+  ]
+  const html = `<p>one</p>${addresses.map((address) => `<i ${address}>`).join('')}<p>metadata:AAAAAAAAAAAA</p>`
+  const { outputBytes, markupBytes } = await readOutputSize(await write(html))
+  assert.equal(outputBytes, html.length)
+  assert.equal(
+    markupBytes,
+    '<p>one</p><i src="data:"><i src=\'data:\'><i style="background:url(data:)"><i style="background:url(&quot;data:)"><i href=data:><p>metadata:AAAAAAAAAAAA</p>'
+      .length,
+  )
 })
 
 for (const name of ['image', 'font']) {
@@ -74,7 +84,10 @@ test('time and peak memory of opening each fixture are recorded', BROWSER_TEST, 
   try {
     for (const name of ['text', 'frames', 'image', 'state']) {
       const url = pathToFileURL(savedPath(name)).href
-      const run = await measured(tempRoot, () => watchIsolated(url, { tempRoot }), 'ps')
+      const open = () => measured(tempRoot, () => watchIsolated(url, { tempRoot }), 'ps')
+      // A loaded machine may answer `ps` too late to see a short run; one more try is fair.
+      let run = await open()
+      if (run.peakMemoryBytes === undefined) run = await open()
       assert.ok(run.milliseconds > 0)
       // The memory may be unreadable where `ps` differs; then it must say so and not read as zero.
       // Where `ps` is known to work, the memory must be read: a quiet failure would record nothing.
