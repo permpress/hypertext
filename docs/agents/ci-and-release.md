@@ -14,7 +14,7 @@
 
 ## Supply chain
 
-- Pin actions: `gh actions-lock` records each tag's commit in `.github/workflows/actions.lock`, for `ci.yml` and `release.yml`. No CI job verifies it yet. A new action version is at least seven days old.
+- Pin actions: `gh actions-lock` records each tag's commit in `.github/workflows/actions.lock`, for `ci.yml` and `release.yml`. The `actions-lock` job of `ci.yml` verifies it on every pull request: it installs the extension with `gh extension install github/gh-actions-lock --pin v0.4.1` (the version it was tried with; raise it by hand, as Dependabot does not see it) and runs `gh actions-lock --no-fix`, which writes nothing and fails when a workflow and the lockfile disagree or a pinned tag has moved. The job has `contents: read` only, and `github.token` reads public repositories, which is all the check and the install need; the job is not tied to the `changes` filter, because that filter already counts every path under `.github/` as code and the check is cheap. A new action version is at least seven days old.
 - Dependabot runs weekly for actions and npm with a seven-day cooldown, and `pnpm-workspace.yaml` sets the same minimum release age. It skips major updates of `@types/node`.
 - Every audit or licence ignore carries a reason and a review date. A licence exception in `scripts/license-exceptions.json` also needs the owner's quoted yes.
 - Workflows that handle untrusted PR code use `pull_request_target` only to read, never to run PR code; pass PR fields through `env:`, never `${{ }}` inside `run:`.
