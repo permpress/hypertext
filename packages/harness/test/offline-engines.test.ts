@@ -172,15 +172,17 @@ for (const engine of ENGINES) {
     `${engine}: the browser sends nothing past the sinkhole, whatever a file tries`,
     BROWSER_TEST,
     async () => {
+      // WebKit has no switch that sends loopback to the proxy, so a page may reach this machine's own
+      // TCP ports; it cannot send UDP, as the run removes the APIs that do.
+      const allowed = engine === 'webkit' ? (['TCP'] as const) : []
       await withForbiddenListeners(async ({ markup, destinations }) => {
         const found = await check(page(markup, ''), { engine })
-        // WebKit refuses loopback itself and does not pass it to the proxy; that nothing reaches the
-        // listeners is checked when `withForbiddenListeners` ends.
+        // WebKit refuses loopback itself and does not pass it to the proxy.
         for (const to of destinations.filter(
           (name) => engine === 'firefox' || name.endsWith('.invalid'),
         ))
           assertFound(found, 'sinkhole', to)
-      })
+      }, allowed)
     },
   )
 
@@ -188,18 +190,21 @@ for (const engine of ENGINES) {
     `${engine}: a run that never falls quiet fails and leaves no browser running`,
     BROWSER_TEST,
     async () => {
-      // The test builds live in Playwright's own folder, which their command lines name.
-      const browsers = () =>
-        runningProcesses().filter(({ command }) => command.includes('ms-playwright'))
-      const before = browsers().length
+      // The test builds live in Playwright's own folder. Others may run browsers of their own, so
+      // only a browser that this process started counts.
+      const ours = () =>
+        runningProcesses().filter(
+          ({ command, parent }) =>
+            parent === process.pid && /ms-playwright\/(firefox|webkit)/.test(command),
+        )
       const busy =
         '<script>setInterval(() => { new Image().src = "http://busy.invalid/" + Math.random() }, 100)</script>'
       await leavesNothingBehind((tempRoot) =>
         assert.rejects(check(page(busy, ''), { engine, timeLimitMs: 4000, tempRoot })),
       )
       // The browser may take a moment to be gone after its parent has closed it.
-      for (let wait = 0; wait < 30 && browsers().length > before; wait += 1) await sleep(100)
-      assert.equal(browsers().length, before)
+      for (let wait = 0; wait < 30 && ours().length > 0; wait += 1) await sleep(100)
+      assert.deepEqual(ours(), [])
     },
   )
 

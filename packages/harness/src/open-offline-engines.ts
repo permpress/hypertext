@@ -33,6 +33,7 @@ export const UNOBSERVED = {
     'a preconnect hint: Firefox opened no connection and looked up no name',
   ],
   webkit: [
+    'UDP and loopback: WebKit has no switch for them; WebRTC and WebTransport are removed from the page, so a file that uses them is not seen by the run, and a page may reach TCP ports on this machine',
     'name lookups: WebKit keeps no resolver log, and nothing here stops it asking the system, so a plain link and a dns-prefetch hint pass its run and the name may leave this machine',
     'scripts the browser compiled, which Playwright does not report',
     'a secret in a shadow tree or in the value of a form field: only the markup and text are read',
@@ -197,6 +198,13 @@ export async function checkInEngine(
     })
     browser.on('disconnected', () => lost.abort(new Error(`${engine} exited early`)))
     const page = await browser.newPage()
+    // WebKit has no switch against UDP: WebRTC and WebTransport would reach any address past the
+    // proxy, so the APIs are removed. A file that uses them is found by the static scan.
+    if (engine === 'webkit')
+      await page.addInitScript(() => {
+        for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'])
+          Reflect.deleteProperty(globalThis, name)
+      })
     page.on('crash', () => lost.abort(new Error('the page crashed')))
     page.on('console', (message) =>
       findings.push(...consoleFinding(message.type(), message.text())),
