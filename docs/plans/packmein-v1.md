@@ -349,6 +349,8 @@ Rows 1 to 7 and E7 have todo files. Rows 8 onward get theirs when the harness wo
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
 
+Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
+
 ### 9.3 The owner accepted four recommendations after the experiments
 
 All four were asked on 2026-12-03, in one message. The owner's words: "recommendations are good".
