@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `R2` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), section 6 (release) |
 | Depends on | `R1` |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
