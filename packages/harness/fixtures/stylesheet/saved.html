@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">
+<title>Stylesheet</title>
+<style>
+:root { --accent: rgb(31 78 160); }
+h1 { color: var(--accent); }
+.note { border: 4px solid var(--accent); padding: 12px; width: 240px; }
+.gone { display: none; }
+</style>
+</head>
+<body>
+<h1>Styled heading</h1>
+<p class="note">A note in a bordered box.</p>
+<p class="gone">A line the stylesheet hides.</p>
+</body>
+</html>

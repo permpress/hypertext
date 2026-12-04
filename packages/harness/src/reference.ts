@@ -7,6 +7,7 @@ import { type LiveOptions, openLivePage } from './open-live.ts'
 import {
   type SnapshotDocument,
   type SnapshotTree,
+  STYLE_AT,
   TEXT_NODE,
   watchIsolated,
 } from './open-offline.ts'
@@ -61,9 +62,10 @@ export function visibleText(tree: SnapshotTree, documentIndex = 0): string[] {
   // A node with no box has no entry, and so is not shown.
   const stylesOfNode = new Map<number, BoxStyles>()
   for (const [box, node] of layout.nodeIndex.entries()) {
-    const [visibility = '', opacity = '', contentVisibility = ''] = (layout.styles[box] ?? []).map(
-      stringAt,
-    )
+    const values = (layout.styles[box] ?? []).map(stringAt)
+    const visibility = values[STYLE_AT.visibility] ?? ''
+    const opacity = values[STYLE_AT.opacity] ?? ''
+    const contentVisibility = values[STYLE_AT.contentVisibility] ?? ''
     stylesOfNode.set(node, { visibility, opacity, contentVisibility })
   }
   const hasHidingAround = (node: number): boolean => {

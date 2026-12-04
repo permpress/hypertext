@@ -158,6 +158,8 @@ function isChromesOwnIcon({ url, type }: FailedLoad, pageUrl: string, snapshot: 
 export interface LiveOptions {
   /** The folder that holds the browser's temporary profile. */
   tempRoot?: string
+  /** Whether `PageReport.resources` is read; it is not if left out. */
+  readResources?: boolean | undefined
 }
 
 /**
@@ -184,11 +186,16 @@ export interface LiveOptions {
 export async function openLivePage(
   url: string,
   localOrigins: readonly string[],
-  { tempRoot }: LiveOptions = {},
+  { tempRoot, readResources }: LiveOptions = {},
 ): Promise<PageReport> {
   const events: DevToolsEvent[] = []
   const listen = (event: DevToolsEvent) => events.push(event)
-  const { page, notPassedOn } = await watchIsolated(url, { localOrigins, tempRoot, listen })
+  const { page, notPassedOn } = await watchIsolated(url, {
+    localOrigins,
+    tempRoot,
+    listen,
+    readResources,
+  })
   if (notPassedOn.length > 0)
     throw new Error(`${url} asked for more than the local origins: ${notPassedOn.join(', ')}`)
   if (page.replacedBy !== undefined)

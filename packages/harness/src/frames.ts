@@ -47,7 +47,7 @@ export interface FrameFollower {
 
 /**
  * Attaches every frame in another process, those of frames in turn included, and sets it up as the
- * page is: its domains enabled and its pauses skipped. It ends none of its own waits; the caller
+ * page is: its domains, and `extraDomains`, enabled and its pauses skipped. It ends none of its own waits; the caller
  * races `settled()` against the loss of the page.
  */
 /** Whether the error says that the frame or its session is gone, which Chrome says in answers. */
@@ -56,7 +56,11 @@ export const isTargetGoneError = (error: unknown): boolean =>
     `${error}`,
   )
 
-export function followFrames(devTools: DevTools, pageSessionId: string): FrameFollower {
+export function followFrames(
+  devTools: DevTools,
+  pageSessionId: string,
+  extraDomains: readonly string[] = [],
+): FrameFollower {
   const children: ChildFrame[] = []
   const known = new Set([pageSessionId])
   const goneSessions = new Set<string>()
@@ -65,7 +69,8 @@ export function followFrames(devTools: DevTools, pageSessionId: string): FrameFo
 
   async function prepare(sessionId: string, isFrame: boolean): Promise<void> {
     const send = (method: string, params?: object) => devTools.send(method, params, sessionId)
-    for (const domain of isFrame ? WATCHED_DOMAINS : WORKER_DOMAINS) await send(`${domain}.enable`)
+    for (const domain of isFrame ? [...WATCHED_DOMAINS, ...extraDomains] : WORKER_DOMAINS)
+      await send(`${domain}.enable`)
     if (isFrame) {
       await send('Debugger.setSkipAllPauses', { skip: true })
       await send('Target.setAutoAttach', AUTO_ATTACH)
