@@ -57,7 +57,9 @@ jobs:
   code:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # Not ubuntu-latest: the browsers that playwright-core installs need system packages that its
+    # installer knows for 24.04, and its package download hung on the newer image.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
@@ -76,6 +78,7 @@ jobs:
       # Firefox and WebKit are the builds that the pinned playwright-core installs, so their versions
       # change only with that dependency. Chrome comes with the runner.
       - run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
+        timeout-minutes: 10
       - run: make test
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.

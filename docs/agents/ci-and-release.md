@@ -3,7 +3,7 @@
 ## Principles
 
 - CI calls the same `make` targets developers run.
-- The `code` job installs pnpm, Node and Bun at the pinned versions (see [commands](commands.md)), then runs `make install`, `make check-code` and `make test`. The offline browser tests use the Google Chrome on the runner image: the job prints its version. It also installs the Firefox and WebKit test builds that the pinned `playwright-core` ships, for the engine tests.
+- The `code` job runs on `ubuntu-24.04`, not `ubuntu-latest`, so that the Playwright browsers install; it installs pnpm, Node and Bun at the pinned versions (see [commands](commands.md)), then runs `make install`, `make check-code` and `make test`. The offline browser tests use the Google Chrome on the runner image: the job prints its version. It also installs the Firefox and WebKit test builds that the pinned `playwright-core` ships, for the engine tests.
 - **One aggregate gate job** (`gate`) is the only required status check in branch protection. Individual jobs can then change without editing the protection rule.
 - Force pushes to `main` are disabled in branch protection, with an empty bypass list (owner, 2026-12-03: "let's remove this force push").
 - Permissions default to `contents: read`; a job asks for more only when it needs it.
