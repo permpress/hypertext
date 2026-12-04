@@ -14,7 +14,7 @@ The owner's words, accepting our recommendations: "recommendations are good". Ou
 
 - Where a browser is available, including a driven Chrome, its parser verifies the output.
 - Without a browser, packmein accepts only a narrow output form that it writes itself, with its own checker.
-- That path ships only after experiment [E7](../todos/ongoing/E7-browserless-verification.md) passes.
+- That path ships only after experiment [E7](../todos/done/E7-browserless-verification.md) passes; it passed its tests on 2026-12-04, with the limits in its [results](../research/capture-engine/browserless-verification.md).
 
 ## Consequences
 

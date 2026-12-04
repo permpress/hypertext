@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/ongoing/E7-browserless-verification.md); build: [B1](../todos/done/B1-workspace-and-core.md), [B2](../todos/done/B2-dependency-gates.md), [B3](../todos/done/B3-fixture-server.md), [B4a](../todos/done/B4a-static-scan.md), [B4b](../todos/done/B4b-offline-browser.md), [B4c](../todos/done/B4c-browser-scripts-secrets.md), [B5a](../todos/done/B5a-live-page.md), [B5b](../todos/done/B5b-visible-text.md), [B5c](../todos/done/B5c-text-scores.md), [B5d](../todos/done/B5d-frame-text.md), [B5e](../todos/done/B5e-resources.md), [B5f](../todos/done/B5f-layout-boxes.md), [B5g](../todos/done/B5g-pixels.md), [B6](../todos/done/B6-firefox-and-webkit.md), [B7](../todos/done/B7-state-and-cost-measures.md)
+- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/done/E7-browserless-verification.md); build: [B1](../todos/done/B1-workspace-and-core.md), [B2](../todos/done/B2-dependency-gates.md), [B3](../todos/done/B3-fixture-server.md), [B4a](../todos/done/B4a-static-scan.md), [B4b](../todos/done/B4b-offline-browser.md), [B4c](../todos/done/B4c-browser-scripts-secrets.md), [B5a](../todos/done/B5a-live-page.md), [B5b](../todos/done/B5b-visible-text.md), [B5c](../todos/done/B5c-text-scores.md), [B5d](../todos/done/B5d-frame-text.md), [B5e](../todos/done/B5e-resources.md), [B5f](../todos/done/B5f-layout-boxes.md), [B5g](../todos/done/B5g-pixels.md), [B6](../todos/done/B6-firefox-and-webkit.md), [B7](../todos/done/B7-state-and-cost-measures.md)
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -96,7 +96,7 @@ The packer writes to a spool, verifies the bytes it will write, and fails closed
 |---|---|
 | In a web page | The browser's own parser |
 | Node, Bun and Workers wherever a Chrome is available, including supplied HTML and upload checks | The parser of that Chrome |
-| Wherever no browser is available | A narrow output form that only packmein writes, with its own checker; **not shipped until E7 passes** |
+| Wherever no browser is available | A narrow output form that only packmein writes, with its own checker; **shipped only for that form, after the follow-up in the E7 result in section 9.1** |
 
 `parse5`, through `@packmein/html`, may parse input. A `parse5` tree check never releases a file by itself: E2 and E4 slipped active content past checks built on it.
 
@@ -312,6 +312,8 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 - **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
 - **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
 
+[E7 result, 2026-12-04](../research/capture-engine/browserless-verification.md): **passes the stated condition, with limits.** A narrow form with its own checker accepted all 39 correct cases and 20,000 generated pages, rejected 160 of 161 hand-built attacks (the other is plain text), and in thousands of accepted files loaded in Chrome 158, Firefox 159 and WebKit 27.2 nothing ran or made a request. Peak memory was at most 183 MiB at a million nodes and 88 MiB at 200 MiB of output on Node. Not tested: real pages (the form drops SVG, forms, frames and most CSS), deployed Workers, and any proof beyond these tests. The browserless path may ship only for output in this form, with losses reported, after a deployed test and an independent review of the grammar.
+
 [E4 result, 2026-12-03](../research/capture-engine/large-page-memory.md): **partly.** A spooling packer reached 200 MiB of output. Parsing the whole output with `parse5` did not fit large pages, and removing base64 before parsing proved unsafe. The record format changes (D18). Workers limits of 100,000 nodes, and 1 MiB per text node or stylesheet, are provisional until a deployed test.
 
 [E2 result, 2026-12-03](../research/capture-engine/hostile-round-trip.md): **partly.** Output from a tightened serializer ran no code and made no requests in Chrome 158. Checks built on `parse5` passed some files that Chrome ran or loaded from. Verification moved to a browser (D15), and E2's serializer rules apply (D16).
@@ -345,7 +347,7 @@ Rows 1 to 7 and E7 have todo files. Rows 8 onward get theirs when the harness wo
 | 10 | Page walker and injected bundle | First fixture passes |
 | 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
 
-[E7](../todos/ongoing/E7-browserless-verification.md) can run at any time and blocks only the step without a browser.
+[E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
 
 ### 9.3 The owner accepted four recommendations after the experiments
 
@@ -364,7 +366,7 @@ All four were asked on 2026-12-03, in one message. The owner's words: "recommend
 |---|---|
 | Browser Run lacks a needed method | Calls tried in E5 work; retest frames in the Workers step |
 | Large pages exceed Workers memory | Provisional size limits; a deployed test, after a new approval |
-| Browserless capture never gets a safe checker | E7. Browser capture routes do not depend on it; the Reader app step, as ordered in section 8, does, and must be replanned if E7 fails |
+| Browserless capture never gets a safe checker | E7 passed its tests with limits (section 9.1). Browser capture routes do not depend on it; the Reader app step, as ordered in section 8, does, and still needs real-page loss measures and a deployed test |
 | A server capture reaches a private network | Egress tests gate the Chrome and Workers steps |
 | Lower fidelity than SingleFile for a long time | Publish scores; compete on license, embedding and loss reports |
 | Copyleft reading weakens the license claim | Proposed safeguards in the source-reading decision; legal advice deferred |
