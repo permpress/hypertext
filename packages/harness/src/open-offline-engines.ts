@@ -209,6 +209,14 @@ export async function checkInEngine(
     page.on('console', (message) =>
       findings.push(...consoleFinding(message.type(), message.text())),
     )
+    if (process.env.PM_DEBUG) {
+      page.on('request', (r) => console.error('PMDEBUG req', engine, r.url()))
+      page.on('requestfailed', (r) =>
+        console.error('PMDEBUG failed', engine, r.url(), r.failure()?.errorText),
+      )
+      page.on('requestfinished', (r) => console.error('PMDEBUG finished', engine, r.url()))
+      page.on('pageerror', (e) => console.error('PMDEBUG pageerror', engine, String(e)))
+    }
     page.on('request', (request) => {
       findings.push(...requestFinding(request, fileUrl))
       sent.push(...requestReadings(request))
@@ -220,14 +228,14 @@ export async function checkInEngine(
     await browser.close()
     const names = engine === 'firefox' ? await lookedUpNames(logFolder) : []
     if (process.env.PM_DEBUG && engine === 'firefox') {
-      const files = await readdir(logFolder)
-      console.error(
-        'PMDEBUG',
-        files,
-        (await Promise.all(files.map((f) => readFile(join(logFolder, f), 'utf8')))).map(
-          (t) => `${t.length}:${t.slice(0, 300)}`,
-        ),
-      )
+      for (const f of await readdir(logFolder))
+        console.error(
+          'PMDEBUG',
+          (await readFile(join(logFolder, f), 'utf8'))
+            .split('\n')
+            .filter((l) => /invalid|Lookup|Resolve/i.test(l))
+            .slice(0, 8),
+        )
     }
     const lookups = names.map((name) => engineFinding('name lookup', `looked up ${name}`))
     const notPassedOn = sinkhole.notPassedOn()
