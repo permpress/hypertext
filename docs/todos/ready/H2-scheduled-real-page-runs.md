@@ -62,7 +62,7 @@ Both workflows share one `concurrency` group, `real-pages`, so the Node job, the
 ### Pins follow the repository's rule
 
 - The workflows use only the actions that `ci.yml` or `release.yml` already pin: `actions/checkout@v7.0.1`, `actions/setup-node@v7.1.0`, `oven-sh/setup-bun@v2.2.0`, `pnpm/action-setup@v6.1.1`, `actions/upload-artifact@v7.0.2` and `actions/download-artifact@v8.0.2`. No new action means no new age check.
-- After editing the workflows, run `gh actions-lock` and commit the changed `.github/workflows/actions.lock`. Do not edit it by hand. Dependabot already updates actions weekly with a seven-day cooldown.
+- After editing the workflows, run `gh actions-lock` and commit the changed `.github/workflows/actions.lock`. Do not edit it by hand. Dependabot already updates actions weekly with a seven-day cooldown. The `actions-lock` job of `ci.yml` runs `gh actions-lock --verify` on every pull request, so a workflow that the lock file does not match turns `gate` red.
 - Node, Bun and pnpm versions come from `.nvmrc`, `.bun-version` and `package.json`, as in `ci.yml`.
 - The runner's Chrome is the one on the `ubuntu-24.04` image, as in `ci.yml`. The runner reads the browser's version into the result (`run.chrome`), with `node`, `bun` and `image` beside it, so that a change in a score can be tied to a new Chrome.
 
@@ -173,6 +173,7 @@ Both workflows share one `concurrency` group, `real-pages`, so the Node job, the
 actionlint .github/workflows/*.yml
 gh actions-lock
 git diff --exit-code .github/workflows/actions.lock
+gh actions-lock --verify
 node --test scripts/test/real-pages-workflows.test.mjs
 pnpm --filter @packmein/harness exec node --test test/real-report.test.ts
 make ci
@@ -181,7 +182,7 @@ gh workflow run real-pages-nightly.yml -f limit=5   # after merge and the owner'
 
 ## Docs to update
 
-`docs/agents/ci-and-release.md` (a section on scheduled runs; its supply-chain list names `ci.yml` and `release.yml` only), `docs/agents/commands.md` (`real-report`), `docs/guides/real-page-runs.md`, `docs/todos/ready/README.md` and plan sections 8 and 9.2.
+`docs/agents/ci-and-release.md` (a section on scheduled runs; its supply-chain list names `ci.yml` and `release.yml` as the locked files), `docs/agents/commands.md` (`real-report`), `docs/guides/real-page-runs.md`, `docs/todos/ready/README.md` and plan sections 8 and 9.2.
 
 ## Risks and open questions
 
