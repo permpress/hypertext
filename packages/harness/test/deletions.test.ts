@@ -48,7 +48,8 @@ async function deletionsOf(name: string): Promise<string[]> {
       html.replace('<p>Outer page on the first origin.</p>', ''),
     ]
   if (name === 'image') return cutsOf(html, [/<img [^>]*>/, ...BLOCKS])
-  if (name === 'font') return cutsOf(html, [/@font-face \{[^}]*\}/, ...BLOCKS])
+  if (name === 'font')
+    return cutsOf(html, [/@font-face \{[^}]*\}/, /^\.boxes[^\n]*\}$/m, ...BLOCKS])
   // The paragraph that the style sheet hides shows nothing, so cutting it is no deletion.
   if (name === 'stylesheet')
     return cutsOf(html, [
@@ -59,9 +60,19 @@ async function deletionsOf(name: string): Promise<string[]> {
   return cutsOf(html, BLOCKS)
 }
 
+/** The answers of all of `reads`, waiting for every one to end, so that no browser runs on past a failure. */
+async function allOf<T extends readonly unknown[]>(
+  reads: { [K in keyof T]: Promise<T[K]> },
+): Promise<T> {
+  const settled = await Promise.allSettled(reads)
+  const failed = settled.find((result) => result.status === 'rejected')
+  if (failed) throw failed.reason
+  return settled.map((result) => (result as PromiseFulfilledResult<unknown>).value) as unknown as T
+}
+
 /** What the live page at `url` shows, for each of the four measures. */
 async function readLiveMeasures(url: string, origins: readonly string[]) {
-  const [text, resources, boxes, pixels] = await Promise.all([
+  const [text, resources, boxes, pixels] = await allOf([
     readLiveText(url, origins),
     readLiveResources(url, origins),
     readLiveBoxes(url, origins),
@@ -83,7 +94,7 @@ for (const name of NAMES) {
         assert.ok(cuts.length > 0, `nothing to cut from "${name}"`)
         for (const cut of cuts) {
           const path = await write(cut)
-          const [savedText, savedResources, savedBoxes, savedPixels] = await Promise.all([
+          const [savedText, savedResources, savedBoxes, savedPixels] = await allOf([
             readSavedText(path),
             readSavedResources(path),
             readSavedBoxes(path),

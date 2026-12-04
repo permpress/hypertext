@@ -4,14 +4,19 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { deflateSync } from 'node:zlib'
-import { comparePixels } from '../src/compare.ts'
+import { readLiveBoxes, readSavedBoxes } from '../src/boxes.ts'
+import { compare, compareBoxes, comparePixels } from '../src/compare.ts'
 import { FIXTURES_ROOT } from '../src/manifest.ts'
 import { readLivePixels, readSavedPixels } from '../src/pixels.ts'
 import { decodePng, type Pixels } from '../src/png.ts'
+import { readLiveText, readSavedText } from '../src/reference.ts'
 import { startFixtureServer } from '../src/server.ts'
 import {
+  FIXTURE_BOX_LIMIT_PX,
+  FIXTURE_BOX_THRESHOLDS,
   FIXTURE_PIXEL_THRESHOLDS,
   FIXTURE_PIXEL_TOLERANCE,
+  FIXTURE_THRESHOLDS,
   failedScores,
   pixelVerdict,
   REAL_PAGE_PIXEL_TOLERANCE,
@@ -178,6 +183,30 @@ test('a recoloured block of a saved file fails', BROWSER_TEST, async () => {
       await readSavedPixels(await write(recoloured)),
       FIXTURE_PIXEL_TOLERANCE,
     )
+    assert.ok(failedScores(scores, FIXTURE_PIXEL_THRESHOLDS).length > 0, `${scores.pixels}`)
+  } finally {
+    await server.close()
+  }
+})
+
+test('a change that only the pixels show fails them and nothing else', BROWSER_TEST, async () => {
+  const server = await startFixtureServer()
+  try {
+    const url = `${server.origins[0]}/shadow/page.html`
+    const html = await readFile(savedPath('shadow'), 'utf8')
+    // The paragraph keeps its words, its place and its size, and loses only its colour.
+    const plainColour = html.replace(' style="color: rgb(31 78 160)"', '')
+    assert.notEqual(plainColour, html)
+    const path = await write(plainColour)
+    const [text, boxes, pixels] = await Promise.all([
+      readLiveText(url, server.origins),
+      readLiveBoxes(url, server.origins),
+      readLivePixels(url, server.origins),
+    ])
+    assert.deepEqual(failedScores(compare(text, await readSavedText(path)), FIXTURE_THRESHOLDS), [])
+    const boxScores = compareBoxes(boxes, await readSavedBoxes(path), FIXTURE_BOX_LIMIT_PX)
+    assert.deepEqual(failedScores(boxScores, FIXTURE_BOX_THRESHOLDS), [])
+    const scores = comparePixels(pixels, await readSavedPixels(path), FIXTURE_PIXEL_TOLERANCE)
     assert.ok(failedScores(scores, FIXTURE_PIXEL_THRESHOLDS).length > 0, `${scores.pixels}`)
   } finally {
     await server.close()

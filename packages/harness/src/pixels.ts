@@ -12,15 +12,25 @@ function pixelsOf(screenshot: Buffer | undefined): Pixels {
   return decodePng(screenshot)
 }
 
+/** Whether the image is of one colour, as one is that was taken before anything was drawn. */
+function isOneColour({ rgba }: Pixels): boolean {
+  for (let at = 4; at < rgba.length; at += 4)
+    for (let channel = 0; channel < 4; channel += 1)
+      if (rgba[at + channel] !== rgba[channel]) return false
+  return true
+}
+
 /** The pixels of the live page at `url`, which the browser reaches through `localOrigins` alone. */
 export async function readLivePixels(
   url: string,
   localOrigins: readonly string[],
   options: LiveOptions = {},
 ): Promise<Pixels> {
-  return pixelsOf(
-    (await openLivePage(url, localOrigins, { ...options, readPixels: true })).screenshot,
-  )
+  const { screenshot } = await openLivePage(url, localOrigins, { ...options, readPixels: true })
+  const pixels = pixelsOf(screenshot)
+  // A page that reads as blank would make every saved file pass.
+  if (isOneColour(pixels)) throw new Error(`the page at ${url} is drawn in one colour`)
+  return pixels
 }
 
 /** The pixels of the saved file at `path`, opened offline. */
