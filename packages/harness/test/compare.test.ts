@@ -103,7 +103,7 @@ for (const name of BLOCK_FIXTURES) {
     const { routes } = await loadManifest(name)
     const html = await savedHtml(name)
     for (const text of routes.chrome.text) {
-      const block = html.match(new RegExp(`<(p|li|h1)>${escapeRegExp(text)}</\\1>\\n?`))?.[0]
+      const block = html.match(new RegExp(`<(p|li|h1)[^>]*>${escapeRegExp(text)}</\\1>\\n?`))?.[0]
       assert.ok(block, `"${text}" is not in a p, li or h1 of the file`)
       const failed = failedScores(
         await scoresOfSavedHtml(name, replaced(html, block, '')),

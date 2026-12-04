@@ -315,7 +315,20 @@ export interface PageReport {
   replacedBy: string | undefined
   /** What the page loaded of images and fonts and its style sheets; only if it was asked for. */
   resources: ResourceReads | undefined
+  /** The PNG of the viewport once the page was quiet and its animations stopped; only if asked for. */
+  screenshot: Buffer | undefined
 }
+
+/** What a page is asked to read besides what every page reports. */
+export interface ReadOptions {
+  /** Whether `PageReport.resources` is read; it is not if left out. */
+  readResources?: boolean | undefined
+  /** Whether `PageReport.screenshot` is taken; it is not if left out. */
+  readPixels?: boolean | undefined
+}
+
+/** The size, in CSS pixels, at which the pixels of a page are read, at a scale of one. */
+const SCREENSHOT_VIEWPORT = { width: 800, height: 600 }
 
 /** What `Page.getFrameTree` answers, as far as it is read here. */
 interface FrameTree {
@@ -364,6 +377,15 @@ async function freezeAnimations(
       animations: [animation.id],
       currentTime: restingTime(animation),
     })
+}
+
+/** The PNG of the viewport, which the animations stopped by the snapshot leave as they rest. */
+async function takeScreenshot(sendToPage: SendToPage): Promise<Buffer> {
+  const { data } = await sendToPage<{ data: string }>('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  })
+  return Buffer.from(data, 'base64')
 }
 
 /** The snapshot of a document, with those of the frames in other processes that it holds. */
@@ -424,7 +446,7 @@ export async function watchPage(
   devTools: DevTools,
   url: string,
   countConnections: () => number,
-  { readResources = false }: { readResources?: boolean | undefined } = {},
+  { readResources = false, readPixels = false }: ReadOptions = {},
 ): Promise<PageReport> {
   const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
     url: 'about:blank',
@@ -464,6 +486,12 @@ export async function watchPage(
   await followed.begin()
   // A "debugger" statement would otherwise stop the page until the time limit.
   await sendToPage('Debugger.setSkipAllPauses', { skip: true })
+  if (readPixels)
+    await sendToPage('Emulation.setDeviceMetricsOverride', {
+      ...SCREENSHOT_VIEWPORT,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
   isFileRequested = true
   const { loaderId, errorText } = await sendToPage<{ loaderId: string; errorText?: string }>(
     'Page.navigate',
@@ -480,6 +508,7 @@ export async function watchPage(
   if (followed.attachedCount() !== attached)
     throw new Error('a frame was attached while the page was read')
   const { snapshot } = tree
+  const screenshot = readPixels ? await takeScreenshot(sendToPage) : undefined
   const resources = readResources ? await readResourceBodies(events, sendToPage) : undefined
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
@@ -497,6 +526,7 @@ export async function watchPage(
     tree,
     eventsBySnapshot,
     resources,
+    screenshot,
     // A move within the document, such as to a fragment, keeps its loader.
     replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
   }
@@ -514,7 +544,7 @@ export interface CheckOptions {
   tempRoot?: string
 }
 
-export interface IsolatedWatchOptions {
+export interface IsolatedWatchOptions extends ReadOptions {
   /** The local servers the browser may reach, as `startSinkhole` takes them; none if left out. */
   localOrigins?: readonly string[]
   /** How long the work with the browser may take; `TIME_LIMIT_MS` if left out. */
@@ -523,8 +553,6 @@ export interface IsolatedWatchOptions {
   tempRoot?: string | undefined
   /** Hears each event of the browser. */
   listen?: (event: DevToolsEvent) => void
-  /** Whether `PageReport.resources` is read; it is not if left out. */
-  readResources?: boolean | undefined
 }
 
 /**
@@ -539,6 +567,7 @@ export async function watchIsolated(
     tempRoot,
     listen,
     readResources,
+    readPixels,
   }: IsolatedWatchOptions = {},
 ): Promise<{ page: PageReport; notPassedOn: string[] }> {
   const sinkhole = await startSinkhole(localOrigins)
@@ -546,7 +575,7 @@ export async function watchIsolated(
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
     const page = await withIsolatedChrome(chromeOptions, (devTools) => {
       if (listen) devTools.listen(listen)
-      return watchPage(devTools, url, sinkhole.arrivals, { readResources })
+      return watchPage(devTools, url, sinkhole.arrivals, { readResources, readPixels })
     })
     return { page, notPassedOn: sinkhole.notPassedOn() }
   } finally {
