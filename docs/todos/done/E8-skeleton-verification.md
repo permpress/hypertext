@@ -10,7 +10,7 @@
 | Branch | `docs/e8-skeleton-verification` |
 | PR title | `docs(research): record E8 skeleton verification results` |
 | Size | M |
-| PR | __PR__ |
+| PR | [#41](https://github.com/permpress/packmein/pull/41) |
 
 ## Goal
 
