@@ -84,10 +84,12 @@ export interface SerializeContext {
   nextToken: () => string     // one counter for the whole capture, so tokens are unique across frames
 }
 export function serializeFrame(frame: FrameRecord, ops: readonly NodeOp[], context: SerializeContext): SerializedFrame
-export function chooseTokenPrefix(strings: Iterable<string>): string
+export function chooseTokenPrefix(strings: Iterable<string>, randomHex: (bytes: number) => string): string
 ```
 
-A token is `tokenPrefix` plus the counter in base 36, padded to 8 characters, so no token is a prefix of another. `chooseTokenPrefix` starts at `pmtoken` and appends `x` until no string of the page contains it, which keeps a page from forging a token. The strings are every attribute value, text and element name of the capture.
+A token is `tokenPrefix` plus the counter in base 36, padded to 8 characters, so no token is a prefix of another. The strings are every attribute value, text and element name of the capture.
+
+**Prefix choice (changed after E8, if the owner picks A).** `chooseTokenPrefix` as first drafted started at `pmtoken` and appended `x` until no string of the page contained it. E8 showed that this does not stop a page from forging the prefix: text split by an element that the serializer drops (`pmtok`, a `script`, `en00000000`) is joined in the output, and the check looked at each string alone. Step 4 of B9c failed closed on it, which lets a page break its own capture. Use a random nonce instead: `pm` plus 32 hex characters from a `randomHex` function in `SerializeContext` (default `crypto.getRandomValues`; tests pass a fixed one), re-drawn if any string contains it. A page cannot guess it, and B9c's step 4 stays as the second check.
 
 ## Output rules
 
@@ -148,7 +150,8 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 | The same handle used by two `img` elements | Two uses, two different tokens |
 | Media type `image/svg+xml`, `text/html`, or none | Attribute dropped; `media-type-refused` |
 | Resource with status `failed` | Attribute dropped; `resource-unreadable` |
-| A page string that contains `pmtoken` | `chooseTokenPrefix` returns `pmtokenx` (or longer) |
+| A page string that contains the drawn prefix (a test supplies it) | `chooseTokenPrefix` draws again |
+| Text `pmtok`, a dropped `script`, then text `en00000000`, with the default-style prefix `pmtoken` forced by the test (E8) | The output holds the prefix twice, so B9c's step 4 fails closed; with a nonce, no collision |
 | `lang` of 200 characters | `lang` dropped; the charset meta starts before byte 1,024 of the output |
 | `meta http-equiv="refresh"`, `meta charset="iso-2022-jp"`, `base`, `link rel=stylesheet` in the page head | None in the output |
 | `style` element, `style` attribute, a stylesheet record, a state record | Nothing written; `style-dropped` and `state-dropped`, once each |
@@ -182,7 +185,7 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 
 ## Risks and open questions
 
-- **The owner's A or B choice in [B9c](B9c-spooling-packer.md) comes before this todo.** Under B (verify the full encoded bytes) the intended tree must hold real base64, so `ResourceUse`, tokens and `chooseTokenPrefix` change here and in B9b, B9c and B9d.
+- **The owner's A or B choice in [B9c](B9c-spooling-packer.md) comes before this todo.** Recommended A, awaiting owner (E8 results). Under B (verify the full encoded bytes) the intended tree must hold real base64, or a length and SHA-256 for a large value, so `ResourceUse`, tokens and `chooseTokenPrefix` change here and in B9b, B9c and B9d.
 - **Deviation from D16.** D16 says to repair nesting that HTML cannot express and report a loss; the alternative the owner turned down was refusing such pages. This todo refuses them (the verifier rejects), because no repair was ever tested. The owner must sign off, or a repair todo must come before B10. Which repair suits `p` containing `div` needs an experiment in Chrome.
   - **E9 result: recommended, awaiting owner.** [E9](../done/E9-nesting-repair.md) ran that experiment (see the [results](../../research/capture-engine/nesting-repair.md)). Our reading: repair three classes and refuse the rest. The classes are a `p` closed by a block (split the `p`), a table part missing or misplaced (wrap it in the `tbody`, `tr` or `td` the parser expects), and the same element inside itself or `li`, `dd`, `dt`, `option`, `rt` closing each other (split the parent around the inner node, or turn it into a `span`). Each repair is followed by a serialize, parse and exact-match check, up to a step limit the owner or a later todo sets (E9 used 120 and saw up to 30 for recipes). The repair needs a parser to find the node, which this todo lacks, so **this todo stays as drafted and refuses**; the repair belongs in a later todo after [B9d](B9d-browser-verifier.md). If the owner accepts, B9a changes only the sentence "not repaired" in its table row and in this question. Loss codes proposed: `nesting-repaired` (kept content) and the existing `invalid-nesting-dropped` (removed content).
 - **Link addresses.** Plan 5.6 says credentials and known token parameters are removed from retained links. No todo of row 9 or 10 does it; a link such as `https://user:pw@host/?token=x` is kept. Propose a todo for it in row 11.
@@ -192,7 +195,7 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 - **The attribute lists are proposals.** E2 states that its tightened version "still blocks attributes by name" and that an allow-list was not tested. The list of dropped URL attributes and of dropped elements beyond E2 (`object`, `embed`, `applet`, `param`, `template`) is ours.
 - **The policy.** E1 suggests considering `frame-src 'none'`, untested for nested frames and in Firefox. This todo keeps the tested string.
 - **Quirks-mode pages.** `FrameRecord.compatMode: 'quirks'` is written as a standards-mode document, which can change layout. Proposal: add a loss `quirks-mode-changed`. E2 did not test quirks pages.
-- **Media types and `data:` contents.** E2 did not inspect the contents of `data:` addresses. The allowed list keeps markup types out and relies on image and media decoders not running script.
+- **Media types and `data:` contents.** The allowed list keeps markup types out and relies on image and media decoders not running script. E8 loaded SVG and HTML bytes labelled `image/png`, `image/jpeg`, `video/mp4`, `video/webm`, `audio/ogg` and `audio/wav` as `img`, `video`, `audio` and `source` in Chrome 158, Firefox 159 and WebKit 27.2, policy removed: no request, no script. Media decoder flaws are not tested. The list is the only control over what the bytes are, under A and under B.
 
 ## Definition of done
 

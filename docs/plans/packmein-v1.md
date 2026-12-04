@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `51d5963`, inspected 2026-12-03
 - **Asked for by:** the owner: "We'll only build once we have a thorough plan layed out of how we'll achieve this, tech stack defined"
 - **Builds on:** [capture engine research](../research/capture-engine/README.md), its [fact-check log](../research/capture-engine/fact-check-capture-engine.md), [Browser Run experiments](../research/capture-engine/browser-run-experiments.md), [MIT decision](../decisions/0002-mit-clean-implementation.md), [source-reading decision](../decisions/0003-read-copyleft-source-for-ideas.md)
-- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/done/E7-browserless-verification.md), [E9](../todos/done/E9-nesting-repair.md); build: [B1](../todos/done/B1-workspace-and-core.md), [B2](../todos/done/B2-dependency-gates.md), [B3](../todos/done/B3-fixture-server.md), [B4a](../todos/done/B4a-static-scan.md), [B4b](../todos/done/B4b-offline-browser.md), [B4c](../todos/done/B4c-browser-scripts-secrets.md), [B5a](../todos/done/B5a-live-page.md), [B5b](../todos/done/B5b-visible-text.md), [B5c](../todos/done/B5c-text-scores.md), [B5d](../todos/done/B5d-frame-text.md), [B5e](../todos/done/B5e-resources.md), [B5f](../todos/done/B5f-layout-boxes.md), [B5g](../todos/done/B5g-pixels.md), [B6](../todos/done/B6-firefox-and-webkit.md), [B7](../todos/done/B7-state-and-cost-measures.md)
+- **Todos:** [E1](../todos/done/E1-offline-output.md), [E2](../todos/done/E2-hostile-round-trip.md), [E3](../todos/done/E3-byte-retrieval.md), [E4](../todos/done/E4-large-page-memory.md), [E7](../todos/done/E7-browserless-verification.md), [E8](../todos/done/E8-skeleton-verification.md), [E9](../todos/done/E9-nesting-repair.md); build: [B1](../todos/done/B1-workspace-and-core.md), [B2](../todos/done/B2-dependency-gates.md), [B3](../todos/done/B3-fixture-server.md), [B4a](../todos/done/B4a-static-scan.md), [B4b](../todos/done/B4b-offline-browser.md), [B4c](../todos/done/B4c-browser-scripts-secrets.md), [B5a](../todos/done/B5a-live-page.md), [B5b](../todos/done/B5b-visible-text.md), [B5c](../todos/done/B5c-text-scores.md), [B5d](../todos/done/B5d-frame-text.md), [B5e](../todos/done/B5e-resources.md), [B5f](../todos/done/B5f-layout-boxes.md), [B5g](../todos/done/B5g-pixels.md), [B6](../todos/done/B6-firefox-and-webkit.md), [B7](../todos/done/B7-state-and-cost-measures.md)
 
 ## 1. The goal is one faithful offline file from any route
 
@@ -100,9 +100,11 @@ The packer writes to a spool, verifies the bytes it will write, and fails closed
 
 `parse5`, through `@packmein/html`, may parse input. A `parse5` tree check never releases a file by itself: E2 and E4 slipped active content past checks built on it.
 
-How very large output is verified in a browser is untested, including its transfer to Chrome. The Chrome and Workers steps must show it.
+How very large output is verified in a browser: [E8](../research/capture-engine/skeleton-verification.md) verified whole outputs of up to 500 MiB in a Chrome driven from Node, by a page that fetches the bytes from a loopback server; one message of 100 MiB or more hung the driver, and a text over 512 MiB cannot be decoded. The in-page route, Workers and Browser Run are untested, and the Chrome and Workers steps must show them.
 
-Proposed, from E2: verify the encoded UTF-8 bytes, require an exact tree match including each `srcdoc`, and reject closed shadow roots, which `parseHTMLUnsafe` can hide.
+**Recommended, awaiting owner (E8):** the packer verifies a skeleton in which each binary resource is a random-prefix token inside a `data:` address, checks each token's position and count, and then writes the same skeleton with the tokens replaced by base64. It does not verify the final bytes themselves; the safety argument rests on base64 changing no parse inside an attribute value and on an allowlist scan of loading addresses. The alternative, verify the whole bytes with a cap, is feasible on the Chrome route. See [B9c](../todos/ready/B9c-spooling-packer.md).
+
+Proposed, from E2: verify the encoded UTF-8 bytes, require an exact tree match including each `srcdoc`, and reject closed shadow roots, which `parseHTMLUnsafe` can hide. Under the E8 recommendation, "the encoded bytes" means the skeleton; the tokens are then replaced by base64.
 
 A caller that streams output receives it only after verification.
 
@@ -304,6 +306,7 @@ Experiment code lives on `spike/` branches, is never merged, and records results
 | E5 | Which protocol methods work on Browser Run, and what does egress allow? | Each needed method answers; private addresses unreachable | Redesign the Workers step | Workers |
 | E6 | What is the message size limit there? | A safe chunk size is found | Chunk or storage redesign | Workers |
 | E7 | Can a narrow output form, checked without a browser, keep hostile content out? | It accepts every correct case; nothing it releases runs code or makes a request with the file's policy removed; memory recorded | Browserless capture does not ship | Without a browser |
+| E8 | Can the packer verify a skeleton with tokens in place of base64 data, and can whole bytes be verified in Chrome? | Nothing the skeleton verifier releases runs code or makes a request once tokens are replaced and the policy removed; the replacer catches lost, repeated, moved and forged tokens; a 200 MiB output verified in Chrome with memory and time recorded | The owner chooses whole-bytes verification with a cap | In-page core |
 | E9 | Is repairing nesting that HTML cannot express safe and worth it? | Repaired trees re-parse to exactly themselves; no repair changes where code or remote references end up; visible text survives for the classes repaired | Refuse such pages (B9a as drafted) | Repair in the in-page core |
 
 E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Worker, about 30 browser sessions, under 2 browser hours and at most $10 extra. Estimated extra cost on the paid plan is nothing. **The owner approved this on 2026-12-03:** "yes, run them".
@@ -313,6 +316,8 @@ E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Work
 - **E5, partly passed:** every protocol call tried was answered. Direct loopback requests were blocked, and three other private addresses returned 403 from an unidentified source. Rebinding, redirects, private names and subresources are untested.
 - **E6, passed for the binding:** 31 MiB messages pass and 33 MiB fail. Read in chunks of 8 MiB or less.
 - **Still open:** the connection from outside Cloudflare, and cross-origin frames there.
+
+[E8 result, 2026-12-04](../research/capture-engine/skeleton-verification.md): **partly, with four hardening changes.** The skeleton verifier, with an anchored replacer and a strict scan, released no active file in 131 hand-built attacks, 1,500 generated pages and 6,000 skeleton mutants (34 changed skeletons released, none active), and loads in Chrome 158, Firefox 159 and WebKit 27.2; both E4 bypass inputs are only strings under it. Two findings: a verifier scan that lets any `data:` address through released files that ran code when a serializer was made to write one, and a token prefix of `pmtoken` plus a counter can be forged by text split around a dropped element. Whole output of 500 MiB was verified in Chrome in 9 s; one 100 MiB message hung the driver, and 600 MiB cannot be decoded. **Recommended, awaiting owner:** verify the skeleton, with a nonce prefix, an anchored token check and an allowlist scan. Not tested: the in-page route, Workers, real pages and media decoder flaws.
 
 [E9 result, 2026-12-04](../research/capture-engine/nesting-repair.md): **partly.** Of 416 trees a page can hold, 177 re-parse to a different tree in Chrome 158 (Firefox 159 and WebKit 27.2 differ on 3). A loop of serialize, parse and repair reached an exact match on all 177, and on 1,159 of 1,159 random trees, but only a few repairs keep visible text: split for a `p` closed by a block, wrap for table parts, and split the parent or turn the node into a `span` for an element inside itself. In 418 hostile runs with the filter first, nothing reloaded was active; the unfiltered, unverified controls released active content in 25 and 29 runs, which shows the check can see a hole but does not isolate repair. Recommended, awaiting the owner: repair those three classes behind the exact match and refuse the rest. Not tested: real pages, repair without a parser, shadow roots and frames, author CSS, and large pages.
 
@@ -352,6 +357,8 @@ Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes t
 | 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
+
+Row 9 waits on one owner choice, written at the top of [B9c](../todos/ready/B9c-spooling-packer.md): verify a skeleton with tokens (design A), verify the whole bytes with a cap (design B), or a mix. [E8](../todos/done/E8-skeleton-verification.md) recommends A with four changes, now written into B9a to B9e; the choice is the owner's and is still open.
 
 Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 
