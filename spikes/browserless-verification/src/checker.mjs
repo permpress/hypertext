@@ -54,7 +54,7 @@ class Slots {
 
 // ---- CSS ----------------------------------------------------------------------------------------
 const STRING_TERM = /"[A-Za-z0-9 _-]{0,40}"/y
-const NUMBER = /-?(?:[0-9]+|[0-9]*\.[0-9]+)(?:px|em|rem|%|pt|vh|vw|ex|ch)?/y
+const NUMBER = /-?(?:[0-9]*\.[0-9]+|[0-9]+)(?:px|em|rem|%|pt|vh|vw|ex|ch)?/y
 const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z])/y
 const WORD = /[a-z][a-z-]*(?![a-zA-Z0-9(_-])/y
 const COLOR_FN = /(?:rgba?|hsla?)\((?:-?[0-9.]+%?[ ,]){2,3}-?[0-9.]+%?\)/y

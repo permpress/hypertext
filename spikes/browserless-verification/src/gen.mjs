@@ -45,7 +45,7 @@ export function randomPage(seed) {
         selectors: [sel(), ...(r.chance(0.3) ? [sel()] : [])],
         decls: Array.from({ length: 1 + r.int(3) }, () => [
           r.pick(['color', 'margin', 'background-image', 'background', 'content', 'font-family', 'width', 'cursor', 'padding']),
-          r.chance(0.2) ? { resource: r.pick(['img-png', 'font']) } : r.pick(['red', '#fff', '1px solid red', 'url(http://e7-sink.test/c)', '"x"', '"A", serif', 'var(--x)', '10px', 'rgb(1,2,3)', 'u\\72l(x)', 'x;}p{y:z']),
+          r.chance(0.2) ? { resource: r.pick(['img-png', 'font']) } : r.pick(['red', '#fff', '1px solid red', 'url(http://e7-sink.test/c)', '"x"', '"A", serif', 'var(--x)', '10px', '1.5', '0.5em', '-1.25px', '2.0', 'rgb(1,2,3)', 'u\\72l(x)', 'x;}p{y:z']),
         ]),
       })
   }
