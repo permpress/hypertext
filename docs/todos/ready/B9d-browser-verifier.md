@@ -43,11 +43,11 @@ Decide, for the bytes handed to it (the skeleton or the whole file, see the deci
 
 | File | Change |
 |---|---|
-| `packages/core/src/match.ts` | (new) `matchTrees` |
+| `packages/core/src/match.ts` | (new) `matchTrees`, including the violation scan |
 | `packages/core/src/index.ts` | re-export `matchTrees` |
 | `packages/core/test/match.test.ts` | (new) |
 | `packages/browser/package.json` | (new) `"private": true`, name `@packmein/browser`, `dependencies: { "@packmein/core": "workspace:*" }`, `exports` to `./dist/index.js`, scripts `build`, `typecheck`, `smoke` like core's |
-| `packages/browser/tsconfig.json`, `tsconfig.test.json` | (new) like core's, with `lib: ["es2024", "dom"]` and `types: []` |
+| `packages/browser/tsconfig.json`, `tsconfig.test.json` | (new) like core's; `tsconfig.json` has `lib: ["es2024", "dom"]` and `types: []`, `tsconfig.test.json` has `types: ["node"]` (the tests import `node:test`) |
 | `packages/browser/src/index.ts`, `parse-tree.ts`, `verify.ts` | (new) |
 | `packages/browser/test/decode.test.ts` | (new) the parts that need no DOM |
 | `packages/harness/package.json` | add `"@packmein/core": "workspace:*"`, `"@packmein/browser": "workspace:*"` |
@@ -61,10 +61,10 @@ Decide, for the bytes handed to it (the skeleton or the whole file, see the deci
 
 ```ts
 // core: match.ts
-export function matchTrees(intended: TreeDocument, parsed: TreeDocument, depthLimit: number): VerifyResult
+export function matchTrees(intended: TreeDocument, parsed: TreeDocument): VerifyResult
 
 // browser: index.ts
-export function parseTree(html: string, depthLimit?: number): TreeDocument   // self-contained, see below
+export function parseTree(html: string, depthLimit = 8): TreeDocument   // self-contained, see below
 export function decodeUtf8Strict(bytes: Uint8Array): string                  // throws on invalid UTF-8
 export function verifyBytes(bytes: Uint8Array, intended: TreeDocument): Promise<VerifyResult>   // is a Verifier
 
@@ -81,7 +81,7 @@ export function evaluateInChrome(expressions: readonly string[], options?: InChr
 
 `parseTree` runs `new DOMParser().parseFromString(html, 'text/html')` and returns a `TreeDocument`: `doctypeName`; `compatMode` from `document.compatMode`; `extra` for any document child other than the doctype and root; for each element its namespace (`html`, `svg`, `math`; any other namespace throws), attributes in source order as `[attr.name, attr.value]`, children (text as strings, comments as `{ comment }`, processing instructions as comments), `content` from `template.content`, and, for an `iframe` that has `srcdoc`, `srcdoc: parseTree(thatValue, depthLimit - 1)`. At depth 0 it stops with a `TreeElement` whose `srcdoc` is absent, which makes `matchTrees` report `depth`. **It uses no import and no module-level name**, so `parseTree.toString()` can run in Chrome as a whole expression; a test proves it (see below). It reads through `DOMParser` and not `parseHTMLUnsafe`, because templates stay visible there.
 
-`matchTrees` compares in document order and returns the path (such as `html/body/div[1]/#text`) of the first difference. It reports `closed-shadow-root` first when a parsed `template` has a `shadowrootmode` attribute whose value is not `open` in any letter case; `mismatch` for any other difference (name, namespace, attribute list or order, text, a comment, `extra`, `doctypeName` other than `html`, `compatMode` other than `standards`, a `content` or `srcdoc` on one side only); `depth` when a parsed `iframe` has a `srcdoc` attribute but `parseTree` stopped at its limit. Depth numbering is B9b's: the top document is depth 0, and `parseTree(html, n)` parses `n` levels of `srcdoc` below it.
+`matchTrees` first scans the **parsed** tree for violations and returns `violation` (with the path) for: an attribute whose name starts with `on`, in any letter case; a `script` element; a loading attribute (`src`, `srcset`, `imagesrcset`, `poster`, `data`, `action`, `formaction`, `ping`, `background`, `attributionsrc`) whose value is not `data:`, a fragment or `about:srcdoc#…`; an `href` whose cleaned scheme (B9a's algorithm) is not `http`, `https`, `mailto`, `tel`, or which does not start with `#` or `about:srcdoc#`; a `link`, `base`, `style` element or `meta http-equiv=refresh`; any `shadowroot*` attribute other than `shadowrootmode="open"` on `template`. E2 says a verifier releases only when it finds no violation *and* the tree equals the intended one, so a serializer bug that puts a handler into the intended tree is still stopped. It then compares in document order and returns the path (such as `html/body/div[1]/#text`) of the first difference. It reports `closed-shadow-root` first when a parsed `template` has a `shadowrootmode` attribute whose value is not `open` in any letter case; `mismatch` for any other difference (name, namespace, attribute list or order, text, a comment, `extra`, `doctypeName` other than `html`, `compatMode` other than `standards`, a `content` or `srcdoc` on one side only); `depth` when a parsed `iframe` has a `srcdoc` attribute but `parseTree` stopped at its limit. `matchTrees` takes no limit of its own. Depth numbering is B9b's: the top document is depth 0, and `parseTree(html, n)` parses `n` levels of `srcdoc` below it.
 
 `verifyBytes` calls `decodeUtf8Strict` (`new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`; a failure returns `{ ok: false, reason: 'encoding' }`), then `parseTree(text, depth)` with `depth` the deepest `srcdoc` nesting of the **intended** tree (so a caller's `frameDepth` is honoured and anything deeper in the bytes fails), then `matchTrees`. Because the intended tree contains the one charset `meta`, any other declaration in the bytes (such as ISO-2022-JP) is a tree difference. The decoded string, not the bytes, goes to `DOMParser`, so a file whose declared set differs from UTF-8 is only caught by that tree difference; E2 left this untested, and a case for it is in B9e.
 
@@ -93,6 +93,7 @@ export function evaluateInChrome(expressions: readonly string[], options?: InChr
 - [ ] Write `matchTrees` and its tests with hand-built trees (no browser).
 - [ ] Write `parseTree`, `decodeUtf8Strict`, `verifyBytes`.
 - [ ] Write `openChromeSession`, `chromeVerify` and `evaluateInChrome`: start `startSinkhole(localOrigins)` (or reuse `watchIsolated`'s way of pairing sinkhole and browser), `withIsolatedChrome`, make a page target as `watchPage` does (`Target.createTarget`, `Target.attachToTarget` with `flatten: true`), `Page.enable`, `Page.navigate` to `url` (default `about:blank`) and wait for `Page.loadEventFired`, then for each expression `Runtime.evaluate` with `awaitPromise: true` and `returnByValue: true`; throw when the result has `exceptionDetails`. Close sinkhole and browser in `finally`. Do not copy `watchPage`; if a helper of it is needed and not exported, export it.
+- [ ] `openChromeSession` waits for the load event and a quiet second, as `openLivePage` does, and fails when the sinkhole saw a refused connection (`notPassedOn`).
 - [ ] Write the harness tests with `BROWSER_TEST` options from `test/offline-helpers.ts`.
 - [ ] Update `docs/agents/layout.md` and `commands.md`.
 
@@ -106,7 +107,8 @@ export function evaluateInChrome(expressions: readonly string[], options?: InChr
 | `<template shadowrootmode="CLOSED">`, and an unknown value | `closed-shadow-root` |
 | A missing doctype (quirks mode) | `mismatch` (`compatMode`) |
 | `<p><div>x</div></p>` in the bytes and intended as written | `mismatch`: Chrome closes the `p` early |
-| `<select><div><img src=x onerror=1></div></select>` inside the body | `mismatch` (Chrome keeps the `div`, the intended tree has none) |
+| `<select><div><img src=x onerror=1></div></select>` in the bytes, with an intended tree that lists them as written (Chrome 158 keeps them) | `violation` (`onerror`) |
+| The same bytes with an intended tree that omits the `div` | `mismatch` |
 | A `srcdoc` whose inner document has an extra attribute | `mismatch` with a path through `srcdoc` |
 | `srcdoc` nested 9 deep, limit 8 | `depth` |
 | Bytes `0xFF 0xFE …` or `0xC0 0x80` | `encoding` |
@@ -123,7 +125,7 @@ export function evaluateInChrome(expressions: readonly string[], options?: InChr
 
 ## Tests
 
-`packages/core/test/match.test.ts`: hand-built trees for every `VerifyFailure`, at least 12 cases, Node and Bun. `packages/browser/test/decode.test.ts`: `decodeUtf8Strict` on valid, invalid and BOM input, 5 cases. `packages/harness/test/verify-browser.test.ts`: the Chrome rows above, `BROWSER_TEST` options, which Bun skips as it skips other browser tests; at least 12 cases.
+`packages/core/test/match.test.ts`: hand-built trees for every `VerifyFailure` (violations: one per listed kind), at least 18 cases, Node and Bun. `packages/browser/test/decode.test.ts`: `decodeUtf8Strict` on valid, invalid and BOM input, 5 cases. `packages/harness/test/verify-browser.test.ts`: the Chrome rows above, `BROWSER_TEST` options, which Bun skips as it skips other browser tests; at least 12 cases.
 
 ## Verification
 

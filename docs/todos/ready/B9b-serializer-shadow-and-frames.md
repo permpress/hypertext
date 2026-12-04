@@ -46,14 +46,14 @@ frameDepth: number   // from CaptureOptions.limits.frameDepth, DEFAULT_FRAME_DEP
 
 - **Shadow root.** The host's element is written with, as its first child, `<template shadowrootmode="open">` holding the shadow children, then the light children. The tree gives the host a `template` child element with attribute `shadowrootmode="open"` and `content` holding the shadow children. `ShadowOp.mode: 'closed'` is written as `open`. A shadow root on an element that cannot host one (the parser attaches shadow roots only to custom elements and to `article aside blockquote body div footer h1 h2 h3 h4 h5 h6 header main nav p section span`) is dropped with `element-dropped`; its children are not written.
 - **Frame.** An `iframe` with `childFrame` is written as `<iframe sandbox="" srcdoc="…">` where the value is the child's own `html`, escaped as an attribute value. The tree element carries both the `srcdoc` attribute and `srcdoc`: the child's `TreeDocument`. Kept attributes: `id`, `class`, `title`, `name`, `width`, `height`. Everything else is dropped, including `src`, `srcdoc`, `sandbox`, `allow`, `allowfullscreen`, `csp`, `credentialless`, `referrerpolicy` and `loading`. An `iframe` has no children.
-- **Unreadable frame.** `childFrame` set but no entry in `frames`, or no `childFrame` and the page's `iframe` had one: write the `iframe` with an empty `srcdoc` document and report `frame-unreadable`.
-- **Depth.** The top document is depth 0; a frame inside it is depth 1. `frameDepth` is the deepest depth that is written, so with `frameDepth: 1` a frame at depth 2 is written as an unreadable frame, with `frame-unreadable` and the depth in the detail. The verifier takes its limit from the intended tree (B9d), so the two never disagree.
+- **Unreadable frame.** Every `iframe` without a `childFrame`, or whose `childFrame` has no entry in `frames`, or whose child root is not `html`: write the `iframe` with the full scaffold of B9a and an empty body as its `srcdoc` (an empty string would parse as a quirks-mode document and fail the verifier), and report `frame-unreadable`.
+- **Depth.** The top document is depth 0; a frame inside it is depth 1. `frameDepth` is the deepest depth at which a captured child is written, so with `frameDepth: 1` a frame at depth 2 is replaced by the empty scaffold (itself at depth 2 in the tree), written as an unreadable frame, with `frame-unreadable` and the depth in the detail. The verifier takes its limit from the intended tree (B9d), so the two never disagree.
 - **Fragment links in frames.** In a frame at depth 1 or more, `href="#id"` becomes `href="about:srcdoc#id"`. At depth 0 it stays as written. `ResourceUse` tokens from child frames join the parent's `uses`, and the one counter in the context keeps tokens unique.
 - Each child document gets the same scaffold as the top one, including its own policy and prefetch tags (E1: both the parent and the child carry them).
 
 ## Steps
 
-- [ ] Add `frames`, `frameDepth` and `DEFAULT_FRAME_DEPTH` to the context; export the constant from `index.ts`. Append `frame-unreadable` use and any new loss code to `LOSS_CODES`.
+- [ ] Add `frames` and `frameDepth` to the context and `DEFAULT_FRAME_DEPTH` as a constant exported from `index.ts`. Append any new loss code to `LOSS_CODES` (`frame-unreadable` is already there).
 - [ ] Write shadow handling, then frame handling, with one function each.
 - [ ] Rewrite fragment links by depth.
 - [ ] Write the tests.

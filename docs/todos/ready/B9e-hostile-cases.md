@@ -70,18 +70,18 @@ Group the cases by E2's topics. Counts are minimums; recover the exact list from
 | Nested `srcdoc` frames: an inner document with invalid nesting; an inner handler written as text; fragment links | 4 | one `rejected`, others `released` |
 | Declarative shadow roots: open, nested, a closed one in the records | 3 | `released`; closed written open |
 | Form clobbering: elements named `id`, `name`, `attributes`, `children`, `nodeType` inside a `form` (this tests the walker's saved getters in [B10](B10-page-walker-and-bundle.md); here the records hold them as plain attributes) | 2 | `released`, form intact |
-| `style` elements split by a closing tag, `<!--<script>*/</style><script>`, adopted sheets, `@import`, `url()` with escapes, `image-set`, `var()` | 8 | `released`, no `style`, `url(` or `@import` in the bytes |
+| `style` elements split by a closing tag, `<!--<script>*/</style><script>`, adopted sheets, `@import`, `url()` with escapes, `image-set`, `var()` | 8 | `released`; the bytes hold no `<style`, ` style=`, `url(` or `@import` (the policy meta contains `style-src`, so the bare word is not searched) |
 
 **The planted bad files (14).** Each is a byte string that a serializer never writes. It goes to `chromeVerify(session)` with its own intended tree, written by hand as what a correct serializer would have meant (the same document without the fault), and must be `rejected`. A shared "clean" tree would make every file fail trivially. Recover them from `run.mjs` and `cases.js` of E2. They must include the `<select><div><img onerror>` case, the closed declarative shadow root with a handler, a `preconnect` link, an SVG `set` animation and the `<textarea><a x="</textarea><select><img src=x onerror=1></select>">` string. If fewer than 14 can be recovered, record how many and why.
 
-**The three review inputs** from E2 ("Review passed inputs that made requests or ran code"): SVG `style` text split by a tag inside `<select>`, also inside `iframe srcdoc`; SVG `mask` and `cursor` attributes with remote `url()` inside `<select>`; a file declaring ISO-2022-JP with escape bytes in attributes. All `rejected`; the third is also loaded in Chrome to show the handler that it ran.
+**The three review inputs** from E2 ("Review passed inputs that made requests or ran code"): SVG `style` text split by a tag inside `<select>`, also inside `iframe srcdoc`; SVG `mask` and `cursor` attributes with remote `url()` inside `<select>`; a file declaring ISO-2022-JP with escape bytes in attributes. Each is **raw bytes** sent to `chromeVerify` with the intended tree of the clean document it would have been had the hostile part been absent (a body with one `div` and the text of the case). All `rejected` (`mismatch`, `violation` or `encoding`); the third is also loaded in Chrome to show the handler that it ran.
 
-**The four `parse5` and Chrome differences** (the table in "`parse5` and Chrome disagree"): `<select><div><img…>`, `<select><option><a href=javascript:1>`, `<select><button><selectedcontent>`, `<template><title></title><tbody></tbody></template>`. All `rejected`; each is kept as a regression fixture (E2 verifier rule 7).
+**The four `parse5` and Chrome differences** (the table in "`parse5` and Chrome disagree"). Each is **raw bytes**, because the serializer cannot write them (B9a drops page `template`s, and records cannot express `select` content the serializer would keep). Give each two verdicts: with an intended tree that omits the markup Chrome keeps, `mismatch`; with one that lists it as written, `violation` for the first two (`onerror`, `javascript:`) and, for the last two, `mismatch` or pass as Chrome 158 decides (record which). Keep them as regression fixtures (E2 verifier rule 7) and record the Chrome version.
 
 **E4's two bypass inputs**, as page content and as raw bytes:
 
 - As page content: an iframe whose attribute value is `<a=;base64,A/onmouseover=x()>hi` with 300 letters `A`, and an element `<a=;base64,A/onclick=x()>hi</a=><p><b title=";base64,A">1</p>2` written as text. `released`, with the string in the output only as escaped text or attribute value; `checkOffline` clean. This is the test of B9c's scheme.
-- As raw bytes, the E4 skeletons themselves (a real handler after a 300-letter run): `rejected`.
+- As raw bytes, the E4 skeletons themselves (a real handler after a 300-letter run), with an intended tree that omits the handler: `rejected` (`mismatch` or `violation`).
 
 ## Steps
 

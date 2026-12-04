@@ -14,7 +14,7 @@
 
 ## Goal
 
-Show, over many generated trees, what E2 showed for 10,000: the verifier's verdict matches a real file load, and nothing released is active.
+Show, over many generated trees, what E2 showed for 10,000: nothing released is active, and what the verifier rejects is written nowhere.
 
 ## Context
 
@@ -40,7 +40,7 @@ Show, over many generated trees, what E2 showed for 10,000: the verifier's verdi
 
 - `generateItems(seed)`: an even seed uses a mild vocabulary (ordinary HTML elements and attributes, short text), an odd seed a chaotic one (every element and attribute name E2 lists as dangerous, `select`, `template`, nested `iframe` frames, entity-looking text, `</tag>` text, odd Unicode). At most 60 elements per tree and 3 frames. The same seed always gives the same stream.
 - The run takes seeds `1..N`, with `N = Number(process.env.HOSTILE_SEEDS ?? 300)`. For each: `pack` with the Chrome verifier of B9e; the verdict is released or rejected.
-- For every seed, the invariants: a released file contains none of `<script`, `javascript:`, `<style` and no attribute starting `on` (case-insensitive), and the nothing-written-on-reject rule holds.
+- For every seed, the invariants, checked on the parsed tree that the verifier read (not on the byte string, where escaped text may contain `<script` or ` onclick=`): no `script` or `style` element, no attribute starting `on`, no `href` outside the allowed schemes; and nothing is written to the sink on a rejection.
 - For the first 10 released seeds of each parity and for every released seed that contains a frame or a shadow root, up to 40 files in all, the bytes are opened with `checkOffline` and must return `[]`. This keeps the run within a few minutes; `HOSTILE_LOADS` raises the number.
 - E2's "released, but the file load differs" comparison is not repeated here: the verifier's tree is already the file's parse, and `checkOffline` covers behaviour. State that in the Implementation Record.
 - Two counters printed at the end: released and rejected. E2's released ratio (about 79%) is an informational comparison, not an assertion; the new serializer drops more, so it will differ.

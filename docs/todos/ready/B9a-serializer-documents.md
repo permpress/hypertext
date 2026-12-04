@@ -68,7 +68,7 @@ export interface TreeDocument {
   extra: TreeNode[]                              // anything beside the root element; must be empty
   root: TreeElement
 }
-export type VerifyFailure = 'encoding' | 'mismatch' | 'closed-shadow-root' | 'depth'
+export type VerifyFailure = 'encoding' | 'mismatch' | 'violation' | 'closed-shadow-root' | 'depth'
 export type VerifyResult = { ok: true } | { ok: false; reason: VerifyFailure; path: string; detail: string }
 export type Verifier = (bytes: Uint8Array, intended: TreeDocument) => Promise<VerifyResult>
 
@@ -95,8 +95,8 @@ The scaffold is `<!doctype html><html` then `lang` and `dir` if present and shor
 
 | Rule (E2 table or plan 5.7) | What the serializer does |
 |---|---|
-| Always produce `head` and `body`, charset and policy first | Scaffold above. A frame whose root is not `html` fails with `INVALID_INPUT`. A missing `head` or `body` is written empty. Children of `html` other than `head` and `body`: whitespace-only text is dropped without a loss; any other text or element is written after `</body>`'s position as recorded, so the verifier rejects it (E2: stray text in `html`). |
-| Charset must be read by the browser as written | `lang` over 64 characters and `dir` over 3 are dropped, so `<meta charset>` sits in the first 1,024 bytes, where a file load looks for it. Any `meta` with `charset` in the page is dropped **without a loss**, because the scaffold replaces it; a `meta` with `http-equiv` is dropped with `element-dropped`. |
+| Always produce `head` and `body`, charset and policy first | Scaffold above. A frame whose root is not `html` fails with `INVALID_INPUT`. A missing `head` or `body` is written empty. Children of `html` other than `head` and `body`: whitespace-only text is dropped without a loss; any other text or element is written inside `html` after `</body>`, so the verifier rejects it (E2: stray text in `html`). |
+| Charset must be read by the browser as written | `lang` over 64 characters and `dir` over 4 are dropped, so `<meta charset>` sits in the first 1,024 bytes, where a file load looks for it. Any `meta` with `charset` in the page is dropped **without a loss**, because the scaffold replaces it; a `meta` with `http-equiv` is dropped with `element-dropped`. |
 | Drop `script`, `noscript`, `noembed`, `noframes` | Element and subtree dropped; loss `element-dropped`. |
 | Turn `plaintext` and `xmp` into `pre`; no `iframe` text | Renamed; an `iframe` keeps no text children (B9b writes the element). |
 | Drop `link`, `base`, refresh `meta`, animation elements | Dropped, with `element-dropped`. Also dropped, as a proposal beyond E2: `object`, `embed`, `applet`, `param`, `template` (a page's own template), `style`. |
@@ -104,7 +104,7 @@ The scaffold is `<!doctype html><html` then `lang` and `dir` if present and shor
 | SVG and MathML only from a list | Foreign-namespace elements are dropped with `foreign-content-dropped` in this todo. |
 | Attribute names by case | An attribute name in the HTML namespace must match `^[a-z][a-z0-9_.-]*$`; others are dropped, so every prefixed name (`xlink:href`, `xml:lang`, `zz:href`) goes. `on*` is dropped in any letter case. |
 | Element names | An HTML element name must match `^[a-z][a-z0-9-]*$`; others (`SCRIPT`) are dropped with their subtree. |
-| Strip `shadowrootmode` and related attributes | Dropped from page elements (`shadowrootmode`, `shadowrootdelegatesfocus`, `shadowrootclonable`, `shadowrootserializable`, `shadowrootcustomelementregistry`). |
+| Strip `shadowrootmode` and related attributes | Every attribute whose name starts with `shadowroot` is dropped from page elements. `attributionsrc` is dropped too (the repo's static scan, `packages/harness/src/scan.ts`, flags both). |
 | Loaded resources only as `data:`, a fragment or `about:srcdoc#id` | A `{ resource }` value on `img src`, `video src`, `video poster`, `audio src`, `source src` becomes `data:<mediaType>;base64,<token>`. A string value on `src`, `poster`, `data`, `background`, `action`, `formaction`, `ping`, `srcset`, `imagesrcset`, `cite`, `usemap`, `manifest`, `longdesc` and `codebase` is dropped (`reference-dropped`). A `{ resource }` value on any other attribute is dropped with `reference-dropped` too. |
 | Ordinary link addresses stay | `href` on `a` and `area` stays when it starts with `#`, or when its scheme is `http`, `https`, `mailto` or `tel`. Scheme algorithm (core has no `URL`): remove tab, newline and carriage return anywhere and leading C0 controls and spaces, lowercase, and take the text before the first `:` if it matches `^[a-z][a-z0-9+.-]*$`. So `java\tscript:1`, `JaVaScRiPt:1` and ` data:` are judged by their cleaned scheme. An address with no scheme (relative) is dropped: the walker records the resolved address instead ([B10](B10-page-walker-and-bundle.md)). `about:` from a page is dropped; only B9b writes `about:srcdoc#id`. |
 | `style` attribute and `style` element | Dropped with `style-dropped`, once per frame. Stylesheet records are ignored with the same loss. |
@@ -112,7 +112,7 @@ The scaffold is `<!doctype html><html` then `lang` and `dir` if present and shor
 | Replace lone surrogates and NUL; CR as a reference; extra newline in `pre`, `textarea`, `listing` | Text and attribute values get U+FFFD for each lone surrogate and NUL; `\r` becomes `&#13;`; a text that starts with `\n` inside those three gets one more `\n`. The tree holds the text without the extra newline. |
 | Escaping | Text: `&`, `<`, `>`. Attributes are double-quoted: `&`, `"`, `<`, `>`. |
 | Merge adjacent text | The tree holds one string for adjacent text operations, as a parser reads them. |
-| Nesting HTML cannot express | Written as recorded and **not repaired** (E2 behaviour). The verifier then rejects the capture. Repair is a later, untested step; see the open questions. |
+| Nesting HTML cannot express | Written as recorded and **not repaired** (E2 behaviour). The verifier then rejects the capture. **This deviates from D16**, which the owner accepted as "repair inexpressible nesting with a reported loss"; see the open questions. |
 
 Allowed media types for a resource use (proposal): `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/avif`, `audio/mpeg`, `audio/ogg`, `audio/wav`, `video/mp4`, `video/webm`. Any other type, `image/svg+xml` and every markup-bearing type included (E4 item 9), drops the attribute with loss `media-type-refused`. A resource whose status is not `loaded` drops it with `resource-unreadable`.
 
@@ -124,7 +124,7 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 - [ ] Write the lists of `rules.ts` as `ReadonlySet`s with a comment per set naming its E2 row.
 - [ ] Write `serializeFrame`: build the element tree from the operations, then write it and the `TreeDocument` in one walk, so the string and the tree cannot disagree.
 - [ ] Write `chooseTokenPrefix` and the token counter.
-- [ ] Write the tests. Expected output strings are literals in the test.
+- [ ] Write the tests. Expected output strings are literals in the test. A child frame whose root is not `html` is not a B9a concern (B9b).
 - [ ] Append the loss codes this todo creates (`element-dropped`, `attribute-dropped`, `reference-dropped`, `style-dropped`, `state-dropped`, `foreign-content-dropped`, `media-type-refused`, `invalid-nesting-dropped`, `resource-unreadable` already present) to `LOSS_CODES` in `report.ts`.
 - [ ] Re-export the names from `index.ts`; run `pnpm exec knip`.
 
@@ -159,7 +159,7 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 | Text `x` directly inside `html` | Written; B9d's verifier rejects it |
 | `p` containing `div` | Written as recorded; B9d's verifier rejects it |
 | Root element named `div` | `PackmeinError` with `INVALID_INPUT` |
-| 2,000 seeded random operation lists | Output never contains (case-insensitive) `<script`, ` on\w+=`, `<style`, `javascript:` outside escaped text |
+| 2,000 seeded random operation lists | The returned `tree` holds no `script` or `style` element, no attribute starting `on`, and no `href` with a scheme outside the allowed four (checked on the tree, not by searching the string, because escaped text may contain such characters) |
 
 ## Acceptance criteria
 
@@ -182,9 +182,12 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 
 ## Risks and open questions
 
+- **The owner's A or B choice in [B9c](B9c-spooling-packer.md) comes before this todo.** Under B (verify the full encoded bytes) the intended tree must hold real base64, so `ResourceUse`, tokens and `chooseTokenPrefix` change here and in B9b, B9c and B9d.
+- **Deviation from D16.** D16 says to repair nesting that HTML cannot express and report a loss; the alternative the owner turned down was refusing such pages. This todo refuses them (the verifier rejects), because no repair was ever tested. The owner must sign off, or a repair todo must come before B10. Which repair suits `p` containing `div` needs an experiment in Chrome.
+- **Link addresses.** Plan 5.6 says credentials and known token parameters are removed from retained links. No todo of row 9 or 10 does it; a link such as `https://user:pw@host/?token=x` is kept. Propose a todo for it in row 11.
 - **Dropping style is a decision.** E2 says to scan CSS by tokens and neutralize `@import`, remote strings and `var()` or `attr()` inside image functions, and to leave no `<` in style text. That needs `css-tree` and its own cases, and the plan files it under "Styles" (row 11). This todo drops all CSS so that the first file is safe without it. A file with styles is `partial` until then. Question for the owner: accept that, or add a todo B9g for the CSS rewriting before B10?
 - **No plan row owns inline SVG and MathML.** E2 allows them from a list, and E7's narrow form drops them. This todo drops them with a loss. Someone must decide which row writes the lists.
-- **Nesting repair is untested.** Plan 5.7 says to repair the node and report a loss, then verify again. No experiment tried it, and which repair suits `p` containing `div` is not decided. This is a research item before the repair todo, not a step here.
+- **Nesting repair is untested.** Plan 5.7 says to repair the node and report a loss, then verify again. No experiment tried it. This is a research item before the repair todo, not a step here.
 - **The attribute lists are proposals.** E2 states that its tightened version "still blocks attributes by name" and that an allow-list was not tested. The list of dropped URL attributes and of dropped elements beyond E2 (`object`, `embed`, `applet`, `param`, `template`) is ours.
 - **The policy.** E1 suggests considering `frame-src 'none'`, untested for nested frames and in Firefox. This todo keeps the tested string.
 - **Quirks-mode pages.** `FrameRecord.compatMode: 'quirks'` is written as a standards-mode document, which can change layout. Proposal: add a loss `quirks-mode-changed`. E2 did not test quirks pages.

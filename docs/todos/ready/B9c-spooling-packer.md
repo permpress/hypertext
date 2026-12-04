@@ -12,9 +12,9 @@
 | Size | M (planned 350 to 400 lines, tests included) |
 | PR | — |
 
-## Decision needed before this todo starts
+## Decision needed before B9a starts
 
-Plan 5.2 says the packer "verifies the bytes it will write", and E2 verifier rule 1 says to verify the encoded bytes. This todo, as drafted, verifies a **skeleton** whose binary data is replaced by tokens, because E4 showed that parsing whole large outputs does not fit memory. E4 marks that repair "proposed and untested", and it narrows plan 5.2. The owner must choose before work starts, and the answer goes into this file in the owner's words:
+Plan 5.2 says the packer "verifies the bytes it will write", and E2 verifier rule 1 says to verify the encoded bytes. This todo, as drafted, verifies a **skeleton** whose binary data is replaced by tokens, because E4 showed that parsing whole large outputs does not fit memory. E4 marks that repair "proposed and untested", and it narrows plan 5.2. The owner must choose before B9a starts, because B9a and B9b write tokens into the tree, and the answer goes into this file in the owner's words:
 
 - **A (drafted here):** verify the skeleton, with the safety argument below, proved only by the hostile cases of [B9e](B9e-hostile-cases.md). A failure there returns this todo to design.
 - **B (fallback):** verify the full encoded bytes, with a size cap above which the in-page route refuses (`INVALID_INPUT`). The cap is unmeasured; E4 found whole-output parsing fails for large pages. B drops the tokens, the skeleton check (step 4) and the insertion step; the rest stays.
@@ -74,6 +74,7 @@ export interface PackOptions {
   spool?: Spool                                // memorySpool() if left out
   route: string                                // for Report.route, such as 'page'
   version: string                              // for Report.version; the caller's package version
+  losses?: readonly Loss[]                     // losses found before packing, such as by the walker; added to the report
   url?: string; finalUrl?: string
   options?: CaptureOptions
   now?: () => Date                             // for tests
@@ -89,7 +90,7 @@ export function pack(items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>, 
 4. **Check the skeleton against its uses.** Each `ResourceUse` token must occur exactly once in the skeleton bytes, and no other occurrence of the prefix may exist. If not, throw `UNSAFE_OUTPUT`.
 5. **Verify.** `encodeUtf8(skeleton.html)` and `skeleton.tree` go to `setup.verify`. A result with `ok: false` throws `UNSAFE_OUTPUT`, with `reason`, `path` and `detail` in the message. Nothing has been written to the sink. The spool is released.
 6. **Write.** Walk the skeleton bytes, find each token, and write the bytes before it to the sink, then the base64 of that resource's spool chunks (`base64Chunks(spool.read(handle))`), then continue. A signal that has aborted stops the loop with `ABORTED`; a sink error ends the run, and the bytes already written are the caller's to discard.
-7. **Report.** `status` is `complete` when no loss was recorded and every resource is `embedded`, else `partial` (proposal). `stopReason` is `finished` (proposal). `capturedAt` is `now().toISOString()`. Each resource that some attribute used appears once in `resources`, with `outcome`, and `bytes`, `sha256` and `via` from its header when present. A resource that nothing used (its only user was dropped) is listed `failed`-free: it is left out of `resources`, and its chunks are discarded (proposal).
+7. **Report.** `status` is `complete` when no loss was recorded and every resource is `embedded`, else `partial` (proposal). `stopReason` is `finished` (proposal). `capturedAt` is `now().toISOString()`. Each resource that some attribute used appears once in `resources`, with `outcome`, and `bytes`, `sha256` and `via` from its header when present. A resource that nothing used (its only user was dropped) is left out of `resources` and its chunks are discarded (proposal). `setup.losses` and the serializer's losses make up `Report.losses`.
 
 Why design A is safe, in three claims:
 
@@ -116,7 +117,6 @@ These claims are **untested**. B9e must include E4's two bypass inputs.
 | Chunk sizes 1, 2, 3, 4, 5 and 262,144 | Same base64 as encoding the whole at once |
 | Verifier returns `ok: false` | `UNSAFE_OUTPUT`; sink never written; `spool.release` called once |
 | Verifier throws | Same as failing: `UNSAFE_OUTPUT` with the cause kept |
-| Verifier ok but a token missing from the skeleton | `UNSAFE_OUTPUT` before verify is trusted |
 | A page string contains the token prefix, and a base64-looking 300-letter `A` run with `/onclick=x()` | Prefix changes; output bytes contain the string unchanged and escaped; E4 bypass input 1 and 2 (see B9e) are only strings |
 | A chunk of 262,145 bytes | `INVALID_INPUT` |
 | Chunk index gap, chunk after `last`, chunk without header, stream ends mid-resource | `INVALID_INPUT` each |
@@ -133,7 +133,7 @@ These claims are **untested**. B9e must include E4's two bypass inputs.
 
 ## Acceptance criteria
 
-All rows pass on Node and Bun. The sink is never touched before verification passes. `pack` never reads a resource twice into memory.
+All rows pass on Node and Bun. The sink is never touched before verification passes. `pack` never holds more than one chunk of a resource in memory.
 
 ## Tests
 
