@@ -103,7 +103,9 @@ export function followFrames(devTools: DevTools, pageSessionId: string): FrameFo
     const setUp = prepare(sessionId, isFrame)
     preparing.push(
       setUp.catch((error) => {
-        if (!goneSession(sessionId, error)) failures.push(error)
+        // A service worker may stop on its own when idle, and Chrome words that in several ways, so
+        // only a frame, which the page's text depends on, fails the read for a setup that failed.
+        if (isFrame && !goneSession(sessionId, error)) failures.push(error)
       }),
     )
   })

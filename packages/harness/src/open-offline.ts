@@ -381,18 +381,23 @@ async function captureFrameTree(
   const frames = new Map<number, SnapshotTree>()
   const children = followed.children()
   for (const child of children.filter(({ parentSessionId }) => parentSessionId === sessionId)) {
+    const owner = await sendToPage<{ backendNodeId: number }>(
+      'DOM.getFrameOwner',
+      { frameId: child.frameId },
+      sessionId,
+    ).catch((error: unknown) => {
+      // Only this answer says that the frame is gone from the page; the page's own loss is not it.
+      if (/Frame with the given id was not found/.test(`${error}`)) return undefined
+      throw error
+    })
+    if (!owner) continue
     try {
-      const owner = await sendToPage<{ backendNodeId: number }>(
-        'DOM.getFrameOwner',
-        { frameId: child.frameId },
-        sessionId,
-      )
       frames.set(
         owner.backendNodeId,
         await captureFrameTree(child.sessionId, followed, events, sendToPage),
       )
     } catch (error) {
-      // A frame that left the page, or went to another process, after it was attached has no text.
+      // A frame that went to another process, or away, after it was attached has no text.
       if (!followed.isGone(child.sessionId) && !isTargetGoneError(error)) throw error
     }
   }
