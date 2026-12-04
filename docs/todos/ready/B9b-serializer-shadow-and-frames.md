@@ -103,6 +103,7 @@ The plan, section 9.2.
 - **`DEFAULT_FRAME_DEPTH` of 8 is a proposal.** The plan lists `limits.frameDepth` without a default.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
+- **Tokens inside nested `srcdoc` (E8).** Tokens at depth 3, 8 and 10 were replaced and loaded with the same tree as the verifier read, in three engines. Escaping the token again at each level changes nothing, because tokens are letters and digits. No change to this todo follows.
 - **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
 
 ## Definition of done
