@@ -219,13 +219,14 @@ export function comparePixels(reference: Pixels, saved: Pixels): PixelScores {
   if (reference.width !== saved.width || reference.height !== saved.height) return { pixels: 0 }
   const count = reference.width * reference.height
   let same = 0
-  for (let pixel = 0; pixel < count; pixel += 1) {
-    let isSame = true
-    for (let channel = 0; channel < 4 && isSame; channel += 1) {
-      const at = pixel * 4 + channel
-      isSame = Math.abs((reference.rgba[at] ?? 0) - (saved.rgba[at] ?? 0)) <= CHANNEL_TOLERANCE
-    }
-    if (isSame) same += 1
-  }
+  for (let pixel = 0; pixel < count; pixel += 1) if (isSamePixel(reference, saved, pixel)) same += 1
   return { pixels: count === 0 ? 1 : same / count }
+}
+
+/** Whether the pixel with this index is the same colour in both images, which have one size. */
+function isSamePixel(reference: Pixels, saved: Pixels, pixel: number): boolean {
+  return [0, 1, 2, 3].every((channel) => {
+    const byte = pixel * 4 + channel
+    return Math.abs((reference.rgba[byte] ?? 0) - (saved.rgba[byte] ?? 0)) <= CHANNEL_TOLERANCE
+  })
 }

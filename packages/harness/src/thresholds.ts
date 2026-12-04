@@ -38,8 +38,17 @@ export const FIXTURE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.999
 /** A real page passes with at most 1% of its pixels differing. */
 export const REAL_PAGE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.99 }
 
-/** Below this share of equal pixels a real page always fails; between this and the threshold, a person looks. */
-export const REAL_PAGE_PIXEL_REVIEW_FLOOR = 0.95
+/** Below this share of equal pixels a real page always fails. */
+const REAL_PAGE_PIXEL_REVIEW_FLOOR = 0.95
+
+/**
+ * What becomes of a real page with this share of equal pixels: it passes at the threshold and above,
+ * fails below the floor, and between the two a person looks at it.
+ */
+export function pixelVerdict({ pixels }: PixelScores): 'pass' | 'review' | 'fail' {
+  if (pixels >= REAL_PAGE_PIXEL_THRESHOLDS.pixels) return 'pass'
+  return pixels >= REAL_PAGE_PIXEL_REVIEW_FLOOR ? 'review' : 'fail'
+}
 
 /** What each score that is below its threshold says, empty when the text passes. */
 export function failedScores<S extends object>(scores: S, thresholds: Thresholds<S>): string[] {

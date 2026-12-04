@@ -1,3 +1,4 @@
+// Tests of the pixel reading: the PNG decoder, the score, and each saved fixture against its page.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -8,12 +9,7 @@ import { FIXTURES_ROOT } from '../src/manifest.ts'
 import { readLivePixels, readSavedPixels } from '../src/pixels.ts'
 import { decodePng, type Pixels } from '../src/png.ts'
 import { startFixtureServer } from '../src/server.ts'
-import {
-  FIXTURE_PIXEL_THRESHOLDS,
-  failedScores,
-  REAL_PAGE_PIXEL_REVIEW_FLOOR,
-  REAL_PAGE_PIXEL_THRESHOLDS,
-} from '../src/thresholds.ts'
+import { FIXTURE_PIXEL_THRESHOLDS, failedScores, pixelVerdict } from '../src/thresholds.ts'
 import { BROWSER_TEST, scratchPages } from './offline-helpers.ts'
 
 const NAMES = ['text', 'shadow', 'frames', 'image', 'font', 'stylesheet']
@@ -75,11 +71,18 @@ test('a PNG is decoded whatever filter its rows use', () => {
     assert.deepEqual(decodePng(encodePng(image, filters)), image, `with filters ${filters}`)
 })
 
-test('a PNG that is not 8-bit RGBA, or not a PNG, is refused', () => {
+test('data that is not a PNG is refused', () => {
   assert.throws(() => decodePng(Buffer.from('not a png')), /not a PNG/)
-  const sixteenBit = Buffer.from(encodePng(plain(2, 2, [1, 2, 3]), [0]))
-  sixteenBit[24] = 16
+})
+
+test('a PNG that is not 8-bit is refused, and so is one that is cut short', () => {
+  // The signature, the length and type of the header chunk, then width and height, then the depth.
+  const BIT_DEPTH_OFFSET = 8 + 8 + 8
+  const png = Buffer.from(encodePng(plain(2, 2, [1, 2, 3]), [0]))
+  const sixteenBit = Buffer.from(png)
+  sixteenBit[BIT_DEPTH_OFFSET] = 16
   assert.throws(() => decodePng(sixteenBit), /not 8-bit/)
+  assert.throws(() => decodePng(png.subarray(0, png.length - 20)), /cut short/)
 })
 
 test('the PNGs of the image fixture are decoded', async () => {
@@ -107,11 +110,16 @@ test('images of different sizes fail and do not crash', () => {
   assert.equal(comparePixels(plain(0, 0, [0, 0, 0]), plain(0, 0, [0, 0, 0])).pixels, 1)
 })
 
-test('the thresholds: fixtures allow a thousandth, real pages a hundredth, and a person looks between', () => {
+test('fixtures allow a thousandth of the pixels to differ', () => {
   assert.deepEqual(failedScores({ pixels: 0.999 }, FIXTURE_PIXEL_THRESHOLDS), [])
   assert.equal(failedScores({ pixels: 0.998 }, FIXTURE_PIXEL_THRESHOLDS).length, 1)
-  assert.deepEqual(failedScores({ pixels: 0.99 }, REAL_PAGE_PIXEL_THRESHOLDS), [])
-  assert.ok(REAL_PAGE_PIXEL_REVIEW_FLOOR < REAL_PAGE_PIXEL_THRESHOLDS.pixels)
+})
+
+test('a real page passes within a hundredth, fails past a twentieth, and is looked at between', () => {
+  assert.equal(pixelVerdict({ pixels: 0.99 }), 'pass')
+  assert.equal(pixelVerdict({ pixels: 0.989 }), 'review')
+  assert.equal(pixelVerdict({ pixels: 0.95 }), 'review')
+  assert.equal(pixelVerdict({ pixels: 0.949 }), 'fail')
 })
 
 for (const name of NAMES) {

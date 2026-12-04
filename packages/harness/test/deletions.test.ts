@@ -24,10 +24,12 @@ import { BROWSER_TEST, savedFramesPage, scratchPages } from './offline-helpers.t
 const { write } = scratchPages()
 const NAMES = ['text', 'shadow', 'frames', 'image', 'font', 'stylesheet']
 
-/** Each way to cut one thing from a saved file: the text of `html` with one match removed. */
+/** Each way to cut one thing from a saved file: `html` with the text of one match removed. */
 function cutsOf(html: string, patterns: RegExp[]): string[] {
   return patterns.flatMap((pattern) =>
-    [...html.matchAll(new RegExp(pattern, 'g'))].map((found) => html.replace(found[0], '')),
+    [...html.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].map(
+      (found) => html.slice(0, found.index) + html.slice(found.index + found[0].length),
+    ),
   )
 }
 
