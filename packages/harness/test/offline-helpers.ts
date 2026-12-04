@@ -204,8 +204,8 @@ export async function assertStillLoading(opening: Promise<unknown>, addresses: R
 }
 
 /** The sizes, in pixels, that the "frames" fixture gives its frames. */
-export const FRAMES_MIDDLE_SIZE = { width: 400, height: 220 }
-export const FRAMES_INNER_SIZE = { width: 320, height: 100 }
+const FRAMES_MIDDLE_SIZE = { width: 400, height: 220 }
+const FRAMES_INNER_SIZE = { width: 320, height: 100 }
 
 /**
  * The saved file of the "frames" fixture: its three texts, each inside the frame the fixture nests
