@@ -146,7 +146,7 @@ function stateOfElement(
  * The state of the page, in the order of the snapshot, as lines of `kind:content`. An option that
  * is not selected holds nothing and has no line. The value of a password, hidden or file field, or
  * of a field that `autocomplete` marks as a payment field or a one-time code, is not state, as it
- * may be a secret.
+ * may be a secret. A field with no `autocomplete` is not recognised as one.
  */
 function stateOf(tree: SnapshotTree, pixels: Pixels): PageState {
   const state: PageState = []

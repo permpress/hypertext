@@ -125,10 +125,10 @@ function paymentForm(filled: boolean, name: string): string {
   const secret = (value: string) => (filled ? ` value="${value}"` : '')
   return `<input autocomplete="name" value="${name}">
 <input type="text" autocomplete="cc-number"${secret('4111111111111111')}>
-<input autocomplete="Section-Pay BILLING cc-csc"${secret('123')}>
+<input autocomplete="Section-Pay BILLING CC-CSC"${secret('123')}>
 <input type="text" autocomplete="one-time-code"${secret('987654')}>
 <textarea autocomplete="cc-name">${filled ? 'Ada Lovelace' : ''}</textarea>
-<select autocomplete="cc-exp-month"><option>01</option><option${filled ? ' selected' : ''}>02</option></select>`
+<select autocomplete="cc-exp-month"><optgroup label="Months"><option>01</option><option${filled ? ' selected' : ''}>02</option></optgroup></select>`
 }
 
 test(
