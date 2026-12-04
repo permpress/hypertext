@@ -1,6 +1,8 @@
 // Scores a saved file against the live page it was saved from: its text, and its images, fonts and
 // style.
+
 import type { PageBox } from './boxes.ts'
+import type { Pixels } from './png.ts'
 import type { PageResources } from './resources.ts'
 
 export interface Scores {
@@ -198,4 +200,32 @@ export function compareBoxes(
     boxes: leafArea === 0 ? 1 : keptArea / leafArea,
     placed: all === 0 ? 1 : placed / all,
   }
+}
+
+export interface PixelScores {
+  /** The share of the reference's pixels that the saved page shows the same, or nearly. */
+  pixels: number
+}
+
+/** The most that a channel of two pixels may differ and still count as the same colour. */
+const CHANNEL_TOLERANCE = 8
+
+/**
+ * Compares two screenshots pixel by pixel. A pixel is the same when no channel differs by more than
+ * `CHANNEL_TOLERANCE`, which leaves out the noise of anti-aliasing. Images of different sizes score 0,
+ * as no pixel stands where the other's does.
+ */
+export function comparePixels(reference: Pixels, saved: Pixels): PixelScores {
+  if (reference.width !== saved.width || reference.height !== saved.height) return { pixels: 0 }
+  const count = reference.width * reference.height
+  let same = 0
+  for (let pixel = 0; pixel < count; pixel += 1) {
+    let isSame = true
+    for (let channel = 0; channel < 4 && isSame; channel += 1) {
+      const at = pixel * 4 + channel
+      isSame = Math.abs((reference.rgba[at] ?? 0) - (saved.rgba[at] ?? 0)) <= CHANNEL_TOLERANCE
+    }
+    if (isSame) same += 1
+  }
+  return { pixels: count === 0 ? 1 : same / count }
 }

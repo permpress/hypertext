@@ -1,7 +1,13 @@
 // Opens a live page for the reference that a saved file is compared with, in a browser that reaches
 // the local servers the caller names and nothing else.
 import type { DevToolsEvent } from './chrome.ts'
-import { type PageReport, type RequestSent, type Snapshot, watchIsolated } from './open-offline.ts'
+import {
+  type PageReport,
+  type ReadOptions,
+  type RequestSent,
+  type Snapshot,
+  watchIsolated,
+} from './open-offline.ts'
 import { shortAddress } from './scan.ts'
 
 /** The parts read here of the events that report how a load went. */
@@ -155,11 +161,9 @@ function isChromesOwnIcon({ url, type }: FailedLoad, pageUrl: string, snapshot: 
   return type === 'Other' && url === new URL('/favicon.ico', pageUrl).href && !namesIcon(snapshot)
 }
 
-export interface LiveOptions {
+export interface LiveOptions extends ReadOptions {
   /** The folder that holds the browser's temporary profile. */
   tempRoot?: string
-  /** Whether `PageReport.resources` is read; it is not if left out. */
-  readResources?: boolean | undefined
 }
 
 /**
@@ -186,7 +190,7 @@ export interface LiveOptions {
 export async function openLivePage(
   url: string,
   localOrigins: readonly string[],
-  { tempRoot, readResources }: LiveOptions = {},
+  { tempRoot, readResources, readPixels }: LiveOptions = {},
 ): Promise<PageReport> {
   const events: DevToolsEvent[] = []
   const listen = (event: DevToolsEvent) => events.push(event)
@@ -195,6 +199,7 @@ export async function openLivePage(
     tempRoot,
     listen,
     readResources,
+    readPixels,
   })
   if (notPassedOn.length > 0)
     throw new Error(`${url} asked for more than the local origins: ${notPassedOn.join(', ')}`)

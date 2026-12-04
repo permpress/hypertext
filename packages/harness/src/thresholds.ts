@@ -1,6 +1,6 @@
 // The lowest score of each measure that a page passes with. The thresholds below are
 // proposals to calibrate against the noise of measured runs.
-import type { BoxScores, ResourceScores, Scores } from './compare.ts'
+import type { BoxScores, PixelScores, ResourceScores, Scores } from './compare.ts'
 
 /** The lowest score that a page passes with, for each measure that a set of scores has. */
 export type Thresholds<S> = Record<keyof S, number>
@@ -31,6 +31,15 @@ export const FIXTURE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 1, placed:
 
 /** 97% of the area of a real page's innermost boxes must be kept; the 90% of all boxes is a proposal. */
 export const REAL_PAGE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 0.97, placed: 0.9 }
+
+/** At most one pixel in a thousand of a fixture may differ. */
+export const FIXTURE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.999 }
+
+/** A real page passes with at most 1% of its pixels differing. */
+export const REAL_PAGE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.99 }
+
+/** Below this share of equal pixels a real page always fails; between this and the threshold, a person looks. */
+export const REAL_PAGE_PIXEL_REVIEW_FLOOR = 0.95
 
 /** What each score that is below its threshold says, empty when the text passes. */
 export function failedScores<S extends object>(scores: S, thresholds: Thresholds<S>): string[] {
