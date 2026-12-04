@@ -49,31 +49,53 @@ jobs:
     # Builds and tests the commit and packs what is to be published. This job runs the
     # repository's dependencies and tests, so it has no identity token to lose.
     if: github.repository == 'permpress/packmein'
-    runs-on: ubuntu-latest
+    # As the code job of ci.yml: the browsers that playwright-core installs need system packages
+    # that its installer knows for 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       any: ${{ steps.plan.outputs.any }}
     steps:
       # The full history lets the script read each version as it was before this push.
-      - uses: actions/checkout@v7.0.1
+      - name: Check out the full history
+        uses: actions/checkout@v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
-      - uses: pnpm/action-setup@v6.1.1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
       # No dependency cache: a poisoned cache must not reach a release.
-      - uses: actions/setup-node@v7.1.0
+      - name: Set up Node, without a dependency cache
+        uses: actions/setup-node@v7.1.0
         with: { node-version-file: .nvmrc, package-manager-cache: false }
-      - uses: oven-sh/setup-bun@v2.2.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2.2.0
         with: { bun-version-file: .bun-version }
       # Decides before anything is built, so a push that releases nothing costs seconds.
-      - id: plan
+      - name: Decide what this push releases
+        id: plan
         env:
           BEFORE: ${{ github.event.before }}
         run: node scripts/release.mjs plan "$RUNNER_TEMP/release"
-      - if: steps.plan.outputs.any == 'true'
+      # `make ci` runs the Firefox and WebKit tests, which need the builds of the pinned
+      # playwright-core, installed as ci.yml does.
+      - name: Install the pinned dependencies
+        if: steps.plan.outputs.any == 'true'
+        run: make install
+      - name: Print the Chrome version
+        if: steps.plan.outputs.any == 'true'
+        run: google-chrome --version
+      - name: Install the Firefox and WebKit builds
+        if: steps.plan.outputs.any == 'true'
+        run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
+        timeout-minutes: 10
+      - name: Run every check and test (make ci)
+        if: steps.plan.outputs.any == 'true'
         run: make ci
       # Packed after the tests, so the tarballs hold what the tests saw.
-      - if: steps.plan.outputs.any == 'true'
+      - name: Pack the tarballs to publish
+        if: steps.plan.outputs.any == 'true'
         run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
-      - if: steps.plan.outputs.any == 'true'
+      - name: Hand the tarballs to the publish job
+        if: steps.plan.outputs.any == 'true'
         uses: actions/upload-artifact@v7.0.2
         with: { name: release, path: "${{ runner.temp }}/release", if-no-files-found: error }
 
