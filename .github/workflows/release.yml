@@ -80,6 +80,9 @@ jobs:
       - name: Install the pinned dependencies
         if: steps.plan.outputs.any == 'true'
         run: make install
+      - name: Print the Chrome version
+        if: steps.plan.outputs.any == 'true'
+        run: google-chrome --version
       - name: Install the Firefox and WebKit builds
         if: steps.plan.outputs.any == 'true'
         run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
