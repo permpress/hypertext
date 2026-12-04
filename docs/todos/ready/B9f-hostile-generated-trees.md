@@ -87,6 +87,7 @@ make ci
 - **Random tests cannot prove absence.** E2 says so; so does this todo. The number of seeds is a cost choice, not a proof.
 - **Time.** E2's full run took about 24 minutes with several tests per seed. The defaults here are a proposal to calibrate.
 - **Generated frames and shadow roots** exercise `serializeFrame` more than the hand cases do, and may expose serializer bugs. A bug found here is fixed in a separate change with its own test.
+- **Generated nesting may be repaired later (E9, recommended, awaiting owner).** The line "A generated tree with nesting HTML cannot express: Rejected" holds while B9a refuses. Under the recommended repair, most generated trees would stay `rejected`, because the recommendation refuses to drop visible text; those that are repaired are checked by the final bytes matching the repaired tree. In E9's own generator the loop converged on all 1,159 defective trees but used the drop fallback on four in five (see the [E9 results](../../research/capture-engine/nesting-repair.md)).
 
 ## Definition of done
 
