@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Releases the publishable packages whose version this push set and the npm registry lacks, so a
 // merge with no new version publishes nothing and a rerun after a partial publish skips the
-// versions that went out. The workflow runs it in two jobs, so that the job that holds the
-// publish identity token never runs the repository's dependencies or tests:
+// versions that went out. The workflow runs it in three jobs, so that the job that holds the
+// publish identity token never runs the repository's dependencies or tests, and the job that packs
+// never runs the tests or their downloads:
 //
-//   node scripts/release.mjs plan <folder>      build job: lists what is to be published and sets
-//                                               the workflow output `any`, before any build
-//   node scripts/release.mjs pack <folder>      build job, after the tests: packs the listed packages
+//   node scripts/release.mjs plan <folder>      test and build jobs: lists what is to be published
+//                                               and sets the workflow output `any`, before any build
+//   node scripts/release.mjs pack <folder>      build job: packs the listed packages
 //   node scripts/release.mjs publish <folder>   publish job: publishes those tarballs
 //
 // `plan` reads BEFORE, the commit the push replaced, from the environment.

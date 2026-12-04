@@ -26,6 +26,17 @@ const NOT_VALUE_TYPES = new Set([
   'image',
 ])
 
+/**
+ * Whether an `autocomplete` value names a payment field (`cc-number`, `cc-csc`, ...) or a one-time
+ * code, which the safety rules remove as a secret. The value is a list of tokens, as in
+ * `section-pay billing cc-number`, in any letter case.
+ */
+const namesSecret = (autocomplete: string | undefined): boolean =>
+  (autocomplete ?? '')
+    .toLowerCase()
+    .split(/\s+/)
+    .some((token) => token === 'one-time-code' || token.startsWith('cc-'))
+
 /** What a snapshot says of one document, with the lookups that the state of its elements needs. */
 type Document = ReturnType<typeof documentsOf>[number]
 
@@ -75,6 +86,15 @@ function textWithin({ document, stringAt }: Document, node: number): string {
     .trim()
 }
 
+/** Whether the node is inside a select whose `autocomplete` names a secret, such as `cc-exp-month`. */
+function isInSecretSelect(page: Document, node: number): boolean {
+  const { nodeName, parentIndex } = page.document.nodes
+  for (let at = parentIndex[node] ?? -1; at >= 0; at = parentIndex[at] ?? -1)
+    if (page.stringAt(nodeName[at] ?? NO_STRING) === 'SELECT')
+      return namesSecret(attributesOf(page, at).get('autocomplete'))
+  return false
+}
+
 /** What the person sees of an option: its label if it has one, and else its text. */
 const optionText = (page: Document, node: number): string =>
   attributesOf(page, node).get('label') || textWithin(page, node)
@@ -100,10 +120,11 @@ function stateOfElement(
   const box = boxes.get(node)
   if (name === 'INPUT' && (type === 'checkbox' || type === 'radio'))
     return { kind: type, content: inputChecked.index.includes(node) ? 'checked' : 'unchecked' }
-  if (name === 'INPUT' && !NOT_VALUE_TYPES.has(type))
+  const holdsSecret = namesSecret(attributes.get('autocomplete'))
+  if (name === 'INPUT' && !NOT_VALUE_TYPES.has(type) && !holdsSecret)
     return { kind: 'value', content: valueIn(inputValue) }
-  if (name === 'TEXTAREA') return { kind: 'value', content: valueIn(textValue) }
-  if (name === 'OPTION')
+  if (name === 'TEXTAREA' && !holdsSecret) return { kind: 'value', content: valueIn(textValue) }
+  if (name === 'OPTION' && !isInSecretSelect(page, node))
     return {
       kind: 'option',
       content: optionSelected.index.includes(node) ? optionText(page, node) : '',
@@ -123,8 +144,9 @@ function stateOfElement(
 
 /**
  * The state of the page, in the order of the snapshot, as lines of `kind:content`. An option that
- * is not selected holds nothing and has no line. The value of a password, hidden or file field is
- * not state, as it may be a secret.
+ * is not selected holds nothing and has no line. The value of a password, hidden or file field, or
+ * of a field that `autocomplete` marks as a payment field or a one-time code, is not state, as it
+ * may be a secret. A field with no `autocomplete` is not recognised as one.
  */
 function stateOf(tree: SnapshotTree, pixels: Pixels): PageState {
   const state: PageState = []
