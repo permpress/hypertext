@@ -80,6 +80,8 @@ jobs:
       - run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
         timeout-minutes: 10
       - run: make test
+        env:
+          PM_DEBUG: '1'
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
   gate:

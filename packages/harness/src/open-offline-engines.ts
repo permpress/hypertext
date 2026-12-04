@@ -219,6 +219,10 @@ export async function checkInEngine(
     const shown = await unlessAborted(deadline, pageReadings(page))
     await browser.close()
     const names = engine === 'firefox' ? await lookedUpNames(logFolder) : []
+    if (process.env.PM_DEBUG && engine === 'firefox') {
+      const files = await readdir(logFolder)
+      console.error('PMDEBUG', files, (await Promise.all(files.map((f) => readFile(join(logFolder, f), 'utf8')))).map((t) => `${t.length}:${t.slice(0, 300)}`))
+    }
     const lookups = names.map((name) => engineFinding('name lookup', `looked up ${name}`))
     const notPassedOn = sinkhole.notPassedOn()
     const connections = notPassedOn.map((to) => engineFinding('sinkhole', `connection to ${to}`))

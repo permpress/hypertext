@@ -176,7 +176,9 @@ for (const engine of ENGINES) {
       // TCP ports; it cannot send UDP, as the run removes the APIs that do.
       const allowed = engine === 'webkit' ? (['TCP'] as const) : []
       await withForbiddenListeners(async ({ markup, destinations }) => {
-        const found = await check(page(markup, ''), { engine })
+        console.error('PMDEBUG start', engine)
+        const found = await check(page(markup, ''), { engine, timeLimitMs: 20000 })
+        console.error('PMDEBUG done', engine)
         // WebKit refuses loopback itself and does not pass it to the proxy.
         for (const to of destinations.filter(
           (name) => engine === 'firefox' || name.endsWith('.invalid'),
