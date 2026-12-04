@@ -9,7 +9,13 @@ import { FIXTURES_ROOT } from '../src/manifest.ts'
 import { readLivePixels, readSavedPixels } from '../src/pixels.ts'
 import { decodePng, type Pixels } from '../src/png.ts'
 import { startFixtureServer } from '../src/server.ts'
-import { FIXTURE_PIXEL_THRESHOLDS, failedScores, pixelVerdict } from '../src/thresholds.ts'
+import {
+  FIXTURE_PIXEL_THRESHOLDS,
+  FIXTURE_PIXEL_TOLERANCE,
+  failedScores,
+  pixelVerdict,
+  REAL_PAGE_PIXEL_TOLERANCE,
+} from '../src/thresholds.ts'
 import { BROWSER_TEST, scratchPages } from './offline-helpers.ts'
 
 const NAMES = ['text', 'shadow', 'frames', 'image', 'font', 'stylesheet']
@@ -31,6 +37,13 @@ function withBlock(image: Pixels, size: number, color: number[]): Pixels {
   return { ...image, rgba }
 }
 
+/** The Paeth predictor, written out again here so that the decoder is not checked against itself. */
+function paethOf(left: number, up: number, upLeft: number): number {
+  const guess = left + up - upLeft
+  const distances = [left, up, upLeft].map((neighbour) => Math.abs(guess - neighbour))
+  return [left, up, upLeft][distances.indexOf(Math.min(...distances))] ?? 0
+}
+
 /** A PNG of 8-bit RGBA rows, each stored with the filter named, as a writer that is not Chrome would. */
 function encodePng({ width, height, rgba }: Pixels, filters: number[]): Buffer {
   const stride = width * 4
@@ -42,8 +55,8 @@ function encodePng({ width, height, rgba }: Pixels, filters: number[]): Buffer {
       const current = rgba[y * stride + at] ?? 0
       const left = at >= 4 ? (rgba[y * stride + at - 4] ?? 0) : 0
       const up = y > 0 ? (rgba[(y - 1) * stride + at] ?? 0) : 0
-      const predicted =
-        filter === 1 ? left : filter === 2 ? up : filter === 3 ? (left + up) >> 1 : 0
+      const upLeft = y > 0 && at >= 4 ? (rgba[(y - 1) * stride + at - 4] ?? 0) : 0
+      const predicted = [0, left, up, (left + up) >> 1, paethOf(left, up, upLeft)][filter] ?? 0
       rows.push((current - predicted) & 0xff)
     }
   }
@@ -67,7 +80,10 @@ function encodePng({ width, height, rgba }: Pixels, filters: number[]): Buffer {
 
 test('a PNG is decoded whatever filter its rows use', () => {
   const image = withBlock(plain(7, 6, [10, 200, 90]), 3, [250, 0, 128])
-  for (const filters of [[0], [1], [2], [3], [0, 1, 2, 3]])
+  // A varied image, so that each predictor guesses differently from the others.
+  for (let at = 0; at < image.rgba.length; at += 1)
+    image.rgba[at] = (image.rgba[at] ?? 0) ^ ((at * 37) & 0x3f)
+  for (const filters of [[0], [1], [2], [3], [4], [0, 1, 2, 3, 4]])
     assert.deepEqual(decodePng(encodePng(image, filters)), image, `with filters ${filters}`)
 })
 
@@ -96,18 +112,20 @@ test('the PNGs of the image fixture are decoded', async () => {
 
 test('equal images score 1, and a recoloured block fails', () => {
   const image = plain(100, 100, [255, 255, 255])
-  assert.deepEqual(comparePixels(image, image), { pixels: 1 })
-  const recoloured = comparePixels(image, withBlock(image, 10, [200, 0, 0]))
+  assert.deepEqual(comparePixels(image, image, 0), { pixels: 1 })
+  const recoloured = comparePixels(image, withBlock(image, 10, [200, 0, 0]), 0)
   assert.equal(recoloured.pixels, 0.99)
   assert.equal(failedScores(recoloured, FIXTURE_PIXEL_THRESHOLDS).length, 1)
-  // Anti-aliasing noise within the tolerance does not count.
-  assert.equal(comparePixels(image, withBlock(image, 10, [250, 250, 250])).pixels, 1)
+  // A change within the tolerance of a real page does not count; a fixture has none.
+  const faint = withBlock(image, 10, [250, 250, 250])
+  assert.equal(comparePixels(image, faint, REAL_PAGE_PIXEL_TOLERANCE).pixels, 1)
+  assert.equal(comparePixels(image, faint, FIXTURE_PIXEL_TOLERANCE).pixels, 0.99)
 })
 
 test('images of different sizes fail and do not crash', () => {
-  const scores = comparePixels(plain(100, 100, [0, 0, 0]), plain(100, 90, [0, 0, 0]))
+  const scores = comparePixels(plain(100, 100, [0, 0, 0]), plain(100, 90, [0, 0, 0]), 0)
   assert.deepEqual(scores, { pixels: 0 })
-  assert.equal(comparePixels(plain(0, 0, [0, 0, 0]), plain(0, 0, [0, 0, 0])).pixels, 1)
+  assert.equal(comparePixels(plain(0, 0, [0, 0, 0]), plain(0, 0, [0, 0, 0]), 0).pixels, 1)
 })
 
 test('fixtures allow a thousandth of the pixels to differ', () => {
@@ -132,12 +150,15 @@ for (const name of NAMES) {
         const url = `${server.origins[0]}/${name}/page.html`
         const live = await readLivePixels(url, server.origins)
         assert.deepEqual([live.width, live.height], [800, 600])
-        const scores = comparePixels(live, await readSavedPixels(savedPath(name)))
+        const scores = comparePixels(
+          live,
+          await readSavedPixels(savedPath(name)),
+          FIXTURE_PIXEL_TOLERANCE,
+        )
         assert.deepEqual(failedScores(scores, FIXTURE_PIXEL_THRESHOLDS), [])
         // The noise of reading one page twice is none, so the fixture threshold is not for noise.
-        assert.deepEqual(comparePixels(live, await readLivePixels(url, server.origins)), {
-          pixels: 1,
-        })
+        const again = await readLivePixels(url, server.origins)
+        assert.deepEqual(again.rgba, live.rgba)
       } finally {
         await server.close()
       }
@@ -152,7 +173,11 @@ test('a recoloured block of a saved file fails', BROWSER_TEST, async () => {
     const html = await readFile(savedPath('text'), 'utf8')
     const recoloured = html.replace('<h1>', '<h1 style="color:#c00">')
     assert.notEqual(recoloured, html)
-    const scores = comparePixels(live, await readSavedPixels(await write(recoloured)))
+    const scores = comparePixels(
+      live,
+      await readSavedPixels(await write(recoloured)),
+      FIXTURE_PIXEL_TOLERANCE,
+    )
     assert.ok(failedScores(scores, FIXTURE_PIXEL_THRESHOLDS).length > 0, `${scores.pixels}`)
   } finally {
     await server.close()

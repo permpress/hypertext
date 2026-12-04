@@ -15,12 +15,15 @@ import {
   FIXTURE_BOX_LIMIT_PX,
   FIXTURE_BOX_THRESHOLDS,
   FIXTURE_PIXEL_THRESHOLDS,
+  FIXTURE_PIXEL_TOLERANCE,
   FIXTURE_RESOURCE_THRESHOLDS,
   FIXTURE_THRESHOLDS,
   failedScores,
 } from '../src/thresholds.ts'
 import { BROWSER_TEST, savedFramesPage, scratchPages } from './offline-helpers.ts'
 
+// Each deletion is read by four browsers, and a fixture has up to six deletions.
+const SLOW_BROWSER_TEST = { ...BROWSER_TEST, timeout: 300_000 }
 const { write } = scratchPages()
 const NAMES = ['text', 'shadow', 'frames', 'image', 'font', 'stylesheet']
 
@@ -70,7 +73,7 @@ async function readLiveMeasures(url: string, origins: readonly string[]) {
 for (const name of NAMES) {
   test(
     `every deletion from the saved file of "${name}" fails a measure`,
-    BROWSER_TEST,
+    SLOW_BROWSER_TEST,
     async () => {
       const server = await startFixtureServer()
       try {
@@ -96,7 +99,10 @@ for (const name of NAMES) {
               compareBoxes(boxes, savedBoxes, FIXTURE_BOX_LIMIT_PX),
               FIXTURE_BOX_THRESHOLDS,
             ),
-            ...failedScores(comparePixels(pixels, savedPixels), FIXTURE_PIXEL_THRESHOLDS),
+            ...failedScores(
+              comparePixels(pixels, savedPixels, FIXTURE_PIXEL_TOLERANCE),
+              FIXTURE_PIXEL_THRESHOLDS,
+            ),
           ]
           assert.ok(
             failed.length > 0,

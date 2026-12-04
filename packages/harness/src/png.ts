@@ -105,8 +105,9 @@ export function decodePng(png: Uint8Array): Pixels {
   const { header, compressed } = readChunks(bytes)
   const { width, height, channels } = header
   if (width * height > MAX_PIXELS) throw new Error('the PNG is larger than a screenshot can be')
-  const raw = inflateSync(compressed)
   const stride = width * channels
+  // The header says how much data there is, so a stream that holds more is not a screenshot.
+  const raw = inflateSync(compressed, { maxOutputLength: height * (stride + 1) })
   if (raw.length !== height * (stride + 1)) throw new Error('the PNG has the wrong amount of data')
   const rgba = new Uint8Array(width * height * 4)
   let above: Uint8Array = new Uint8Array(stride)

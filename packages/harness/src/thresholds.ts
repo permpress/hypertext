@@ -32,6 +32,12 @@ export const FIXTURE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 1, placed:
 /** 97% of the area of a real page's innermost boxes must be kept; the 90% of all boxes is a proposal. */
 export const REAL_PAGE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 0.97, placed: 0.9 }
 
+/** How far, in each channel of 255, a pixel of a fixture may differ: not at all, as reads agree exactly. */
+export const FIXTURE_PIXEL_TOLERANCE = 0
+
+/** A real page may differ by the anti-aliasing of a font or an image that is drawn again. */
+export const REAL_PAGE_PIXEL_TOLERANCE = 8
+
 /** At most one pixel in a thousand of a fixture may differ. */
 export const FIXTURE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.999 }
 
