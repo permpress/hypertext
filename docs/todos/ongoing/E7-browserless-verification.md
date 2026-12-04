@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `E7` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.2 and 9.1 |
 | Depends on | None |
 | ADRs | [0005](../../decisions/0005-verify-saved-files-in-a-browser.md) |
