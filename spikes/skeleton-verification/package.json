@@ -1,0 +1,8 @@
+{
+  "name": "e8-skeleton-verification",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
