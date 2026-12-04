@@ -8,12 +8,14 @@
 // the opening of live pages.
 import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
 import { type FrameFollower, followFrames, isTargetGoneError, WATCHED_DOMAINS } from './frames.ts'
+import { checkInEngine, type PlaywrightEngine } from './open-offline-engines.ts'
+import { fallQuiet, unlessAborted } from './quiet.ts'
 import { type ResourceReads, readResourceBodies } from './resource-reads.ts'
 import {
+  backToFront,
   type Finding,
   type FindingKind,
   findSecrets,
@@ -24,8 +26,6 @@ import {
 } from './scan.ts'
 import { startSinkhole } from './sinkhole.ts'
 
-// After the load event, the run goes on until this long has passed with nothing new.
-const QUIET_MS = 1000
 // A first start of Chrome on a busy machine has taken 17 seconds.
 const TIME_LIMIT_MS = 60_000
 // Requests for these load nothing from outside the file.
@@ -121,6 +121,7 @@ export const BROWSER_SIGNALS = [
   'browser script',
   'browser page',
   'content security policy',
+  'name lookup',
 ] as const
 export type BrowserSignal = (typeof BROWSER_SIGNALS)[number]
 
@@ -238,8 +239,6 @@ async function readLeftOutBodies(
   return { findings, sent: bodies }
 }
 
-const backToFront = (text: string): string => [...text].reverse().join('')
-
 /**
  * Every string the snapshot holds, attributes and the values of inputs included, and the text of
  * each document joined, so that tags in the middle of a word do not hide it. Each joined text is
@@ -275,27 +274,6 @@ function pageFailure(
   )
     return 'the page went away'
   return undefined
-}
-
-/** Settles as `work` does, unless the signal aborts first; then it rejects with the reason. */
-function unlessAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = () => reject(signal.reason)
-    if (signal.aborted) abort()
-    signal.addEventListener('abort', abort, { once: true })
-    // A signal outlives many of these waits, so each takes its listener away again.
-    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
-  })
-}
-
-/** Resolves once the count has stayed the same for the quiet time. */
-async function fallQuiet(count: () => number, signal: AbortSignal): Promise<void> {
-  let before: number
-  do {
-    before = count()
-    // An abort also cancels the timer, and the signal's own reason is the one thrown.
-    await unlessAborted(signal, sleep(QUIET_MS, undefined, { signal }))
-  } while (count() !== before)
 }
 
 export interface PageReport {
@@ -502,7 +480,15 @@ export async function watchPage(
   }
 }
 
+/** The engines a saved file can be opened in. */
+type Engine = 'chromium' | PlaywrightEngine
+
 export interface CheckOptions {
+  /**
+   * The engine to open the file in, Chromium (the installed Google Chrome) if left out. Firefox and
+   * WebKit are the test builds of `playwright-core`, which show less than Chrome: `UNOBSERVED` in `open-offline-engines.ts` lists what a quiet run there did not check.
+   */
+  engine?: Engine
   /** Texts that neither the file nor the browser may hold; none if left out. */
   secrets?: readonly string[]
   /**
@@ -575,11 +561,12 @@ async function checkInChrome(
  * Reports what `scanFile` finds in the saved file at `path`, and what opening it offline in headless
  * Chrome shows: each connection and request it attempts, everything its content security policy
  * blocks, each script Chrome compiles, and each secret in what the page shows or sends. The browser
- * run ends after a quiet second that follows the load event. It does not observe name lookups, and
+ * run ends after a quiet second that follows the load event. In Chrome it does not observe name lookups, and
  * misses what waits for a click, a scroll or a longer delay, so an empty list does not show that a
  * file is inert. Throws when a secret is empty, `path` is not a regular file or cannot be opened,
  * the browser or its page fails, or the page does not load and fall quiet within the time limit. See
- * `withIsolatedChrome` for what that limit covers.
+ * `withIsolatedChrome` for what that limit covers. With `engine: 'firefox'` or `'webkit'` the run
+ * shows less, and sees name lookups in Firefox only; `UNOBSERVED` lists the gaps.
  */
 export async function checkOffline(path: string, options: CheckOptions = {}): Promise<Finding[]> {
   refuseEmptySecret(options.secrets ?? [])
@@ -587,6 +574,10 @@ export async function checkOffline(path: string, options: CheckOptions = {}): Pr
   // Chrome would list a folder, load nothing, and so pass it.
   if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
   // An unreadable file must fail with "could not open", so the browser goes before readFile.
-  const browserFindings = await checkInChrome(file, options)
+  const { engine = 'chromium' } = options
+  const browserFindings =
+    engine === 'chromium'
+      ? await checkInChrome(file, options)
+      : await checkInEngine(engine, file, options)
   return [...scanFile(await readFile(file), options.secrets), ...browserFindings]
 }

@@ -6,7 +6,7 @@ This file holds what every session needs. Detail lives in `docs/agents/`, one fi
 
 ## What this project is
 
-packmein saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from a web page, Node, Bun, Cloudflare Workers or the command line, and later from a browser extension. The engine is at its start: `packages/core` holds only the error types, and nothing saves a page yet. `packages/harness` is private test tooling: it serves fixture pages on two origins, scans saved files, opens saved files offline and fixture pages live in Google Chrome, reads the text that Chrome shows of either, frames of other origins included, and scores a saved file's text, images, fonts, style and boxes against a live page's.
+packmein saves a web page, as rendered, into a single HTML file for offline reading. It is for people who use it from a web page, Node, Bun, Cloudflare Workers or the command line, and later from a browser extension. The engine is at its start: `packages/core` holds only the error types, and nothing saves a page yet. `packages/harness` is private test tooling: it serves fixture pages on two origins, scans saved files, opens saved files offline (in Firefox and WebKit as well) and fixture pages live in Google Chrome, reads the text that Chrome shows of either, frames of other origins included, and scores a saved file's text, images, fonts, style and boxes against a live page's.
 
 Decisions are recorded as ADRs (architecture decision records) in `docs/decisions/`. Do not assume a decision that is not written there.
 

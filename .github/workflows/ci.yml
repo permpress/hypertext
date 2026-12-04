@@ -73,6 +73,9 @@ jobs:
       # The offline tests use the runner's own Chrome, whose version changes with the image. The
       # printed version shows whether a changed result came with a new Chrome.
       - run: google-chrome --version
+      # Firefox and WebKit are the builds that the pinned playwright-core installs, so their versions
+      # change only with that dependency. Chrome comes with the runner.
+      - run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
       - run: make test
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
