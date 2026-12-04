@@ -160,11 +160,14 @@ test('the check fails at once when the browser dies before the load', BROWSER_TE
 function standInBrowser(
   react: (method: string, emit: (event: DevToolsEvent) => void) => boolean,
 ): DevTools {
-  let emit: (event: DevToolsEvent) => void = () => {}
+  const listeners: ((event: DevToolsEvent) => void)[] = []
+  const emit = (event: DevToolsEvent) => {
+    for (const listener of listeners) listener(event)
+  }
   return {
     closed: new AbortController().signal,
     listen: (listener) => {
-      emit = listener
+      listeners.push(listener)
     },
     send<Result>(method: string) {
       const isAnswered = react(method, (event) => emit(event))
@@ -271,9 +274,12 @@ function browserWithBody(
     if (method === 'Page.navigate') setImmediate(() => emit(LOADED))
     return true
   })
-  let emitNow: (event: DevToolsEvent) => void = () => {}
+  const heard: ((event: DevToolsEvent) => void)[] = []
+  const emitNow = (event: DevToolsEvent) => {
+    for (const listener of heard) listener(event)
+  }
   const listen: DevTools['listen'] = (listener) => {
-    emitNow = listener
+    heard.push(listener)
     devTools.listen(listener)
   }
   const send = <Result>(method: string) =>

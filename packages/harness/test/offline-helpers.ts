@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createSocket } from 'node:dgram'
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Duplex } from 'node:stream'
 import { after, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
@@ -18,6 +20,7 @@ import {
 } from '../src/open-offline.ts'
 import { frame, htmlDocument, PLANTED_SECRET } from '../src/planted.ts'
 import type { Finding } from '../src/scan.ts'
+import { type FixtureServer, startFixtureServer } from '../src/server.ts'
 
 /**
  * For a test that starts Chrome. Node runs it; Bun, which runs one file after another, skips it, and
@@ -145,4 +148,74 @@ peer.createOffer().then((offer) => peer.setLocalDescription(offer))
     web.close()
     datagrams.close()
   }
+}
+
+/** Runs `use` with a server whose one fixture holds a page with this body and head. */
+export async function serving(
+  {
+    body,
+    head = '',
+    files = {},
+  }: { body: string; head?: string | undefined; files?: Record<string, string> },
+  use: (server: FixtureServer, url: string) => Promise<void>,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'packmein-open-live-test-'))
+  try {
+    await mkdir(join(root, 'scratch'))
+    await writeFile(join(root, 'scratch', 'page.html'), htmlDocument(body, head))
+    for (const [name, text] of Object.entries(files))
+      await writeFile(join(root, 'scratch', name), text)
+    const server = await startFixtureServer(root)
+    try {
+      await use(server, `${server.origins[0]}/scratch/page.html`)
+    } finally {
+      await server.close()
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+/** Runs `use` with the origin of a server that never answers, or never ends what it answers. */
+export async function stalling(use: (origin: string) => Promise<void>) {
+  const server = createHttpServer((request, response) => {
+    if (request.url === '/body') response.writeHead(200).write('a part')
+  })
+  // A WebSocket's request to upgrade gets no answer either.
+  const upgrading: Duplex[] = []
+  server.on('upgrade', (_, socket) => upgrading.push(socket))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  try {
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  } finally {
+    for (const socket of upgrading) socket.destroy()
+    server.closeAllConnections()
+    server.close()
+  }
+}
+
+/** Expects opening to fail and to name each address as one it was still loading. */
+export async function assertStillLoading(opening: Promise<unknown>, addresses: RegExp[]) {
+  await assert.rejects(opening, (error: Error) => {
+    assert.match(error.message, /was still loading/)
+    for (const address of addresses) assert.match(error.message, address)
+    return true
+  })
+}
+
+/**
+ * The saved file of the "frames" fixture: its three texts, each inside the frame the fixture nests
+ * it in. A part left out takes with it every frame inside it.
+ */
+export function savedFramesPage({ middle = true, inner = true } = {}): string {
+  // The frames carry titles and the page a language, which the lint of the fixture files asks for.
+  const titled = (document: string) => frame(document).replace('<iframe ', '<iframe title="Frame" ')
+  const innerFrame = titled(page('<p>Inner frame back on the first origin.</p>'))
+  const middleFrame = titled(
+    page(`<p>Middle frame on the second origin.</p>${inner ? innerFrame : ''}`),
+  )
+  return page(`<p>Outer page on the first origin.</p>${middle ? middleFrame : ''}`).replace(
+    '<html>',
+    '<html lang="en">',
+  )
 }

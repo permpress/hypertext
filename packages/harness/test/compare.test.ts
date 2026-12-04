@@ -9,14 +9,16 @@ import { checkOffline } from '../src/open-offline.ts'
 import { readLiveText, readSavedText } from '../src/reference.ts'
 import { startFixtureServer } from '../src/server.ts'
 import { FIXTURE_THRESHOLDS, failedScores, REAL_PAGE_THRESHOLDS } from '../src/thresholds.ts'
-import { BROWSER_TEST } from './offline-helpers.ts'
+import { BROWSER_TEST, savedFramesPage } from './offline-helpers.ts'
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // The fixtures with a hand-written saved file: the others need an embedded resource or a frame.
 // The saved file of "shadow" is the flattened form of its page, each text once in reading order; the
 // scan refuses comments, so the file cannot say so itself.
-const SAVED_FIXTURES = ['text', 'shadow']
+const SAVED_FIXTURES = ['text', 'shadow', 'frames']
+// Of these, the ones whose text blocks can each be deleted from the file without a frame.
+const BLOCK_FIXTURES = ['text', 'shadow']
 
 test('equal texts score 1 on every measure', () => {
   assert.deepEqual(compare(['a b', 'c'], ['a', 'b c']), { kept: 1, noExtra: 1, order: 1 })
@@ -94,7 +96,9 @@ for (const name of SAVED_FIXTURES) {
       assert.deepEqual(failedScores(scores, FIXTURE_THRESHOLDS), [])
     },
   )
+}
 
+for (const name of BLOCK_FIXTURES) {
   test(`deleting each text block of "${name}" fails a score`, BROWSER_TEST, async () => {
     const { routes } = await loadManifest(name)
     const html = await savedHtml(name)
@@ -134,6 +138,18 @@ test(
 test('a long common start and end leave the order exact', () => {
   const words = Array.from({ length: 6 }, (_, at) => `w${at}`)
   assert.equal(compare([words.join(' ')], ['w0 w1 w3 w2 w4 w5']).order, 5 / 6)
+})
+
+test('the saved file of "frames" is the one the tests build', async () => {
+  const committed = await savedHtml('frames')
+  assert.equal(committed, `${savedFramesPage()}\n`)
+})
+
+test('deleting each frame of the saved file of "frames" fails a score', BROWSER_TEST, async () => {
+  for (const without of [{ middle: false }, { inner: false }]) {
+    const scores = await scoresOfSavedHtml('frames', savedFramesPage(without))
+    assert.ok(scores.kept < 1, `deleting ${JSON.stringify(without)} went unnoticed`)
+  }
 })
 
 test('text that is present but hidden counts as lost', BROWSER_TEST, async () => {

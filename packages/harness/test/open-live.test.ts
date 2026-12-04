@@ -1,36 +1,19 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { type AddressInfo, createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Duplex } from 'node:stream'
 import { test } from 'node:test'
 import { fillOrigins, loadFixtures } from '../src/manifest.ts'
 import { openLivePage } from '../src/open-live.ts'
 import { htmlDocument } from '../src/planted.ts'
-import { type FixtureServer, startFixtureServer } from '../src/server.ts'
-import { BROWSER_TEST, leavesNothingBehind, withForbiddenListeners } from './offline-helpers.ts'
-
-/** Runs `use` with a server whose one fixture holds a page with this body and head. */
-async function serving(
-  { body, head = '' }: { body: string; head?: string | undefined },
-  use: (server: FixtureServer, url: string) => Promise<void>,
-) {
-  const root = await mkdtemp(join(tmpdir(), 'packmein-open-live-test-'))
-  try {
-    await mkdir(join(root, 'scratch'))
-    await writeFile(join(root, 'scratch', 'page.html'), htmlDocument(body, head))
-    const server = await startFixtureServer(root)
-    try {
-      await use(server, `${server.origins[0]}/scratch/page.html`)
-    } finally {
-      await server.close()
-    }
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-}
+import { startFixtureServer } from '../src/server.ts'
+import {
+  assertStillLoading,
+  BROWSER_TEST,
+  leavesNothingBehind,
+  serving,
+  stalling,
+  withForbiddenListeners,
+} from './offline-helpers.ts'
 
 test('each live fixture loads its resources from the two origins', BROWSER_TEST, async () => {
   const server = await startFixtureServer()
@@ -38,13 +21,12 @@ test('each live fixture loads its resources from the two origins', BROWSER_TEST,
     for (const { name, entry, routes } of await loadFixtures()) {
       const url = `${server.origins[0]}/${name}/${entry}`
       const { shown, sent } = await openLivePage(url, server.origins)
-      // The other texts of a manifest may sit in frames, which this report does not hold.
-      const [first] = routes.chrome.text
-      assert.ok(first, `${name} names no text`)
-      assert.ok(
-        shown.some(({ text }) => text.includes(first)),
-        `${name} lacks "${first}"`,
-      )
+      assert.ok(routes.chrome.text.length > 0, `${name} names no text`)
+      for (const text of routes.chrome.text)
+        assert.ok(
+          shown.some((reading) => reading.text.includes(text)),
+          `${name} lacks "${text}"`,
+        )
       for (const resource of routes.chrome.resources) {
         const address = fillOrigins(resource, server.origins)
         assert.ok(
@@ -61,9 +43,10 @@ test('each live fixture loads its resources from the two origins', BROWSER_TEST,
   }
 })
 
-test('a live page cannot reach past the local origins', BROWSER_TEST, async () => {
+/** Expects opening to fail for each attempt to reach past the local origins, made by `markup`. */
+async function assertCannotReach(pageWith: (markup: string) => Parameters<typeof serving>[0]) {
   await withForbiddenListeners(async ({ markup, destinations }) => {
-    await serving({ body: markup }, async (server, url) => {
+    await serving(pageWith(markup), async (server, url) => {
       await leavesNothingBehind(async (tempRoot) => {
         await assert.rejects(openLivePage(url, server.origins, { tempRoot }), (error: Error) => {
           assert.match(error.message, /asked for more than the local origins/)
@@ -73,6 +56,10 @@ test('a live page cannot reach past the local origins', BROWSER_TEST, async () =
       })
     })
   })
+}
+
+test('a live page cannot reach past the local origins', BROWSER_TEST, async () => {
+  await assertCannotReach((markup) => ({ body: markup }))
 })
 
 const NAVIGATES_LATER = `<script>
@@ -138,33 +125,6 @@ test('a live page whose load fails without a status fails', BROWSER_TEST, async 
   })
 })
 
-/** Runs `use` with the origin of a server that never answers, or never ends what it answers. */
-async function stalling(use: (origin: string) => Promise<void>) {
-  const server = createHttpServer((request, response) => {
-    if (request.url === '/body') response.writeHead(200).write('a part')
-  })
-  // A WebSocket's request to upgrade gets no answer either.
-  const upgrading: Duplex[] = []
-  server.on('upgrade', (_, socket) => upgrading.push(socket))
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  try {
-    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
-  } finally {
-    for (const socket of upgrading) socket.destroy()
-    server.closeAllConnections()
-    server.close()
-  }
-}
-
-/** Expects opening to fail and to name each address as one it was still loading. */
-async function assertStillLoading(opening: Promise<unknown>, addresses: RegExp[]) {
-  await assert.rejects(opening, (error: Error) => {
-    assert.match(error.message, /was still loading/)
-    for (const address of addresses) assert.match(error.message, address)
-    return true
-  })
-}
-
 // One page holds every case, so that one browser shows them all.
 test('a live page that still loads something fails', BROWSER_TEST, async () => {
   await stalling(async (origin) => {
@@ -219,3 +179,118 @@ test('a live page with a form asks for nothing of its own', BROWSER_TEST, async 
     await assert.doesNotReject(openLivePage(url, server.origins))
   })
 })
+
+// A 1 by 1 pixel image.
+const GIF = Buffer.from('R0lGODlhAQABAAAAACw=', 'base64')
+
+const OTHER_ORIGIN_FRAME = '<iframe src="{{ORIGIN_B}}/scratch/inside.html"></iframe>'
+
+test(
+  'a live page whose frame on the other origin gets an error status fails',
+  BROWSER_TEST,
+  async () => {
+    const files = { 'inside.html': htmlDocument('<img src="missing.png">') }
+    await serving({ body: OTHER_ORIGIN_FRAME, files }, async (server, url) => {
+      await assert.rejects(openLivePage(url, server.origins), /got 404 for .*missing\.png/)
+    })
+    const lost = '<iframe src="{{ORIGIN_B}}/scratch/nothing.html"></iframe>'
+    await serving({ body: lost }, async (server, url) => {
+      await assert.rejects(openLivePage(url, server.origins), /got 404 for .*nothing\.html/)
+    })
+  },
+)
+
+test(
+  'a live page whose frame on the other origin still loads something fails',
+  BROWSER_TEST,
+  async () => {
+    await stalling(async (origin) => {
+      const script = `<script>
+fetch('${origin}/never', { mode: 'no-cors' })
+fetch('${origin}/body', { mode: 'no-cors' })
+</script>`
+      const files = { 'inside.html': htmlDocument(script) }
+      await serving({ body: OTHER_ORIGIN_FRAME, files }, async (server, url) => {
+        const opening = openLivePage(url, [...server.origins, origin])
+        await assertStillLoading(opening, [/\/never/, /\/body/])
+      })
+    })
+  },
+)
+
+test('a frame on the other origin cannot reach past the local origins', BROWSER_TEST, async () => {
+  await assertCannotReach((markup) => ({
+    body: OTHER_ORIGIN_FRAME,
+    files: { 'inside.html': htmlDocument(markup) },
+  }))
+})
+
+const REGISTER = (script: string) =>
+  `<script>navigator.serviceWorker.register('${script}')</script>`
+
+test('a live page whose service worker fails fails', BROWSER_TEST, async () => {
+  const cases = [
+    {
+      name: 'its script is missing',
+      body: REGISTER('missing-worker.js'),
+      error: /got 404 for .*missing-worker\.js/,
+    },
+    {
+      name: 'it imports a missing script',
+      body: REGISTER('imports.js'),
+      files: { 'imports.js': "importScripts('nothing.js')" },
+      error: /got .*nothing\.js.* failed to load/,
+    },
+    {
+      name: 'it loads a missing file',
+      body: REGISTER('loads.js'),
+      files: { 'loads.js': "fetch('/scratch/nothing.txt')" },
+      error: /got 404 for .*nothing\.txt/,
+    },
+  ]
+  for (const { name, body, files, error } of cases)
+    await serving({ body, files: files ?? {} }, async (server, url) => {
+      await assert.rejects(openLivePage(url, server.origins), error, name)
+    })
+})
+
+test(
+  'a live page with a service worker that loads nothing but itself opens',
+  BROWSER_TEST,
+  async () => {
+    const files = { 'quiet.js': '1' }
+    await serving({ body: REGISTER('quiet.js'), files }, async (server, url) => {
+      await assert.doesNotReject(openLivePage(url, server.origins))
+    })
+  },
+)
+
+test('a live page whose worklet fails to load fails', BROWSER_TEST, async () => {
+  const body = "<script>CSS.paintWorklet.addModule('missing-worklet.js')</script>"
+  await serving({ body }, async (server, url) => {
+    await assert.rejects(openLivePage(url, server.origins), /got 404 for .*missing-worklet\.js/)
+  })
+})
+
+test(
+  'a frame on the other origin does not end the wait for the page to load',
+  BROWSER_TEST,
+  async () => {
+    // The frame is loaded long before this image, whose server answers late.
+    const slow = createHttpServer((_, response) => {
+      setTimeout(() => response.writeHead(200, { 'content-type': 'image/gif' }).end(GIF), 2500)
+    })
+    await new Promise<void>((done) => slow.listen(0, '127.0.0.1', done))
+    const origin = `http://127.0.0.1:${(slow.address() as AddressInfo).port}`
+    try {
+      const body = `${OTHER_ORIGIN_FRAME}<img src="${origin}/slow.gif" alt="">`
+      const files = { 'inside.html': htmlDocument('<p>Inside</p>') }
+      await serving({ body, files }, async (server, url) => {
+        await assert.doesNotReject(openLivePage(url, [...server.origins, origin]))
+      })
+    } finally {
+      slow.closeAllConnections()
+      slow.close()
+    }
+  },
+)

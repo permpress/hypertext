@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadFixtures } from '../src/manifest.ts'
 import { htmlDocument } from '../src/planted.ts'
-import { readLiveText, readSavedText } from '../src/reference.ts'
+import { readLiveText, readSavedText, visibleText } from '../src/reference.ts'
 import { startFixtureServer } from '../src/server.ts'
-import { BROWSER_TEST } from './offline-helpers.ts'
+import { BROWSER_TEST, serving } from './offline-helpers.ts'
 
 /** Serves one page made of this body and head, and reads its text live and from a saved copy. */
 async function readBoth(body: string, head = ''): Promise<{ live: string[]; saved: string[] }> {
@@ -34,11 +34,10 @@ async function textOf(body: string, head?: string): Promise<string[]> {
   return live
 }
 
-test('each fixture without frames reads as its manifest says', BROWSER_TEST, async () => {
+test('each fixture reads as its manifest says', BROWSER_TEST, async () => {
   const server = await startFixtureServer()
   try {
     for (const { name, entry, routes } of await loadFixtures()) {
-      if (name === 'frames') continue
       const live = await readLiveText(`${server.origins[0]}/${name}/${entry}`, server.origins)
       assert.deepEqual(live, routes.chrome.text, name)
     }
@@ -92,8 +91,60 @@ test(
   },
 )
 
-test('a page with a frame fails until frames are read', BROWSER_TEST, async () => {
-  await assert.rejects(readBoth('<iframe srcdoc="<p>Inside</p>"></iframe>'), /has a frame/)
+test('the text of a frame stands where its element does', BROWSER_TEST, async () => {
+  const shown = await textOf(`<p>Before</p><iframe srcdoc="<p>Inside</p>"></iframe><p>After</p>`)
+  assert.deepEqual(shown, ['Before', 'Inside', 'After'])
+})
+
+test('a frame that is hidden shows no text', BROWSER_TEST, async () => {
+  const shown = await textOf(`<p>Shown</p>
+    <iframe srcdoc="<p>Display none</p>" style="display:none"></iframe>
+    <iframe srcdoc="<p>Visibility hidden</p>" style="visibility:hidden"></iframe>
+    <iframe srcdoc="<p>Opacity zero</p>" style="opacity:0"></iframe>`)
+  assert.deepEqual(shown, ['Shown'])
+})
+
+const OTHER_ORIGIN_FRAME = '<p>Outer</p><iframe src="{{ORIGIN_B}}/scratch/inside.html"></iframe>'
+
+test('a frame that goes to another page is read as it ends', BROWSER_TEST, async () => {
+  const files = {
+    'inside.html': htmlDocument(
+      `<p>First</p><script>setTimeout(() => location.href = '{{ORIGIN_A}}/scratch/second.html', 300)</script>`,
+    ),
+    'second.html': htmlDocument('<p>Second</p>'),
+  }
+  await serving({ body: OTHER_ORIGIN_FRAME, files }, async (server, url) => {
+    assert.deepEqual(await readLiveText(url, server.origins), ['Outer', 'Second'])
+  })
+})
+
+test('a frame that the page removes is left out', BROWSER_TEST, async () => {
+  const body = `${OTHER_ORIGIN_FRAME}<script>onload = () => setTimeout(() => document.querySelector('iframe').remove(), 300)</script>`
+  const files = { 'inside.html': htmlDocument('<p>Inside</p>') }
+  await serving({ body, files }, async (server, url) => {
+    assert.deepEqual(await readLiveText(url, server.origins), ['Outer'])
+  })
+})
+
+test('a frame that is shown and has no page read fails', () => {
+  const snapshot = {
+    strings: ['IFRAME', 'visible', '1', 'visible'],
+    documents: [
+      {
+        nodes: {
+          nodeType: [1],
+          nodeName: [0],
+          nodeValue: [-1],
+          backendNodeId: [7],
+          contentDocumentIndex: { index: [], value: [] },
+          parentIndex: [-1],
+          attributes: [[]],
+        },
+        layout: { nodeIndex: [0], styles: [[1, 2, 3]], text: [-1] },
+      },
+    ],
+  }
+  assert.throws(() => visibleText({ snapshot, frames: new Map() }), /iframe that was not read/)
 })
 
 test(

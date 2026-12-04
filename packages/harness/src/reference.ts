@@ -4,10 +4,18 @@ import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type LiveOptions, openLivePage } from './open-live.ts'
-import { type Snapshot, TEXT_NODE, watchIsolated } from './open-offline.ts'
+import {
+  type SnapshotDocument,
+  type SnapshotTree,
+  TEXT_NODE,
+  watchIsolated,
+} from './open-offline.ts'
 
-// Elements whose pages the snapshot lists as documents of their own, or leaves out.
+// Elements that may hold a page of their own.
 const FRAME_ELEMENTS = new Set(['IFRAME', 'FRAME', 'OBJECT', 'EMBED'])
+// An object or an embed may hold no page, such as a plugin or an image, so a missing page there is no
+// text. A missing page in any other frame element is a frame that was not read, which must fail.
+const MAY_HOLD_NO_PAGE = new Set(['OBJECT', 'EMBED'])
 
 interface BoxStyles {
   visibility: string
@@ -22,7 +30,14 @@ const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const hidesContent = ({ opacity, contentVisibility }: BoxStyles): boolean =>
   opacity === '0' || contentVisibility === 'hidden'
 
-const frameError = () => new Error('the page has a frame, which is not read yet')
+/** The index of the document that the node holds, for a frame in the same process. */
+function documentHeldBy(
+  node: number,
+  { index, value }: SnapshotDocument['nodes']['contentDocumentIndex'],
+) {
+  const at = index.indexOf(node)
+  return at < 0 ? undefined : value[at]
+}
 
 /**
  * The text that the page shows, one entry for each text node, in the order of the snapshot, which
@@ -33,14 +48,15 @@ const frameError = () => new Error('the page has a frame, which is not read yet'
  * the markers of lists and the content of `::before` and `::after`, which are no text nodes; and
  * the values of form fields.
  *
- * Throws when the page has a frame, as the text of frames is not read yet.
+ * The text of a frame stands where its element does, and is shown as the element is. Throws when a
+ * frame that is shown has no page that was read.
  */
-export function visibleText({ documents, strings }: Snapshot): string[] {
-  const stringAt = (index = -1) => strings[index] ?? ''
-  const [document, ...others] = documents
-  if (!document || others.length > 0) throw frameError()
+export function visibleText(tree: SnapshotTree, documentIndex = 0): string[] {
+  const { snapshot, frames } = tree
+  const stringAt = (index = -1) => snapshot.strings[index] ?? ''
+  const document = snapshot.documents[documentIndex]
+  if (!document) throw new Error(`the snapshot has no document ${documentIndex}`)
   const { nodes, layout } = document
-  if (nodes.nodeName.some((name) => FRAME_ELEMENTS.has(stringAt(name)))) throw frameError()
 
   // A node with no box has no entry, and so is not shown.
   const stylesOfNode = new Map<number, BoxStyles>()
@@ -61,11 +77,24 @@ export function visibleText({ documents, strings }: Snapshot): string[] {
     const styles = stylesOfNode.get(node)
     return styles?.visibility === 'visible' && !hidesContent(styles) && !hasHidingAround(node)
   }
+  const textOfFrame = (node: number): string[] => {
+    const innerDocumentIndex = documentHeldBy(node, nodes.contentDocumentIndex)
+    if (innerDocumentIndex !== undefined) return visibleText(tree, innerDocumentIndex)
+    // No node has the id -1, so a node without an id finds no frame.
+    const otherProcessTree = frames.get(nodes.backendNodeId[node] ?? -1)
+    if (otherProcessTree) return visibleText(otherProcessTree)
+    const name = stringAt(nodes.nodeName[node])
+    if (MAY_HOLD_NO_PAGE.has(name)) return []
+    throw new Error(`the page has a ${name.toLowerCase()} that was not read`)
+  }
+
   const lines: string[] = []
   for (const [node, type] of nodes.nodeType.entries()) {
-    if (type !== TEXT_NODE || !isShown(node)) continue
-    const line = collapse(stringAt(nodes.nodeValue[node]))
-    if (line !== '') lines.push(line)
+    if (!isShown(node)) continue
+    if (type === TEXT_NODE) {
+      const line = collapse(stringAt(nodes.nodeValue[node]))
+      if (line !== '') lines.push(line)
+    } else if (FRAME_ELEMENTS.has(stringAt(nodes.nodeName[node]))) lines.push(...textOfFrame(node))
   }
   return lines
 }
@@ -79,7 +108,7 @@ export async function readLiveText(
   localOrigins: readonly string[],
   options: LiveOptions = {},
 ): Promise<string[]> {
-  return visibleText((await openLivePage(url, localOrigins, options)).snapshot)
+  return visibleText((await openLivePage(url, localOrigins, options)).tree)
 }
 
 /**
@@ -94,5 +123,5 @@ export async function readSavedText(
   const file = resolve(path)
   if (!(await stat(file)).isFile()) throw new Error(`${path} is not a regular file`)
   const { page } = await watchIsolated(pathToFileURL(file).href, { tempRoot })
-  return visibleText(page.snapshot)
+  return visibleText(page.tree)
 }
