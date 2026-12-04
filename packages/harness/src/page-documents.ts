@@ -6,7 +6,7 @@ import { type SnapshotDocument, type SnapshotTree, STYLE_AT } from './open-offli
 export const NO_STRING = -1
 
 /** What a laid-out node takes on the page, in pixels from the corner of its document. */
-export interface Box {
+interface Box {
   x: number
   y: number
   width: number

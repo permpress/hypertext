@@ -26,7 +26,7 @@ const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
  * included. A box is shown when its `visibility` is visible; one that nothing is drawn in, such as
  * a box without width or height, is left out.
  */
-export function boxesOf(tree: SnapshotTree): PageBox[] {
+function boxesOf(tree: SnapshotTree): PageBox[] {
   const boxes: PageBox[] = []
   for (const { document, stringAt, boxes: boxesByNode } of documentsOf(tree)) {
     const { nodes, layout } = document
