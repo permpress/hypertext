@@ -1,0 +1,115 @@
+# B9b: Serialize shadow roots and nested frames
+
+| Field | Value |
+|---|---|
+| ID | `B9b` |
+| Status | `ready` |
+| Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7 and 9.2 (row 9) |
+| Depends on | B9a |
+| ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
+| Branch | `feat/b9b-serializer-shadow-and-frames` |
+| PR title | `feat(core): serialize open shadow roots and sandboxed srcdoc frames` |
+| Size | M (planned 250 to 350 lines, tests included) |
+| PR | — |
+
+## Goal
+
+Extend `serializeFrame` so a host with a shadow root is written as a declarative open shadow root, and an `iframe` with a captured child frame is written as a sandboxed `srcdoc` frame, with the child's own tree nested in the parent's tree.
+
+## Context
+
+- [E1 result](../../research/capture-engine/offline-output.md): `srcdoc` frames with `sandbox=""` and their own policy render in Chromium, Firefox and WebKit; bare fragment links inside such frames break (`#t` loads the parent file in WebKit), so they become `about:srcdoc#id` (plan 5.7). `@font-face` inside shadow roots fails everywhere; moving it out is part of the style work, not this todo.
+- [E2 result](../../research/capture-engine/hostile-round-trip.md): "Serializer rules" rows for `srcdoc`, `shadowrootmode` and nested frames. An exact tree match must include each `srcdoc`, and a closed declarative shadow root is never written.
+- [B9a](B9a-serializer-documents.md): the scaffold, the tree types and the rules this todo extends.
+
+## Scope
+
+**In scope:** `ShadowOp` handling; `childFrame` handling with a depth limit; fragment link rewriting inside frames; the loss for an unreadable frame.
+
+**Out of scope:** capturing frames or opening closed roots (hosts do that: [B10](B10-page-walker-and-bundle.md) defines the hooks); moving `@font-face` rules out of shadow trees (row 11); slotting and `slot` assignment checks beyond writing the attributes.
+
+## Target files
+
+| File | Change |
+|---|---|
+| `packages/core/src/serialize.ts` | `SerializeContext` gains `frames` and `depth`; shadow and frame writing |
+| `packages/core/src/frames.ts` | (new) `frameOps` grouping helper, if `serialize.ts` would pass 400 lines |
+| `packages/core/test/serialize-shadow.test.ts`, `serialize-frames.test.ts` | (new) |
+
+## Output rules
+
+```ts
+// added to SerializeContext
+frames: ReadonlyMap<FrameId, { frame: FrameRecord; ops: readonly NodeOp[] }>
+frameDepth: number   // from CaptureOptions.limits.frameDepth, DEFAULT_FRAME_DEPTH (8) if unset
+```
+
+- **Shadow root.** The host's element is written with, as its first child, `<template shadowrootmode="open">` holding the shadow children, then the light children. The tree gives the host a `template` child element with attribute `shadowrootmode="open"` and `content` holding the shadow children. `ShadowOp.mode: 'closed'` is written as `open`. A shadow root on an element that cannot host one (the parser attaches shadow roots only to custom elements and to `article aside blockquote body div footer h1 h2 h3 h4 h5 h6 header main nav p section span`) is dropped with `element-dropped`; its children are not written.
+- **Frame.** An `iframe` with `childFrame` is written as `<iframe sandbox="" srcdoc="…">` where the value is the child's own `html`, escaped as an attribute value. The tree element carries both the `srcdoc` attribute and `srcdoc`: the child's `TreeDocument`. Kept attributes: `id`, `class`, `title`, `name`, `width`, `height`. Everything else is dropped, including `src`, `srcdoc`, `sandbox`, `allow`, `allowfullscreen`, `csp`, `credentialless`, `referrerpolicy` and `loading`. An `iframe` has no children.
+- **Unreadable frame.** `childFrame` set but no entry in `frames`, or no `childFrame` and the page's `iframe` had one: write the `iframe` with an empty `srcdoc` document and report `frame-unreadable`.
+- **Depth.** A frame deeper than `frameDepth` is written as an unreadable frame, with `frame-unreadable` and the depth in the detail.
+- **Fragment links in frames.** In a frame at depth 1 or more, `href="#id"` becomes `href="about:srcdoc#id"`. At depth 0 it stays as written. `ResourceUse` tokens from child frames join the parent's `uses`, and the one counter in the context keeps tokens unique.
+- Each child document gets the same scaffold as the top one, including its own policy and prefetch tags (E1: both the parent and the child carry them).
+
+## Steps
+
+- [ ] Add `frames`, `frameDepth` and `DEFAULT_FRAME_DEPTH` to the context; export the constant from `index.ts`.
+- [ ] Write shadow handling, then frame handling, with one function each.
+- [ ] Rewrite fragment links by depth.
+- [ ] Write the tests.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| Open shadow root on a `div`, light child `span` | `<div><template shadowrootmode="open">…</template><span>…</span></div>`; tree matches |
+| `ShadowOp` with mode `closed` | Written as `open` |
+| Shadow root on `input` or `a` | Dropped with its children; `element-dropped` |
+| A page `template` with `shadowrootmode="closed"` and an inner `img onerror` | Dropped (B9a), and the attribute never reaches the output |
+| Two nested shadow roots (host inside a shadow tree) | Both written; trees nest through `content` |
+| `iframe` with a child frame containing text and an `img` resource use | `srcdoc` holds the child's document; the token appears once, inside `srcdoc`; `uses` has it |
+| An `srcdoc` value containing `"`, `&`, `<` | Escaped once; the tree's `srcdoc` attribute holds the unescaped child `html`; its nested tree matches the child's own tree |
+| Frame inside frame inside frame (depth 3) | Three nested `srcdoc`; each level escapes again |
+| Depth limit 1 with a frame at depth 2 | Written as an unreadable frame; `frame-unreadable` |
+| `iframe` text child `</iframe><img src=x onerror=1>` | No child written |
+| `iframe src="http://remote/"` with no `childFrame` | `src` dropped; unreadable-frame output |
+| `a href="#t"` at depth 0, and inside a frame | `#t`, and `about:srcdoc#t` |
+| `a href="about:srcdoc#t"` from the page inside a frame | Left as written; allowed |
+| A `srcdoc` attribute on a `div` | Dropped (not an iframe) |
+| A page string containing the token prefix, inside a child frame | Prefix chosen over all frames' strings |
+
+## Acceptance criteria
+
+Every row passes. For a document with a shadow root and a frame, `tree` and `html` come from one walk, and nested trees equal the child frames' own `tree` values.
+
+## Tests
+
+`node:test` on Node and Bun, at least 15 cases. The browser proof that the nested output parses to these trees is in [B9d](B9d-browser-verifier.md) and [B9e](B9e-hostile-cases.md).
+
+## Verification
+
+```sh
+pnpm exec knip
+make ci
+```
+
+## Docs to update
+
+The plan, section 9.2.
+
+## Risks and open questions
+
+- **Closed roots written open.** The saved file has no script, so the page cannot read the root through `mode`, but the mode in the file differs from the page's. No loss is reported; the owner may want one.
+- **`DEFAULT_FRAME_DEPTH` of 8 is a proposal.** The plan lists `limits.frameDepth` without a default.
+- **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
+- **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added

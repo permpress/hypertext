@@ -1,0 +1,151 @@
+# B9d: Verify the encoded bytes with the browser's parser and an exact tree match
+
+| Field | Value |
+|---|---|
+| ID | `B9d` |
+| Status | `ready` |
+| Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.2, 6 and 9.2 (row 9), decisions D15 and D10 |
+| Depends on | B9b |
+| ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
+| Branch | `feat/b9d-browser-verifier` |
+| PR title | `feat(browser): verify saved bytes with the browser's parser` |
+| Size | M (planned 350 to 400 lines, tests included; the package scaffold is about 60 of them) |
+| PR | — |
+
+## Goal
+
+Decide, for the bytes a packer will write, whether a browser reads exactly the tree the serializer intended. The browser parses; core judges. A mismatch, a closed shadow root, a bad encoding or a frame nested too deep fails closed.
+
+## Where the verifier lives
+
+The browser verifier needs `DOMParser`, so it cannot be in `@packmein/core`, which imports no browser interface. The plan's package table names `@packmein/browser` for web pages and says each package is built "in the step" where it first appears: `browser` is first built in the in-page core step, which started with B8. So this todo creates `packages/browser`. The split follows D15's table:
+
+- **`@packmein/core`** gets the judge, `matchTrees`, which compares two `TreeDocument`s and holds no DOM type. The Chrome-driving route (`@packmein/cdp`, later) reuses it: Chrome parses, the host in Node judges.
+- **`@packmein/browser`** gets `parseTree(html)`, the one function that touches `DOMParser`, and `verifyBytes`, which composes decode, parse and judge for the in-page route.
+- **`@packmein/harness`** (private) gets `evaluateInChrome`, so the first test runs `parseTree` in the isolated Chrome that the offline checks already use. The harness may depend on any package and none may depend on it (`docs/agents/layout.md`), so core and browser do not depend on the harness. The test lives in `packages/harness/test`.
+
+`@packmein/browser` is created **private** in this todo. `scripts/check-publishable.mjs` requires every package not in its `PUBLISHABLE` list to be private, and the plan makes the owner publish each package by hand first ([first-publish guide](../../guides/first-publish.md)). Making it public is a later todo, after the owner agrees.
+
+## Context
+
+- [E2 result](../../research/capture-engine/hostile-round-trip.md), "Verifier rules": verify the encoded bytes with UTF-8 and the serializer's charset declaration first in `head`; in a browser verify with `DOMParser` and apply the shadow rule yourself, because `parseHTMLUnsafe` hid a closed root; release only on an exact tree match, including each `srcdoc`. The rules are marked proposed; rule 1's ISO-2022-JP step is untested.
+- Plan section 5.2: in a web page the verifier is the browser's own parser; "Proposed, from E2: verify the encoded UTF-8 bytes, require an exact tree match including each `srcdoc`, and reject closed shadow roots".
+- `packages/harness/src/chrome.ts` (`withIsolatedChrome`, `DevTools.send`), `src/sinkhole.ts` (`startSinkhole`) and `src/open-offline.ts` (`watchPage`'s way of making a page target): the browser opening that this todo reuses.
+- `scripts/check-package-direction.mjs`: `browser` may depend only on `@packmein/core`.
+
+## Scope
+
+**In scope:** `matchTrees` and the closed-root rule in core; the `browser` package scaffold; `parseTree`, `decodeUtf8Strict`, `verifyBytes`; `evaluateInChrome` and the first browser tests in the harness; making a clean clone typecheck the harness against built packages.
+
+**Out of scope:** the hostile case set ([B9e](B9e-hostile-cases.md), [B9f](B9f-hostile-generated-trees.md)); the walker and the injected bundle ([B10](B10-page-walker-and-bundle.md)); verifying with `parse5` (no `html` package until the step without a browser).
+
+## Target files
+
+| File | Change |
+|---|---|
+| `packages/core/src/match.ts` | (new) `matchTrees` |
+| `packages/core/src/index.ts` | re-export `matchTrees` |
+| `packages/core/test/match.test.ts` | (new) |
+| `packages/browser/package.json` | (new) `"private": true`, name `@packmein/browser`, `dependencies: { "@packmein/core": "workspace:*" }`, `exports` to `./dist/index.js`, scripts `build`, `typecheck`, `smoke` like core's |
+| `packages/browser/tsconfig.json`, `tsconfig.test.json` | (new) like core's, with `lib: ["es2024", "dom"]` and `types: []` |
+| `packages/browser/src/index.ts`, `parse-tree.ts`, `verify.ts` | (new) |
+| `packages/browser/test/decode.test.ts` | (new) the parts that need no DOM |
+| `packages/harness/package.json` | add `"@packmein/core": "workspace:*"`, `"@packmein/browser": "workspace:*"` |
+| `packages/harness/src/in-chrome.ts` | (new) `evaluateInChrome` |
+| `packages/harness/test/verify-browser.test.ts` | (new) |
+| `package.json` (root) | `check-code`: build before typecheck (see below) |
+| `pnpm-lock.yaml` | regenerated |
+| `docs/agents/layout.md`, `docs/agents/commands.md` | the new package and the build-first rule |
+
+## The exported names
+
+```ts
+// core: match.ts
+export function matchTrees(intended: TreeDocument, parsed: TreeDocument, depthLimit: number): VerifyResult
+
+// browser: index.ts
+export function parseTree(html: string, depthLimit?: number): TreeDocument   // self-contained, see below
+export function decodeUtf8Strict(bytes: Uint8Array): string                  // throws on invalid UTF-8
+export function verifyBytes(bytes: Uint8Array, intended: TreeDocument): Promise<VerifyResult>   // is a Verifier
+
+// harness: in-chrome.ts
+export interface InChromeOptions { url?: string; localOrigins?: readonly string[]; tempRoot?: string; timeLimitMs?: number }
+export function evaluateInChrome(expressions: readonly string[], options?: InChromeOptions): Promise<unknown[]>
+```
+
+`parseTree` runs `new DOMParser().parseFromString(html, 'text/html')` and returns a `TreeDocument`: `doctypeName`; `compatMode` from `document.compatMode`; `extra` for any document child other than the doctype and root; for each element its namespace (`html`, `svg`, `math`; any other namespace throws), attributes in source order as `[attr.name, attr.value]`, children (text as strings, comments as `{ comment }`, processing instructions as comments), `content` from `template.content`, and, for an `iframe` that has `srcdoc`, `srcdoc: parseTree(thatValue, depthLimit - 1)`. At depth 0 it stops with a `TreeElement` whose `srcdoc` is absent, which makes `matchTrees` report `depth`. **It uses no import and no module-level name**, so `parseTree.toString()` can run in Chrome as a whole expression; a test proves it (see below). It reads through `DOMParser` and not `parseHTMLUnsafe`, because templates stay visible there.
+
+`matchTrees` compares in document order and returns the path (such as `html/body/div[1]/#text`) of the first difference. It reports `closed-shadow-root` first when a parsed `template` has a `shadowrootmode` attribute whose value is not `open` in any letter case; `mismatch` for any other difference (name, namespace, attribute list or order, text, a comment, `extra`, `doctypeName` other than `html`, `compatMode` other than `standards`, a `content` or `srcdoc` on one side only); `depth` when a parsed `iframe` has a `srcdoc` attribute but no tree below the limit.
+
+`verifyBytes` calls `decodeUtf8Strict` (`new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`; a failure returns `{ ok: false, reason: 'encoding' }`), then `parseTree(text, 8)`, then `matchTrees`. Because the intended tree contains the one charset `meta`, any other declaration in the bytes (such as ISO-2022-JP) is a tree difference. The decoded string, not the bytes, goes to `DOMParser`, so a file whose declared set differs from UTF-8 is only caught by that tree difference; E2 left this untested, and a case for it is in B9e.
+
+## Steps
+
+- [ ] **Confirm the clean-clone problem first.** In a fresh worktree, add the two `workspace:*` dependencies to the harness and an import of `@packmein/core` to one harness test; run `make check-code`. Expected: the harness `typecheck` fails with TS2307 because `pnpm -r run typecheck` runs before `build` and core has no `dist/` yet. Record the real result in the pull request. If it passes, skip the next step.
+- [ ] Change `check-code` in the root `package.json` to `pnpm -r run build && pnpm -r run typecheck && pnpm -r run smoke && …` (build first; `pnpm -r` runs packages in dependency order). Note in `docs/agents/commands.md` that `node --test` and `bun test` resolve `@packmein/*` to `dist/`, so `make test` on a fresh clone needs a build first (`make ci` already has one). The alternative, a `source` export condition plus `--conditions=source` in the Makefile, is more moving parts; it is the fallback if build-first is rejected.
+- [ ] Add `packages/browser` with the files above; run `pnpm install` to refresh the lockfile.
+- [ ] Write `matchTrees` and its tests with hand-built trees (no browser).
+- [ ] Write `parseTree`, `decodeUtf8Strict`, `verifyBytes`.
+- [ ] Write `evaluateInChrome`: start `startSinkhole(localOrigins)`, `withIsolatedChrome`, make a page target as `watchPage` does (`Target.createTarget`, `Target.attachToTarget` with `flatten: true`), `Page.enable`, `Page.navigate` to `url` (default `about:blank`) and wait for `Page.loadEventFired`, then for each expression `Runtime.evaluate` with `awaitPromise: true` and `returnByValue: true`; throw when the result has `exceptionDetails`. Close sinkhole and browser in `finally`. Do not copy `watchPage`; if a helper of it is needed and not exported, export it.
+- [ ] Write the harness tests with `BROWSER_TEST` options from `test/offline-helpers.ts`.
+- [ ] Update `docs/agents/layout.md` and `commands.md`.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| Serializer output of five documents (text fixture; shadow root; nested frames; image use; `lang` of 200 characters), parsed in Chrome | `matchTrees` returns `ok: true` for each |
+| The same bytes with one extra attribute, one extra comment, an extra `meta charset="iso-2022-jp"` after the first, stray text before `head` | `mismatch`, each with a path |
+| `<template shadowrootmode="closed">` in place of an open one | `closed-shadow-root` |
+| `<template shadowrootmode="CLOSED">`, and an unknown value | `closed-shadow-root` |
+| A missing doctype (quirks mode) | `mismatch` (`compatMode`) |
+| `<p><div>x</div></p>` in the bytes and intended as written | `mismatch`: Chrome closes the `p` early |
+| `<select><div><img src=x onerror=1></div></select>` inside the body | `mismatch` (Chrome keeps the `div`, the intended tree has none) |
+| A `srcdoc` whose inner document has an extra attribute | `mismatch` with a path through `srcdoc` |
+| `srcdoc` nested 9 deep, limit 8 | `depth` |
+| Bytes `0xFF 0xFE …` or `0xC0 0x80` | `encoding` |
+| A UTF-8 BOM first | `mismatch` or `encoding`, never `ok` |
+| ISO-2022-JP escape bytes inside an attribute, declared charset left as the serializer wrote | Still decoded as UTF-8; the tree compares; no pass without a match |
+| `parseTree.toString()` evaluated in Chrome, and `parseTree` called in Node (no `DOMParser`) | The first returns a tree; the second throws a clear `ReferenceError` (no silent fallback) |
+| `evaluateInChrome` with an expression that throws | The returned promise rejects with the page's message; the browser and profile are gone afterwards |
+| `evaluateInChrome` with a page on a fixture origin that asks for another host | The sinkhole refuses; the call fails or the page shows the failure (same sealing as `openLivePage`) |
+
+## Acceptance criteria
+
+`matchTrees` and `verifyBytes` pass every row. No file in `packages/core/src` names `DOMParser` or any browser interface (`check-core-references` and the typecheck hold). `make ci` passes from a clean clone with the new package, the harness tests run in Chrome, and `check-package-direction` accepts the manifests.
+
+## Tests
+
+`packages/core/test/match.test.ts`: hand-built trees for every `VerifyFailure`, at least 12 cases, Node and Bun. `packages/browser/test/decode.test.ts`: `decodeUtf8Strict` on valid, invalid and BOM input, 5 cases. `packages/harness/test/verify-browser.test.ts`: the Chrome rows above, `BROWSER_TEST` options, which Bun skips as it skips other browser tests; at least 12 cases.
+
+## Verification
+
+```sh
+pnpm install
+pnpm --filter @packmein/browser build
+pnpm exec knip
+make ci
+```
+
+## Docs to update
+
+`docs/agents/layout.md` (the `browser` package, `in-chrome.ts`), `docs/agents/commands.md` (build first), the plan's section 9.2 and, once done, the "Packages split" table note that `browser` exists but is private.
+
+## Risks and open questions
+
+- **Public or private.** The package is private here. Question for the owner: when does `@packmein/browser` become publishable (the walker passes in B10, or the Chrome step)? That later todo adds it to `PUBLISHABLE`, to the `fixed` group of `.changeset/config.json` and to the first-publish guide.
+- **The build-first reorder touches `package.json`'s `check-code`**, which the CI follow-up work may also edit. Rebase before starting.
+- **Harness typecheck sees DOM types it does not have.** The harness compiles with `lib: es2024` and `types: ["node"]`. A declaration file of `@packmein/browser` that names `Document` may not resolve there. `skipLibCheck: true` is set in `packages/harness/tsconfig.json` but not in `tsconfig.test.json`. If the test project fails, keep DOM types out of the declarations of `parseTree` and `verifyBytes` (they take strings and bytes already) and out of everything the harness imports.
+- **Evaluating `parseTree.toString()`** depends on the runtime keeping function source. Under `node --test` with type stripping and from `dist/` it does; under a bundler's minifier it would not. B10's bundle replaces this route. If a runtime strips the source, the fallback is a one-file string constant in the browser package.
+- **The verifier is one Chrome build against itself.** E2 says so too: agreement of `DOMParser` with a file load compares one build with itself. Record the Chrome version in the pull request. Rerunning on each Chrome upgrade is a proposal in plan 5.7 and no job does it yet.
+- **ISO-2022-JP and the file load.** This todo shows that the tree match catches an extra charset declaration. Whether a file load can still decode differently from `TextDecoder` is checked end to end only in B9e.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
