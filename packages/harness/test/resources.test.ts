@@ -12,7 +12,11 @@ import {
   readSavedResources,
 } from '../src/resources.ts'
 import { startFixtureServer } from '../src/server.ts'
-import { FIXTURE_RESOURCE_THRESHOLDS, failedScores } from '../src/thresholds.ts'
+import {
+  FIXTURE_RESOURCE_THRESHOLDS,
+  failedScores,
+  REAL_PAGE_RESOURCE_THRESHOLDS,
+} from '../src/thresholds.ts'
 import { BROWSER_TEST, scratchPages, serving } from './offline-helpers.ts'
 
 const NAMES = ['image', 'font', 'stylesheet']
@@ -58,6 +62,14 @@ test('an image shown twice must be kept twice, and a font is not an image', () =
 test('a page with nothing to keep scores 1, and style declarations are counted by share', () => {
   assert.deepEqual(compareResources(page([]), page([])), { resources: 1, styles: 1 })
   assert.equal(compareResources(page([], ['a{b:c}', 'd{e:f}']), page([], ['a{b:c}'])).styles, 0.5)
+})
+
+test('fixture thresholds fail any loss, real page thresholds allow a little', () => {
+  const scores = { resources: 0.995, styles: 0.995 }
+  assert.equal(failedScores(scores, FIXTURE_RESOURCE_THRESHOLDS).length, 2)
+  assert.deepEqual(failedScores(scores, REAL_PAGE_RESOURCE_THRESHOLDS), [])
+  const lossy = failedScores({ resources: 0.9, styles: 1 }, REAL_PAGE_RESOURCE_THRESHOLDS)
+  assert.match(lossy[0] ?? '', /resources/)
 })
 
 for (const name of NAMES) {

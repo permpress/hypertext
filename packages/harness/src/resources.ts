@@ -16,7 +16,7 @@ const ELEMENT_NODE = 1
 const TEXT_NODE = 3
 
 /** An image or a font that a page shows, found by what its bytes are and not by where it came from. */
-export interface ResourceUse {
+interface ResourceUse {
   kind: 'image' | 'font'
   /** The SHA-256 of its bytes. */
   hash: string
@@ -96,10 +96,7 @@ function documentsOf({
  * of its style sheets. An image is the `img` element's current source; a font weighs the boxes of
  * text that name its family, whichever of that family's fonts they show.
  */
-export function resourcesOf(
-  tree: SnapshotTree,
-  { loads, styleSheets }: ResourceReads,
-): PageResources {
+function resourcesOf(tree: SnapshotTree, { loads, styleSheets }: ResourceReads): PageResources {
   const hashOfImage = new Map(
     loads.filter(({ type }) => type === 'Image').map((load) => [load.url, load.hash]),
   )

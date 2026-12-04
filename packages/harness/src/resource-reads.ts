@@ -8,7 +8,7 @@ import { isTargetGoneError } from './frames.ts'
 const RESOURCE_TYPES = ['Image', 'Font'] as const
 type ResourceType = (typeof RESOURCE_TYPES)[number]
 
-export interface LoadedResource {
+interface LoadedResource {
   /** The address that was asked for; for a `data:` address, the whole address. */
   url: string
   type: ResourceType
