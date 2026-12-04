@@ -27,27 +27,30 @@
 ### How a release runs
 
 1. A change that users should see adds a changeset: `pnpm exec changeset` writes a file in `.changeset/`. Every `@packmein` package shares one version (the `fixed` group in `.changeset/config.json`), and the private harness is never versioned or published.
-2. On each push to `main`, the `version` job opens or updates one "chore(release): version packages" pull request that raises the versions and writes each `CHANGELOG.md`. The changelog stays out of the tarball, because `files` lists only `dist` and `src`.
-3. Merging that pull request pushes to `main` again. The `publish` job runs `node scripts/release.mjs check`, which asks the npm registry whether each publishable package's version exists. If every version exists, the job stops and publishes nothing. Otherwise it runs `make ci`, and only then `node scripts/release.mjs publish`.
-4. `scripts/release.mjs publish` asks the registry again for each missing version, runs `pnpm pack` and publishes the tarball with `npm publish --provenance`. A rerun after a partial publish therefore skips what went out, and a registry answer other than 200 or 404 stops the run.
+2. On each push to `main`, when `.changeset/` holds changesets, the `version` job opens or updates one "chore(release): version packages" pull request that raises the versions and writes each `CHANGELOG.md`. The changelog stays out of the tarball, because `files` lists only `dist` and `src`.
+3. Merging that pull request pushes to `main` again. The `build` job (read-only permissions) runs `node scripts/release.mjs pack`, which lists each publishable package whose version the npm registry lacks and which this push set. If there is none, the run ends and publishes nothing. Otherwise the job runs `make ci`, then uploads the tarballs from `pnpm pack`.
+4. The `publish` job downloads the tarballs and runs `node scripts/release.mjs publish`. For each tarball it asks the registry again, then runs `npm publish --provenance`. A rerun after a partial publish therefore skips what went out, and a registry answer other than 200 or 404 stops the run.
 
 Why `npm publish` and not `pnpm publish`: npm's trusted publishing page names only `npm publish`, and pnpm's publish page documents provenance under trusted publishing but not the identity-token exchange, so we do not rely on it. The job packs with `pnpm`, which adds the root `LICENSE`, and publishes that file with `npm` 11.5.1 or later; the job fails first if the runner's npm is older.
 
-### Why the release job is built this way
+### Why the release workflow is built this way
 
 - `permissions` default to `contents: read`. Only `publish` has `id-token: write`, and only `version` has `contents: write` and `pull-requests: write`.
-- The workflow runs on `push` to `main` only, so a pull request from a fork cannot start it, and both jobs check the repository name.
-- One `release` concurrency group never cancels a running release. GitHub may replace a run that is still waiting with a newer one; that run builds the newest `main` and publishes every missing version.
-- The publish job caches no dependencies, stores no npm token, and runs `make ci` before it publishes.
-- The check script pairs with `make check-code`, which also fails if `.changeset/config.json` is not public or leaves a publishable package out of the `fixed` group.
+- `publish` runs none of the repository's dependencies, tests or build: those run in `build`, which has no identity token to lose. It stores no npm token and no `NODE_AUTH_TOKEN`, so a failed exchange shows as an authentication failure. Our limit: code that runs in `build` could alter a tarball before it is uploaded, so the lockfile, the seven-day minimum release age and review of dependency updates are what protect it.
+- The workflow runs on `push` to `main` only, so a pull request from a fork cannot start it, and each job checks the repository name.
+- One `release` concurrency group never cancels a running release. GitHub may replace a run that is still waiting with a newer one, so a version is published only by the run of the push that set it. A version that is missing from the registry but was set by an earlier push is skipped with a warning; rerun that push's run. Merging this workflow with the manifest at an unpublished 0.0.1 therefore publishes nothing.
+- The script refuses to publish a version older than the registry's `latest`, which would move `latest` backwards.
+- `make check-code` fails if `.changeset/config.json` is not public or leaves a publishable package out of the `fixed` group.
 
 ### What the owner must do
 
 These are repository and npm settings, which agents do not change:
 
 - Allow Actions to create pull requests: in the repository's **Settings**, **Actions**, **General**, turn on "Allow GitHub Actions to create and approve pull requests". It is off today, and the `version` job cannot open its pull request without it.
-- Make the version pull request run CI: a pull request opened with the default `GITHUB_TOKEN` does not start other workflows, so the required `gate` check never reports. Our reading of GitHub's documented behaviour, not tried here. Options are to give the `changesets/action` step a token from a GitHub App or a fine-grained token, or to close and reopen the pull request by hand. Choosing is the owner's.
-- Configure the trusted publisher on npmjs.com last, as the [first publish guide](../guides/first-publish.md) says, because it expires unless a publish succeeds within two days. The first run on `main` after this workflow merges will try `@packmein/core` 0.0.1, which the registry lacked on 2026-12-03 (it listed only 0.0.0 and 0.0.0-stage), and will fail at the publish step until the publisher exists. Rerun the job once it does.
+- Make the version pull request run CI: a pull request opened with the default `GITHUB_TOKEN` does not start other workflows, so the required `gate` check never reports. Our reading of GitHub's documented behaviour, not tried here. Options are to pass a token from a GitHub App or a fine-grained token as `github-token` to the `changesets/action` step, or to close and reopen the pull request by hand. Choosing is the owner's.
+- Configure the trusted publisher on npmjs.com last, as the [first publish guide](../guides/first-publish.md) says, because it expires unless a publish succeeds within two days. Our reading: do it when the first version pull request is ready to merge. If the run of that merge fails before the publisher exists, rerun it from the Actions page once the publisher is set.
+
+### The owner's words
 
 - The owner's words, given without a question from us (2026-12-03): "We'll also set up the releases to be automatic when we get to that stage".
 - Our reading (the owner may correct it): releases become automatic once the project starts releasing, and nothing is built before then.
@@ -56,8 +59,7 @@ These are repository and npm settings, which agents do not change:
 - Asked whether the `@packmein` npm scope is theirs, the owner answered (2026-12-03): "yes, packmein is mine. we'll need to set up the packages".
 - Our reading (the owner may correct it): the owner holds the scope and does everything that needs the npm account. Agents make each existing package ready to publish. A planned package is still created only when its step starts, with no placeholder.
 - The owner reported (2026-12-03): "publishing done".
-- Our reading (the owner may correct it): `@packmein/core` 0.0.1 is on npm. We have not queried the registry to check.
-
+- Our reading (the owner may correct it): the owner published `@packmein/core`. The registry, queried on 2026-12-03, lists versions 0.0.0 and 0.0.0-stage and not 0.0.1, which the manifest names. Which version the owner meant to publish is not known.
 
 ## `make check-code` checks what each package would publish
 

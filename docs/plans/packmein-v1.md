@@ -208,7 +208,7 @@ Versions are those read in December 2026; recheck them when work starts.
 | Command-line arguments | `util.parseArgs` | commander |
 | Repository | One pnpm workspace holding every package | |
 | Checks | knip, jscpd, a license allow-list | |
-| Release | CI [publishes automatically](../agents/ci-and-release.md) with no per-release approval (our reading of D19), through npm trusted publishing, with Changesets and one shared version. The owner first publishes each package [by hand](../guides/first-publish.md), which trusted publishing needs. Todos: [R1](../todos/done/R1-publishable-core.md), [R2](../todos/done/R2-release-pipeline.md) | Independent versions |
+| Release | CI [publishes automatically](../agents/ci-and-release.md) with no per-release approval (our reading of D19), through npm trusted publishing, with Changesets and one shared version. The owner first publishes each package [by hand](../guides/first-publish.md), which trusted publishing needs. Todos: [R1](../todos/done/R1-publishable-core.md), [R2](../todos/ongoing/R2-release-pipeline.md) | Independent versions |
 
 ### Packages split by runtime and dependency
 

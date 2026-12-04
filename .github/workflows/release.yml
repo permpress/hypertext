@@ -40,38 +40,59 @@ jobs:
           version-script: pnpm exec changeset version
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  publish:
-    # Publishes each package version the registry lacks. Only this job may ask for an identity
-    # token, which npm exchanges for a short-lived publish credential: no npm token is stored.
+  build:
+    # Builds and tests the commit and packs what is to be published. This job runs the
+    # repository's dependencies and tests, so it has no identity token to lose.
     if: github.repository == 'permpress/packmein'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      any: ${{ steps.pack.outputs.any }}
+    steps:
+      # The full history lets the script read each version as it was before this push.
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6.1.1
+      # No dependency cache: a poisoned cache must not reach a release.
+      - uses: actions/setup-node@v7.1.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - uses: oven-sh/setup-bun@v2.2.0
+        with: { bun-version-file: .bun-version }
+      - id: pack
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
+      - if: steps.pack.outputs.any == 'true'
+        run: make ci
+      # Packed after the tests, so the tarballs hold what the tests saw.
+      - if: steps.pack.outputs.any == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with: { name: release, path: "${{ runner.temp }}/release", if-no-files-found: error }
+
+  publish:
+    # Publishes the tarballs the build job packed. Only this job may ask for an identity token,
+    # which npm exchanges for a short-lived publish credential: no npm token is stored. It runs
+    # none of the repository's dependencies, tests or build.
+    needs: build
+    if: needs.build.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
-      - uses: pnpm/action-setup@v6.1.1
-      # No dependency cache: a poisoned cache must not reach a job that can publish.
+      # No registry-url and no NODE_AUTH_TOKEN: a failed identity exchange must show as an
+      # authentication failure, not fall back to a placeholder token.
       - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      - uses: oven-sh/setup-bun@v2.2.0
-        with: { bun-version-file: .bun-version }
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
       # Trusted publishing needs npm 11.5.1 or later.
       - name: Check the npm version
         run: |
           v=$(npm --version)
           printf '%s\n11.5.1\n' "$v" | sort -V -C -r || { echo "npm $v is older than 11.5.1"; exit 1; }
-      - id: pending
-        run: node scripts/release.mjs check
-      - if: steps.pending.outputs.any == 'true'
-        run: make ci
-      - if: steps.pending.outputs.any == 'true'
-        run: node scripts/release.mjs publish
+      - uses: actions/download-artifact@v8.0.2
+        with: { name: release, path: "${{ runner.temp }}/release" }
+      - run: node scripts/release.mjs publish "$RUNNER_TEMP/release"

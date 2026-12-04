@@ -89,8 +89,8 @@ function changesetProblems(changesetConfig, publishableNames) {
     .map(([, problem]) => `.changeset/config.json: ${problem}`)
 }
 
-// `changesetConfig` is the parsed .changeset/config.json. A publishable entry of `packages` also holds `sources`, the files under its src/, and `packed`,
-// the files its tarball would hold.
+// `changesetConfig` is the parsed .changeset/config.json. A publishable entry of `packages` also
+// holds `sources`, the files under its src/, and `packed`, the files its tarball would hold.
 export function problems({ rootManifest, changesetConfig, packages }) {
   const isListed = (entry) => PUBLISHABLE.includes(entry.directory)
   const notFound = PUBLISHABLE.filter(
