@@ -42,7 +42,7 @@ export const REAL_PAGE_PIXEL_TOLERANCE = 8
 export const FIXTURE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.999 }
 
 /** A real page passes with at most 1% of its pixels differing. */
-export const REAL_PAGE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.99 }
+const REAL_PAGE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.99 }
 
 /** Below this share of equal pixels a real page always fails. */
 const REAL_PAGE_PIXEL_REVIEW_FLOOR = 0.95
