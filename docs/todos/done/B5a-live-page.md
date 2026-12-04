@@ -25,7 +25,7 @@ Open a live page from the fixture server in the isolated headless Chrome, with n
 
 **In scope:** a browser that reaches only the local origins it is given, and a check that the live page is whole.
 
-**Out of scope:** visible text and animations ([B5b](../done/B5b-visible-text.md)), scores ([B5c](../done/B5c-text-scores.md)), frames ([B5d](../ongoing/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
+**Out of scope:** visible text and animations ([B5b](../done/B5b-visible-text.md)), scores ([B5c](../done/B5c-text-scores.md)), frames ([B5d](../done/B5d-frame-text.md)), resources ([B5e](../ready/B5e-resources.md)), boxes ([B5f](../ready/B5f-layout-boxes.md)) and pixels ([B5g](../ready/B5g-pixels.md)).
 
 This todo was split from one todo, B5, on 2026-12-03, before building. Reading text moved to B5b during the build.
 
@@ -117,7 +117,7 @@ A throwaway script opened each of the six fixtures five times on macOS 27.0.1 wi
 
 ### Frames of the other origin are outside the report
 
-The report of the `frames` fixture holds neither inner text nor the request of the innermost frame, though the server receives that request. We infer that Chrome runs the middle frame in another process. The proxy still holds that process in, but a failed or unfinished load inside it goes unnoticed. [B5d](../ongoing/B5d-frame-text.md) must make it fail.
+The report of the `frames` fixture holds neither inner text nor the request of the innermost frame, though the server receives that request. We infer that Chrome runs the middle frame in another process. The proxy still holds that process in, but a failed or unfinished load inside it goes unnoticed. [B5d](../done/B5d-frame-text.md) must make it fail.
 
 ### Some whole pages fail, and some failed loads go unnoticed
 
@@ -134,7 +134,7 @@ These pages fail although a reader might expect them to open:
 These failures can go unnoticed:
 
 - A navigation that starts after the quiet second goes unnoticed.
-- A service worker and a worklet sent the page no event in those probes, so their failed loads go unnoticed. [B5d](../ongoing/B5d-frame-text.md) must make them fail.
+- A service worker and a worklet sent the page no event in those probes, so their failed loads go unnoticed. [B5d](../done/B5d-frame-text.md) must make them fail.
 
 The rest of the limits concern what this todo leaves out or could not test:
 

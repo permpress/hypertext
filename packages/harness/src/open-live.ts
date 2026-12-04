@@ -37,34 +37,49 @@ interface FailedLoad {
   outcome: string
 }
 
+/** What names a request among those of every session, as two processes may number alike. */
+const keyOf = ({ sessionId = '', params }: DevToolsEvent): string =>
+  `${sessionId}/${(params as { requestId: string }).requestId}`
+
 /** Each load or WebSocket that was answered with an error status, or failed and was not cancelled. */
 function failedLoads(events: readonly DevToolsEvent[]): FailedLoad[] {
   const addresses = new Map<string, string>()
   const failed: FailedLoad[] = []
-  for (const { method, params } of events) {
+  for (const event of events) {
+    const { method, params } = event
     if (method === 'Network.requestWillBeSent') {
-      const { requestId, request } = params as RequestSent
-      addresses.set(requestId, request.url)
+      const { request } = params as RequestSent
+      addresses.set(keyOf(event), request.url)
     } else if (method === 'Network.responseReceived') {
       const { type, response } = params as LoadAnswered
       if (response.status >= 400)
         failed.push({ url: response.url, type, outcome: `${response.status}` })
     } else if (method === 'Network.loadingFailed') {
-      const { requestId, type, errorText, blockedReason, canceled } = params as LoadingFailed
+      const { type, errorText, blockedReason, canceled } = params as LoadingFailed
       const outcome = blockedReason ? `blocked (${blockedReason})` : errorText
-      const url = addresses.get(requestId) ?? 'an unknown address'
+      const url = addresses.get(keyOf(event)) ?? 'an unknown address'
       if (!canceled) failed.push({ url, type, outcome })
     } else if (method === 'Network.webSocketCreated') {
-      const { requestId, url } = params as SocketCreated
-      addresses.set(requestId, url)
+      const { url } = params as SocketCreated
+      addresses.set(keyOf(event), url)
     } else if (method === 'Network.webSocketFrameError') {
       // A handshake answered with anything but an upgrade is reported so.
-      const { requestId, errorMessage } = params as SocketFailed
-      const url = addresses.get(requestId) ?? 'an unknown address'
+      const { errorMessage } = params as SocketFailed
+      const url = addresses.get(keyOf(event)) ?? 'an unknown address'
       failed.push({ url, type: 'WebSocket', outcome: errorMessage })
     }
   }
   return failed
+}
+
+/** What each service worker reported going wrong, such as a script that could not be fetched. */
+function serviceWorkerErrors(events: readonly DevToolsEvent[]): string[] {
+  return events
+    .filter(({ method }) => method === 'ServiceWorker.workerErrorReported')
+    .map(
+      ({ params }) =>
+        (params as { errorMessage: { errorMessage: string } }).errorMessage.errorMessage,
+    )
 }
 
 /**
@@ -98,18 +113,19 @@ const ENDINGS = new Set([
 function stillLoading(events: readonly DevToolsEvent[]): string[] {
   const open = new Map<string, { url: string; documentOfFrame?: string | undefined }>()
   const movedFrames = new Set<string>()
-  for (const { method, params } of events) {
+  for (const event of events) {
+    const { method, params } = event
     if (method === 'Network.requestWillBeSent') {
-      const { requestId, type, frameId, request } = params as RequestSent
+      const { type, frameId, request } = params as RequestSent
       const documentOfFrame = type === 'Document' ? frameId : undefined
-      open.set(requestId, { url: request.url, documentOfFrame })
+      open.set(keyOf(event), { url: request.url, documentOfFrame })
     } else if (method === 'Network.webSocketCreated') {
-      const { requestId, url } = params as SocketCreated
-      open.set(requestId, { url })
+      const { url } = params as SocketCreated
+      open.set(keyOf(event), { url })
     } else if (method === 'Page.frameDetached') {
       const { frameId, reason } = params as FrameDetached
       if (reason === 'swap') movedFrames.add(frameId)
-    } else if (ENDINGS.has(method)) open.delete((params as { requestId: string }).requestId)
+    } else if (ENDINGS.has(method)) open.delete(keyOf(event))
   }
   return [...open.values()]
     .filter(({ documentOfFrame = '' }) => !movedFrames.has(documentOfFrame))
@@ -180,11 +196,12 @@ export async function openLivePage(
   const failures = failedLoads(events)
     .filter((load) => !isChromesOwnIcon(load, url, page.snapshot))
     .map((load) => `${load.outcome} for ${shortAddress(load.url)}`)
+  const workerErrors = serviceWorkerErrors(events)
   const policyBlocks = page.findings
     .filter(({ where }) => where === 'content security policy')
     .map(({ detail }) => detail)
-  if (failures.length + policyBlocks.length > 0)
-    throw new Error(`${url} got ${[...failures, ...policyBlocks].join(', ')}`)
+  if (failures.length + workerErrors.length + policyBlocks.length > 0)
+    throw new Error(`${url} got ${[...failures, ...workerErrors, ...policyBlocks].join(', ')}`)
   const unended = stillLoading(page.eventsBySnapshot)
   if (unended.length > 0)
     throw new Error(`${url} was still loading ${unended.map(shortAddress).join(', ')}`)

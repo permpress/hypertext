@@ -11,6 +11,7 @@ import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
+import { type ChildFrame, followFrames, WATCHED_DOMAINS } from './frames.ts'
 import {
   type Finding,
   type FindingKind,
@@ -61,24 +62,29 @@ interface ScriptSeen {
 /** The part of `DOMSnapshot.captureSnapshot` read here. Texts are indexes into `strings`. */
 export interface Snapshot {
   strings: string[]
-  documents: {
-    nodes: {
-      nodeType: number[]
-      nodeName: number[]
-      nodeValue: number[]
-      /** For each node, the index of its parent; -1 for a document. */
-      parentIndex: number[]
-      /** For each node, the names and values of its attributes in turn. */
-      attributes: number[][]
-    }
-    layout: {
-      /** For each laid-out node, the index of its DOM node. */
-      nodeIndex: number[]
-      /** For each laid-out node, the values of `SNAPSHOT_STYLES` in order, as indexes into `strings`. */
-      styles: number[][]
-      text: number[]
-    }
-  }[]
+  documents: SnapshotDocument[]
+}
+
+export interface SnapshotDocument {
+  nodes: {
+    nodeType: number[]
+    nodeName: number[]
+    nodeValue: number[]
+    backendNodeId: number[]
+    /** For the nodes of frames in this process, the index of the document that each holds. */
+    contentDocumentIndex: { index: number[]; value: number[] }
+    /** For each node, the index of its parent; -1 for a document. */
+    parentIndex: number[]
+    /** For each node, the names and values of its attributes in turn. */
+    attributes: number[][]
+  }
+  layout: {
+    /** For each laid-out node, the index of its DOM node. */
+    nodeIndex: number[]
+    /** For each laid-out node, the values of `SNAPSHOT_STYLES` in order, as indexes into `strings`. */
+    styles: number[][]
+    text: number[]
+  }
 }
 
 export const TEXT_NODE = 3
@@ -184,7 +190,8 @@ function requestReadings(event: DevToolsEvent, navigationLoaderId: string): Read
   return [url + urlFragment, ...headerLines, postData].map(toReading)
 }
 
-type SendToPage = <Result>(method: string, params?: object) => Promise<Result>
+/** Sends a command to the page, or to the session of a frame in another process. */
+type SendToPage = <Result>(method: string, params?: object, sessionId?: string) => Promise<Result>
 
 /**
  * Asks for each body that its request's event leaves out. One that cannot be had is a finding,
@@ -203,8 +210,13 @@ async function readLeftOutBodies(
     const requestSent = requestOfPage(event, navigationLoaderId)
     if (!requestSent?.request.hasPostData || requestSent.request.postData !== undefined) continue
     const { requestId, request } = requestSent
+    const { sessionId } = event
     try {
-      const body = await sendToPage<RequestBody>('Network.getRequestPostData', { requestId })
+      const body = await sendToPage<RequestBody>(
+        'Network.getRequestPostData',
+        { requestId },
+        sessionId,
+      )
       const { postData, base64Encoded } = body
       const text = base64Encoded ? Buffer.from(postData, 'base64').toString('utf8') : postData
       bodies.push(browserReading('browser request', text))
@@ -235,6 +247,11 @@ function pageReadings({ documents, strings }: Snapshot): Reading[] {
   return [...strings, ...documentTexts, ...documentTexts.map(backToFront)].map((text) =>
     browserReading('browser page', text),
   )
+}
+
+/** What `pageReadings` finds in the page and in each frame in another process. */
+function treeReadings({ snapshot, frames }: SnapshotTree): Reading[] {
+  return [...pageReadings(snapshot), ...[...frames.values()].flatMap(treeReadings)]
 }
 
 /** Why the page of this session can no longer be watched, if the event says so. */
@@ -281,6 +298,8 @@ export interface PageReport {
   sent: Reading[]
   /** The page once quiet, taken at one moment. */
   snapshot: Snapshot
+  /** The frames of the page that run in other processes; `SnapshotTree` says how they are keyed. */
+  frames: Map<number, SnapshotTree>
   /** The events that arrived before the snapshot did. */
   eventsBySnapshot: readonly DevToolsEvent[]
   /** The address of the document that took the place of the one asked for, if one did. */
@@ -318,17 +337,60 @@ function restingTime({ source }: AnimationStarted['animation']): number {
  */
 async function freezeAnimations(
   events: readonly DevToolsEvent[],
+  sessionId: string,
   sendToPage: SendToPage,
 ): Promise<void> {
-  await sendToPage('Animation.setPlaybackRate', { playbackRate: 0 })
+  const send = <Result>(method: string, params: object) =>
+    sendToPage<Result>(method, params, sessionId)
+  await send('Animation.setPlaybackRate', { playbackRate: 0 })
   const started = events
-    .filter(({ method }) => method === 'Animation.animationStarted')
+    .filter(
+      (event) => event.method === 'Animation.animationStarted' && event.sessionId === sessionId,
+    )
     .map(({ params }) => (params as AnimationStarted).animation)
   for (const animation of started)
-    await sendToPage('Animation.seekAnimations', {
+    await send('Animation.seekAnimations', {
       animations: [animation.id],
       currentTime: restingTime(animation),
     })
+}
+
+/** The snapshot of a document, with those of the frames in other processes that it holds. */
+export interface SnapshotTree {
+  snapshot: Snapshot
+  /** By the `backendNodeId` of the element in this document that holds each frame. */
+  frames: Map<number, SnapshotTree>
+}
+
+/**
+ * Takes the snapshot of the document of the session, then those of its frames in other processes.
+ * Animations are stopped first, in each session.
+ */
+async function captureFrameTree(
+  sessionId: string,
+  children: readonly ChildFrame[],
+  events: readonly DevToolsEvent[],
+  sendToPage: SendToPage,
+): Promise<SnapshotTree> {
+  await freezeAnimations(events, sessionId, sendToPage)
+  const snapshot = await sendToPage<Snapshot>(
+    'DOMSnapshot.captureSnapshot',
+    { computedStyles: SNAPSHOT_STYLES },
+    sessionId,
+  )
+  const frames = new Map<number, SnapshotTree>()
+  for (const child of children.filter(({ parentSessionId }) => parentSessionId === sessionId)) {
+    const owner = await sendToPage<{ backendNodeId: number }>(
+      'DOM.getFrameOwner',
+      { frameId: child.frameId },
+      sessionId,
+    )
+    frames.set(
+      owner.backendNodeId,
+      await captureFrameTree(child.sessionId, children, events, sendToPage),
+    )
+  }
+  return { snapshot, frames }
 }
 
 /**
@@ -362,11 +424,18 @@ export async function watchPage(
     if (isFileRequested && event.method === 'Page.loadEventFired') loaded.resolve()
   })
   // A page that is lost may leave a command unanswered, so every wait for it ends with the loss.
-  const sendToPage: SendToPage = <Result>(method: string, params: object = {}) =>
-    unlessAborted(watchingFailed, devTools.send<Result>(method, params, sessionId))
+  const sendToPage: SendToPage = <Result>(
+    method: string,
+    params: object = {},
+    session = sessionId,
+  ) => unlessAborted(watchingFailed, devTools.send<Result>(method, params, session))
   // Animation is enabled with the rest, as `freezeAnimations` reads its start events.
-  for (const domain of ['Inspector', 'Page', 'Network', 'Audits', 'Debugger', 'Animation'])
-    await sendToPage(`${domain}.enable`)
+  for (const domain of WATCHED_DOMAINS) await sendToPage(`${domain}.enable`)
+  // Frames in other processes are attached as they appear, and wait to be set up like the page.
+  const followed = followFrames(devTools, sessionId)
+  // A service worker reports its registration's failures here, and no other session does.
+  await sendToPage('ServiceWorker.enable')
+  await followed.begin()
   // A "debugger" statement would otherwise stop the page until the time limit.
   await sendToPage('Debugger.setSkipAllPauses', { skip: true })
   isFileRequested = true
@@ -377,10 +446,13 @@ export async function watchPage(
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(watchingFailed, loaded.promise)
   await fallQuiet(() => events.length + countConnections(), watchingFailed)
-  await freezeAnimations(events, sendToPage)
-  const snapshot = await sendToPage<Snapshot>('DOMSnapshot.captureSnapshot', {
-    computedStyles: SNAPSHOT_STYLES,
-  })
+  await unlessAborted(watchingFailed, followed.settled())
+  const { snapshot, frames } = await captureFrameTree(
+    sessionId,
+    followed.children,
+    events,
+    sendToPage,
+  )
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
@@ -391,9 +463,10 @@ export async function watchPage(
   const leftOut = await readLeftOutBodies(events, loaderId, sendToPage, watchingFailed)
   return {
     findings: [...events.flatMap((event) => eventFindings(event, loaderId)), ...leftOut.findings],
-    shown: pageReadings(snapshot),
+    shown: treeReadings({ snapshot, frames }),
     sent: [...events.flatMap((event) => requestReadings(event, loaderId)), ...leftOut.sent],
     snapshot,
+    frames,
     eventsBySnapshot,
     // A move within the document, such as to a fragment, keeps its loader.
     replacedBy: frame.loaderId === loaderId ? undefined : frame.url,

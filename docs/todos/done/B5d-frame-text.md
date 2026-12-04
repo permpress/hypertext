@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B5d` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.1, 7.2 and 9.2 |
 | Depends on | B5c |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
@@ -80,3 +80,16 @@ Reading frames of another site may need a Chrome switch that changes how the pag
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Done 2026-12-03.
+
+- **How frames are reached:** Chrome 158 ignored `--disable-site-isolation-trials` and `--disable-features=site-per-process`: with both, the frame on the other origin was still a target of its own. So the harness attaches to it. `src/frames.ts` follows each `iframe` target, and the frames inside it, with `Target.setAutoAttach` (waiting for the debugger), enables the page's domains in its session and lets it run. No switch of the browser changed.
+- **Text:** `snapshotTree` holds the snapshot of the page and of each such frame, keyed by the `backendNodeId` of the element that holds it (`DOM.getFrameOwner`). `visibleText` puts the text of a frame where its element stands, and shows it only as far as the element is shown. A shown `iframe` or `frame` with no page read fails the read; an `object` or `embed` with none is no text.
+- **Loads in frames of other processes:** events of every session are now keyed by session and request, since two processes may number requests alike. An error status, a failed load or a body that never ends in the frame on the other origin fails the opening. The secret search covers the strings of those frames too.
+- **Service workers:** `ServiceWorker.workerErrorReported` fails the opening (a script that is missing or imports a missing script), and service workers of the page's origins are attached from the browser, so that what they load is seen. A service worker that loads nothing but itself opens. An attached worker that went away before it was set up is not a failure. A paint worklet already failed through the page; the audio worklet was not shown to fetch in headless Chrome, so it is untested.
+- **Dedicated and shared workers:** unchanged: they still fail the opening, as their script never ends for the page.
+- **Saved file:** `fixtures/frames/saved.html` is the three texts in nested `srcdoc` frames, built by `savedFramesPage` in `test/offline-helpers.ts`, which a test compares with the file. It passes the offline check and every score; deleting the middle frame, or the inner one, fails `kept`.
+- **Moved:** `serving`, `stalling` and `assertStillLoading` moved from `open-live.test.ts` to `offline-helpers.ts`; `serving` takes extra files.
+- **Limits:** only frames of the page are followed; a frame inside a service worker is not. The frame test cases use pages the test writes, not a real site. Chrome's own words for a closed target ("navigated or closed") decide that a worker went away.

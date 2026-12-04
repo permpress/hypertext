@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadFixtures } from '../src/manifest.ts'
 import { htmlDocument } from '../src/planted.ts'
-import { readLiveText, readSavedText } from '../src/reference.ts'
+import { readLiveText, readSavedText, visibleText } from '../src/reference.ts'
 import { startFixtureServer } from '../src/server.ts'
 import { BROWSER_TEST } from './offline-helpers.ts'
 
@@ -34,11 +34,10 @@ async function textOf(body: string, head?: string): Promise<string[]> {
   return live
 }
 
-test('each fixture without frames reads as its manifest says', BROWSER_TEST, async () => {
+test('each fixture reads as its manifest says', BROWSER_TEST, async () => {
   const server = await startFixtureServer()
   try {
     for (const { name, entry, routes } of await loadFixtures()) {
-      if (name === 'frames') continue
       const live = await readLiveText(`${server.origins[0]}/${name}/${entry}`, server.origins)
       assert.deepEqual(live, routes.chrome.text, name)
     }
@@ -92,8 +91,38 @@ test(
   },
 )
 
-test('a page with a frame fails until frames are read', BROWSER_TEST, async () => {
-  await assert.rejects(readBoth('<iframe srcdoc="<p>Inside</p>"></iframe>'), /has a frame/)
+test('the text of a frame stands where its element does', BROWSER_TEST, async () => {
+  const shown = await textOf(`<p>Before</p><iframe srcdoc="<p>Inside</p>"></iframe><p>After</p>`)
+  assert.deepEqual(shown, ['Before', 'Inside', 'After'])
+})
+
+test('a frame that is hidden shows no text', BROWSER_TEST, async () => {
+  const shown = await textOf(`<p>Shown</p>
+    <iframe srcdoc="<p>Display none</p>" style="display:none"></iframe>
+    <iframe srcdoc="<p>Visibility hidden</p>" style="visibility:hidden"></iframe>
+    <iframe srcdoc="<p>Opacity zero</p>" style="opacity:0"></iframe>`)
+  assert.deepEqual(shown, ['Shown'])
+})
+
+test('a frame that is shown and has no page read fails', () => {
+  const snapshot = {
+    strings: ['IFRAME', 'visible', '1', 'visible'],
+    documents: [
+      {
+        nodes: {
+          nodeType: [1],
+          nodeName: [0],
+          nodeValue: [-1],
+          backendNodeId: [7],
+          contentDocumentIndex: { index: [], value: [] },
+          parentIndex: [-1],
+          attributes: [[]],
+        },
+        layout: { nodeIndex: [0], styles: [[1, 2, 3]], text: [-1] },
+      },
+    ],
+  }
+  assert.throws(() => visibleText({ snapshot, frames: new Map() }), /iframe that was not read/)
 })
 
 test(
