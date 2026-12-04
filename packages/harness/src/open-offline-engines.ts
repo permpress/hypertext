@@ -21,10 +21,15 @@ import { startSinkhole } from './sinkhole.ts'
 
 export type PlaywrightEngine = 'firefox' | 'webkit'
 
+/** Firefox on Linux wrote no lookup of a plain link or a dns-prefetch hint to its resolver log. */
+const LINUX_FIREFOX_LOOKUPS =
+  'name lookups on Linux: the resolver log of Firefox showed none for a plain link or a dns-prefetch hint, so only the static scan fails them'
+
 /** What a run in each engine, and in Chrome, cannot see; the static scan covers some of it. */
 export const UNOBSERVED = {
   chromium: ['name lookups: none of the planted hints were logged, behind the proxy or without it'],
   firefox: [
+    ...(process.platform === 'linux' ? [LINUX_FIREFOX_LOOKUPS] : []),
     'scripts the browser compiled, which Playwright does not report',
     'a secret in a shadow tree or in the value of a form field: only the markup and text are read',
     'a blocked load that Firefox does not report to the console',
@@ -33,7 +38,7 @@ export const UNOBSERVED = {
     'a preconnect hint: Firefox opened no connection and looked up no name',
   ],
   webkit: [
-    'UDP and loopback: WebKit has no switch for them; WebRTC and WebTransport are removed from the page, so a file that uses them is not seen by the run, and a page may reach TCP ports on this machine',
+    'UDP and loopback: WebKit has no switch for them; WebRTC and WebTransport are removed from the page, so a file that uses them is not seen by the run, and a request to a port on this machine goes there, not to the proxy (on Linux it hangs the load)',
     'name lookups: WebKit keeps no resolver log, and nothing here stops it asking the system, so a plain link and a dns-prefetch hint pass its run and the name may leave this machine',
     'scripts the browser compiled, which Playwright does not report',
     'a secret in a shadow tree or in the value of a form field: only the markup and text are read',
@@ -209,14 +214,6 @@ export async function checkInEngine(
     page.on('console', (message) =>
       findings.push(...consoleFinding(message.type(), message.text())),
     )
-    if (process.env.PM_DEBUG) {
-      page.on('request', (r) => console.error('PMDEBUG req', engine, r.url()))
-      page.on('requestfailed', (r) =>
-        console.error('PMDEBUG failed', engine, r.url(), r.failure()?.errorText),
-      )
-      page.on('requestfinished', (r) => console.error('PMDEBUG finished', engine, r.url()))
-      page.on('pageerror', (e) => console.error('PMDEBUG pageerror', engine, String(e)))
-    }
     page.on('request', (request) => {
       findings.push(...requestFinding(request, fileUrl))
       sent.push(...requestReadings(request))
@@ -227,16 +224,6 @@ export async function checkInEngine(
     const shown = await unlessAborted(deadline, pageReadings(page))
     await browser.close()
     const names = engine === 'firefox' ? await lookedUpNames(logFolder) : []
-    if (process.env.PM_DEBUG && engine === 'firefox') {
-      for (const f of await readdir(logFolder))
-        console.error(
-          'PMDEBUG',
-          (await readFile(join(logFolder, f), 'utf8'))
-            .split('\n')
-            .filter((l) => /invalid|Lookup|Resolve/i.test(l))
-            .slice(0, 8),
-        )
-    }
     const lookups = names.map((name) => engineFinding('name lookup', `looked up ${name}`))
     const notPassedOn = sinkhole.notPassedOn()
     const connections = notPassedOn.map((to) => engineFinding('sinkhole', `connection to ${to}`))

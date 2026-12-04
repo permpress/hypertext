@@ -113,13 +113,9 @@ export interface ForbiddenListeners {
   destinations: string[]
 }
 
-/**
- * Runs `use` with a TCP and a UDP listener on loopback, then expects that nothing reached them,
- * except the kinds in `allowed`.
- */
+/** Runs `use` with a TCP and a UDP listener on loopback, then expects that nothing reached them. */
 export async function withForbiddenListeners(
   use: (listeners: ForbiddenListeners) => Promise<void>,
-  allowed: readonly ('TCP' | 'UDP')[] = [],
 ): Promise<void> {
   const reached: string[] = []
   const web = createServer((socket) => {
@@ -148,10 +144,7 @@ peer.createOffer().then((offer) => peer.setLocalDescription(offer))
       'socket.invalid',
     ]
     await use({ markup, destinations })
-    assert.deepEqual(
-      reached.filter((kind) => !allowed.includes(kind as 'TCP' | 'UDP')),
-      [],
-    )
+    assert.deepEqual(reached, [])
   } finally {
     web.close()
     datagrams.close()
