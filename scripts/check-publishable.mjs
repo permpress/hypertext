@@ -9,7 +9,7 @@ import { filesUnder } from './list-files.mjs'
 import { readPackages } from './read-packages.mjs'
 
 // Folders under packages/. Every other manifest, the root one included, must be private.
-const PUBLISHABLE = ['core']
+export const PUBLISHABLE = ['core']
 // Trusted publishing refuses a package whose repository address differs from the repository
 // that builds it.
 const REPOSITORY_URL = 'git+https://github.com/permpress/packmein.git'
@@ -73,9 +73,25 @@ function fileProblems({ manifest, sources, packed }) {
   ]
 }
 
-// A publishable entry of `packages` also holds `sources`, the files under its src/, and `packed`,
+// Changesets must publish publicly and give every publishable package one shared version, which
+// means one `fixed` group that names them all. A glob would also catch the private harness,
+// which has no version.
+function changesetProblems(changesetConfig, publishableNames) {
+  const sharesOneVersion = (changesetConfig.fixed ?? []).some((group) =>
+    publishableNames.every((name) => group.includes(name)),
+  )
+  const rules = [
+    [changesetConfig.access === 'public', 'needs "access": "public"'],
+    [sharesOneVersion, `needs one "fixed" group naming ${publishableNames.join(', ')}`],
+  ]
+  return rules
+    .filter(([holds]) => !holds)
+    .map(([, problem]) => `.changeset/config.json: ${problem}`)
+}
+
+// `changesetConfig` is the parsed .changeset/config.json. A publishable entry of `packages` also holds `sources`, the files under its src/, and `packed`,
 // the files its tarball would hold.
-export function problems({ rootManifest, packages }) {
+export function problems({ rootManifest, changesetConfig, packages }) {
   const isListed = (entry) => PUBLISHABLE.includes(entry.directory)
   const notFound = PUBLISHABLE.filter(
     (directory) => !packages.some((entry) => entry.directory === directory),
@@ -91,7 +107,13 @@ export function problems({ rootManifest, packages }) {
         (problem) => `${entry.manifest.name}: ${problem}`,
       ),
     )
-  return [...notFound, ...notPrivate, ...faulty]
+  const publishableNames = packages.filter(isListed).map((entry) => entry.manifest.name)
+  return [
+    ...notFound,
+    ...notPrivate,
+    ...faulty,
+    ...changesetProblems(changesetConfig, publishableNames),
+  ]
 }
 
 // A dry run of `pack` stays on this machine. It runs the package's build first, as publishing does.
@@ -116,7 +138,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     return { ...entry, sources: filesUnder(srcPath), packed: dryRunPack(packagePath) }
   })
   const rootManifest = JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8'))
-  const found = problems({ rootManifest, packages })
+  const changesetConfig = JSON.parse(
+    readFileSync(join(repositoryRoot, '.changeset', 'config.json'), 'utf8'),
+  )
+  const found = problems({ rootManifest, changesetConfig, packages })
   for (const problem of found) console.error(`publishable: ${problem}`)
   if (found.length) process.exit(1)
   console.log('publishable packages: ok')

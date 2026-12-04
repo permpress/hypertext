@@ -73,7 +73,7 @@ The owner then reported "publishing done", without saying which command succeede
 
 ## Configure the trusted publisher when the release workflow is ready
 
-**Wait until the release workflow is on `main` and a new version is ready.** The workflow does not exist yet. A new trusted publisher expires unless its first publish succeeds within two days ([npm: trusted publishing](https://docs.npmjs.com/trusted-publishers)).
+**Wait until the release workflow is on `main` and a new version is ready.** The workflow is `.github/workflows/release.yml`; it publishes with `npm publish`, which is the allowed action to select below. A new trusted publisher expires unless its first publish succeeds within two days ([npm: trusted publishing](https://docs.npmjs.com/trusted-publishers)).
 
 On npmjs.com, open the settings of `@packmein/core`, find **Trusted Publisher** and choose **GitHub Actions**. Enter:
 

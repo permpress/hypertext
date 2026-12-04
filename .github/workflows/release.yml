@@ -1,0 +1,77 @@
+name: Release
+
+# Runs only for pushes to main, so a pull request from a fork never reaches it.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, and a running release is never cancelled: stopping a publish halfway
+# leaves some packages out. A run waiting behind it may be replaced by a newer one, which builds
+# the newest main and so publishes every version the registry still lacks.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    # Opens or updates the "Version Packages" pull request from the changesets on main.
+    if: github.repository == 'permpress/packmein'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@v2.1.2
+        with:
+          version-script: pnpm exec changeset version
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    # Publishes each package version the registry lacks. Only this job may ask for an identity
+    # token, which npm exchanges for a short-lived publish credential: no npm token is stored.
+    if: github.repository == 'permpress/packmein'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v6.1.1
+      # No dependency cache: a poisoned cache must not reach a job that can publish.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        with: { bun-version-file: .bun-version }
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Check the npm version
+        run: |
+          v=$(npm --version)
+          printf '%s\n11.5.1\n' "$v" | sort -V -C -r || { echo "npm $v is older than 11.5.1"; exit 1; }
+      - id: pending
+        run: node scripts/release.mjs check
+      - if: steps.pending.outputs.any == 'true'
+        run: make ci
+      - if: steps.pending.outputs.any == 'true'
+        run: node scripts/release.mjs publish
