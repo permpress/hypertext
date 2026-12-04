@@ -136,11 +136,12 @@ test('a frame that is shown and has no page read fails', () => {
           nodeName: [0],
           nodeValue: [-1],
           backendNodeId: [7],
+          currentSourceURL: { index: [], value: [] },
           contentDocumentIndex: { index: [], value: [] },
           parentIndex: [-1],
           attributes: [[]],
         },
-        layout: { nodeIndex: [0], styles: [[1, 2, 3]], text: [-1] },
+        layout: { nodeIndex: [0], bounds: [[0, 0, 1, 1]], styles: [[1, 2, 3, 3]], text: [-1] },
       },
     ],
   }

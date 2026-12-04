@@ -1,4 +1,6 @@
-// Scores the text of a saved file against the text of the live page it was saved from.
+// Scores a saved file against the live page it was saved from: its text, and its images, fonts and
+// style.
+import type { PageResources } from './resources.ts'
 
 export interface Scores {
   /** The share of the reference's words that the saved text still has. */
@@ -90,5 +92,35 @@ export function compare(reference: readonly string[], saved: readonly string[]):
     kept: share(shared, referenceWords.length),
     noExtra: share(shared, savedWords.length),
     order,
+  }
+}
+
+export interface ResourceScores {
+  /** The share of the weight of the reference's images and fonts that the saved page still shows. */
+  resources: number
+  /** The share of the reference's style declarations that the saved page still has. */
+  styles: number
+}
+
+/**
+ * Compares what two pages show of images, fonts and style. A resource is kept when the saved page
+ * shows as many with the same bytes; the weight of the ones that are not is what is lost. A page
+ * that shows none scores 1 on `resources`, and one that declares none scores 1 on `styles`.
+ */
+export function compareResources(reference: PageResources, saved: PageResources): ResourceScores {
+  const remaining = countWords(saved.uses.map(({ kind, hash }) => `${kind}:${hash}`))
+  let total = 0
+  let lost = 0
+  for (const { kind, hash, weight } of reference.uses) {
+    total += weight
+    const key = `${kind}:${hash}`
+    const left = remaining.get(key) ?? 0
+    if (left > 0) remaining.set(key, left - 1)
+    else lost += weight
+  }
+  const kept = sharedWords(reference.declarations, saved.declarations)
+  return {
+    resources: total === 0 ? 1 : 1 - lost / total,
+    styles: share(kept, reference.declarations.length),
   }
 }

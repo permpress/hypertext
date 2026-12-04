@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { type DevTools, type DevToolsEvent, withIsolatedChrome } from './chrome.ts'
 import { type FrameFollower, followFrames, isTargetGoneError, WATCHED_DOMAINS } from './frames.ts'
+import { type ResourceReads, readResourceBodies } from './resource-reads.ts'
 import {
   type Finding,
   type FindingKind,
@@ -71,6 +72,8 @@ export interface SnapshotDocument {
     nodeName: number[]
     nodeValue: number[]
     backendNodeId: number[]
+    /** For each image, the address it shows, as indexes into `strings`; only for images. */
+    currentSourceURL: { index: number[]; value: number[] }
     /** For the nodes of frames in this process, the index of the document that each holds. */
     contentDocumentIndex: { index: number[]; value: number[] }
     /** For each node, the index of its parent; -1 for a document. */
@@ -81,6 +84,8 @@ export interface SnapshotDocument {
   layout: {
     /** For each laid-out node, the index of its DOM node. */
     nodeIndex: number[]
+    /** For each laid-out node, its box as x, y, width and height. */
+    bounds: number[][]
     /** For each laid-out node, the values of `SNAPSHOT_STYLES` in order, as indexes into `strings`. */
     styles: number[][]
     text: number[]
@@ -90,7 +95,10 @@ export interface SnapshotDocument {
 export const TEXT_NODE = 3
 
 /** The styles that a snapshot reports for each laid-out node, in this order. */
-const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility'] as const
+const SNAPSHOT_STYLES = ['visibility', 'opacity', 'content-visibility', 'font-family'] as const
+
+/** Where each style stands in the values that a snapshot gives for a laid-out node. */
+export const STYLE_AT = { visibility: 0, opacity: 1, contentVisibility: 2, fontFamily: 3 } as const
 
 interface IssueAdded {
   issue: { details: { contentSecurityPolicyIssueDetails?: PolicyIssue } }
@@ -304,6 +312,8 @@ export interface PageReport {
   eventsBySnapshot: readonly DevToolsEvent[]
   /** The address of the document that took the place of the one asked for, if one did. */
   replacedBy: string | undefined
+  /** What the page loaded of images and fonts and its style sheets; only if it was asked for. */
+  resources: ResourceReads | undefined
 }
 
 /** What `Page.getFrameTree` answers, as far as it is read here. */
@@ -413,6 +423,7 @@ export async function watchPage(
   devTools: DevTools,
   url: string,
   countConnections: () => number,
+  { readResources = false }: { readResources?: boolean | undefined } = {},
 ): Promise<PageReport> {
   const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
     url: 'about:blank',
@@ -442,9 +453,11 @@ export async function watchPage(
     session = sessionId,
   ) => unlessAborted(watchingFailed, devTools.send<Result>(method, params, session))
   // Animation is enabled with the rest, as `freezeAnimations` reads its start events.
-  for (const domain of WATCHED_DOMAINS) await sendToPage(`${domain}.enable`)
+  // The style sheets are asked of Chrome's CSS domain, which reports each as it is enabled.
+  const extraDomains = readResources ? ['DOM', 'CSS'] : []
+  for (const domain of [...WATCHED_DOMAINS, ...extraDomains]) await sendToPage(`${domain}.enable`)
   // Frames in other processes are attached as they appear, and wait to be set up like the page.
-  const followed = followFrames(devTools, sessionId)
+  const followed = followFrames(devTools, sessionId, extraDomains)
   // A service worker reports its registration's failures here, and no other session does.
   await sendToPage('ServiceWorker.enable')
   await followed.begin()
@@ -466,6 +479,7 @@ export async function watchPage(
   if (followed.attachedCount() !== attached)
     throw new Error('a frame was attached while the page was read')
   const { snapshot } = tree
+  const resources = readResources ? await readResourceBodies(events, sendToPage) : undefined
   const eventsBySnapshot = [...events]
   const { frame } = (await sendToPage<FrameTree>('Page.getFrameTree')).frameTree
   // With the debugger off, the script of the next command is not reported as one of the page's.
@@ -481,6 +495,7 @@ export async function watchPage(
     snapshot,
     tree,
     eventsBySnapshot,
+    resources,
     // A move within the document, such as to a fragment, keeps its loader.
     replacedBy: frame.loaderId === loaderId ? undefined : frame.url,
   }
@@ -507,6 +522,8 @@ export interface IsolatedWatchOptions {
   tempRoot?: string | undefined
   /** Hears each event of the browser. */
   listen?: (event: DevToolsEvent) => void
+  /** Whether `PageReport.resources` is read; it is not if left out. */
+  readResources?: boolean | undefined
 }
 
 /**
@@ -515,14 +532,20 @@ export interface IsolatedWatchOptions {
  */
 export async function watchIsolated(
   url: string,
-  { localOrigins, timeLimitMs = TIME_LIMIT_MS, tempRoot, listen }: IsolatedWatchOptions = {},
+  {
+    localOrigins,
+    timeLimitMs = TIME_LIMIT_MS,
+    tempRoot,
+    listen,
+    readResources,
+  }: IsolatedWatchOptions = {},
 ): Promise<{ page: PageReport; notPassedOn: string[] }> {
   const sinkhole = await startSinkhole(localOrigins)
   try {
     const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
     const page = await withIsolatedChrome(chromeOptions, (devTools) => {
       if (listen) devTools.listen(listen)
-      return watchPage(devTools, url, sinkhole.arrivals)
+      return watchPage(devTools, url, sinkhole.arrivals, { readResources })
     })
     return { page, notPassedOn: sinkhole.notPassedOn() }
   } finally {
