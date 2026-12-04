@@ -92,6 +92,7 @@ export interface SnapshotDocument {
   }
 }
 
+export const ELEMENT_NODE = 1
 export const TEXT_NODE = 3
 
 /** The styles that a snapshot reports for each laid-out node, in this order. */

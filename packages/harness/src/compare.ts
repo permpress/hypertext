@@ -1,5 +1,6 @@
 // Scores a saved file against the live page it was saved from: its text, and its images, fonts and
 // style.
+import type { PageBox } from './boxes.ts'
 import type { PageResources } from './resources.ts'
 
 export interface Scores {
@@ -133,5 +134,68 @@ export function compareResources(reference: PageResources, saved: PageResources)
     // Resources that weigh nothing between them are counted, so that losing all of them shows.
     resources: total > 0 ? 1 - lost / total : 1 - lostCount / Math.max(reference.uses.length, 1),
     styles: share(kept, reference.declarations.length),
+  }
+}
+
+export interface BoxScores {
+  /** The share of the area of the reference's innermost boxes that the saved page has where they stand. */
+  boxes: number
+  /** The share of all boxes, of the reference and of the saved page, that stand where one of the other is. */
+  placed: number
+}
+
+const isNear = (first: number, second: number, limitPx: number): boolean =>
+  Math.abs(first - second) <= limitPx
+
+/** How far apart two boxes are, as the sum of the differences of their corner and their size. */
+const distance = (first: PageBox, second: PageBox): number =>
+  Math.abs(first.x - second.x) +
+  Math.abs(first.y - second.y) +
+  Math.abs(first.width - second.width) +
+  Math.abs(first.height - second.height)
+
+/** Whether the corner and the size of `saved` are each within `limitPx` of those of `reference`. */
+const isSameBox = (reference: PageBox, saved: PageBox, limitPx: number): boolean =>
+  isNear(reference.x, saved.x, limitPx) &&
+  isNear(reference.y, saved.y, limitPx) &&
+  isNear(reference.width, saved.width, limitPx) &&
+  isNear(reference.height, saved.height, limitPx)
+
+/**
+ * Compares where two pages put their boxes. Each box of the reference is paired with the nearest
+ * unpaired box of the saved page of the same kind, so that a box added early does not shift the rest,
+ * and is kept when its corner and its size are each within `limitPx` pixels.
+ *
+ * `boxes` is the share of the area of the reference's innermost boxes that are kept, which is what
+ * the eye sees; the boxes that hold others would count the same area again. `placed` counts every
+ * box, so that a fixture fails for one box moved, lost or added. A page with no box scores 1.
+ */
+export function compareBoxes(
+  reference: readonly PageBox[],
+  saved: readonly PageBox[],
+  limitPx: number,
+): BoxScores {
+  const unpaired = Map.groupBy(saved, ({ kind }) => kind)
+  let leafArea = 0
+  let keptArea = 0
+  let placed = 0
+  for (const box of reference) {
+    const candidates = unpaired.get(box.kind) ?? []
+    let nearest = -1
+    for (const [at, other] of candidates.entries())
+      if (nearest < 0 || distance(box, other) < distance(box, candidates[nearest] as PageBox))
+        nearest = at
+    const other = nearest < 0 ? undefined : candidates.splice(nearest, 1)[0]
+    const isKept = other !== undefined && isSameBox(box, other, limitPx)
+    if (isKept) placed += 1
+    if (box.isLeaf) {
+      leafArea += box.width * box.height
+      if (isKept) keptArea += box.width * box.height
+    }
+  }
+  const all = Math.max(reference.length, saved.length)
+  return {
+    boxes: leafArea === 0 ? 1 : keptArea / leafArea,
+    placed: all === 0 ? 1 : placed / all,
   }
 }

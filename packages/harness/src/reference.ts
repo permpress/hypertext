@@ -7,10 +7,10 @@ import { type LiveOptions, openLivePage } from './open-live.ts'
 import {
   type SnapshotDocument,
   type SnapshotTree,
-  STYLE_AT,
   TEXT_NODE,
   watchIsolated,
 } from './open-offline.ts'
+import { snapshotDocuments } from './page-documents.ts'
 
 // Elements that may hold a page of their own.
 const FRAME_ELEMENTS = new Set(['IFRAME', 'FRAME', 'OBJECT', 'EMBED'])
@@ -18,18 +18,8 @@ const FRAME_ELEMENTS = new Set(['IFRAME', 'FRAME', 'OBJECT', 'EMBED'])
 // text. A missing page in any other frame element is a frame that was not read, which must fail.
 const MAY_HOLD_NO_PAGE = new Set(['OBJECT', 'EMBED'])
 
-interface BoxStyles {
-  visibility: string
-  opacity: string
-  contentVisibility: string
-}
-
 /** What the text of a text node looks like on screen: runs of white space are one space. */
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
-
-/** Whether a box with these styles hides what it holds, as opposed to only its own text. */
-const hidesContent = ({ opacity, contentVisibility }: BoxStyles): boolean =>
-  opacity === '0' || contentVisibility === 'hidden'
 
 /** The index of the document that the node holds, for a frame in the same process. */
 function documentHeldBy(
@@ -42,11 +32,8 @@ function documentHeldBy(
 
 /**
  * The text that the page shows, one entry for each text node, in the order of the snapshot, which
- * lists slotted nodes under their slots. A text is shown when it has a box, its `visibility` is
- * visible, and no box around it has an `opacity` of zero or a `content-visibility` of hidden. The
- * last matters because a closed `details` and an element with `hidden="until-found"` keep their
- * boxes. What it leaves out: text that only the size, the position, the colour or a clip hides;
- * the markers of lists and the content of `::before` and `::after`, which are no text nodes; and
+ * lists slotted nodes under their slots. A text is shown as `isShown` of `page-documents.ts` says.
+ * What it leaves out: text that only the size, the position, the colour or a clip hides; the markers of lists and the content of `::before` and `::after`, which are no text nodes; and
  * the values of form fields.
  *
  * The text of a frame stands where its element does, and is shown as the element is. Throws when a
@@ -57,28 +44,9 @@ export function visibleText(tree: SnapshotTree, documentIndex = 0): string[] {
   const stringAt = (index = -1) => snapshot.strings[index] ?? ''
   const document = snapshot.documents[documentIndex]
   if (!document) throw new Error(`the snapshot has no document ${documentIndex}`)
-  const { nodes, layout } = document
+  const { nodes } = document
 
-  // A node with no box has no entry, and so is not shown.
-  const stylesOfNode = new Map<number, BoxStyles>()
-  for (const [box, node] of layout.nodeIndex.entries()) {
-    const values = (layout.styles[box] ?? []).map(stringAt)
-    const visibility = values[STYLE_AT.visibility] ?? ''
-    const opacity = values[STYLE_AT.opacity] ?? ''
-    const contentVisibility = values[STYLE_AT.contentVisibility] ?? ''
-    stylesOfNode.set(node, { visibility, opacity, contentVisibility })
-  }
-  const hasHidingAround = (node: number): boolean => {
-    for (let at = nodes.parentIndex[node] ?? -1; at >= 0; at = nodes.parentIndex[at] ?? -1) {
-      const styles = stylesOfNode.get(at)
-      if (styles && hidesContent(styles)) return true
-    }
-    return false
-  }
-  const isShown = (node: number): boolean => {
-    const styles = stylesOfNode.get(node)
-    return styles?.visibility === 'visible' && !hidesContent(styles) && !hasHidingAround(node)
-  }
+  const { isShown } = snapshotDocuments(snapshot)[documentIndex] ?? { isShown: () => false }
   const textOfFrame = (node: number): string[] => {
     const innerDocumentIndex = documentHeldBy(node, nodes.contentDocumentIndex)
     if (innerDocumentIndex !== undefined) return visibleText(tree, innerDocumentIndex)
