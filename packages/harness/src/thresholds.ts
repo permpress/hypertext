@@ -1,6 +1,8 @@
 // The lowest score of each measure that a page passes with. The thresholds below are
 // proposals to calibrate against the noise of measured runs.
-import type { BoxScores, PixelScores, ResourceScores, Scores } from './compare.ts'
+
+import type { BoxScores, PixelScores, ResourceScores, Scores, StateScores } from './compare.ts'
+import type { SizeScores } from './cost.ts'
 
 /** The lowest score that a page passes with, for each measure that a set of scores has. */
 export type Thresholds<S> = Record<keyof S, number>
@@ -55,6 +57,12 @@ export function pixelVerdict({ pixels }: PixelScores): 'pass' | 'review' | 'fail
   if (pixels >= REAL_PAGE_PIXEL_THRESHOLDS.pixels) return 'pass'
   return pixels >= REAL_PAGE_PIXEL_REVIEW_FLOOR ? 'review' : 'fail'
 }
+
+/** Every form, dialog, shadow and canvas state of a fixture must be held. The plan sets none for real pages. */
+export const FIXTURE_STATE_THRESHOLDS: Thresholds<StateScores> = { state: 1 }
+
+/** A fixture's output may take at most 1.6 times its unique resource bytes plus its markup. */
+export const FIXTURE_SIZE_THRESHOLDS: Thresholds<SizeScores> = { size: 1 }
 
 /** What each score that is below its threshold says, empty when the text passes. */
 export function failedScores<S extends object>(scores: S, thresholds: Thresholds<S>): string[] {

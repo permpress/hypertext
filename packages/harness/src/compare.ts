@@ -228,3 +228,17 @@ function isSamePixel(reference: Pixels, saved: Pixels, pixel: number, tolerance:
     return Math.abs((reference.rgba[byte] ?? 0) - (saved.rgba[byte] ?? 0)) <= tolerance
   })
 }
+
+export interface StateScores {
+  /** The share of the reference's state, such as a checked box or an open dialog, that the saved page holds. */
+  state: number
+}
+
+/**
+ * Compares the state of two pages, each as lines of text. A line of the reference is kept when the
+ * saved page has as many of it; a page with no state scores 1, and state that only the saved page
+ * holds costs nothing here.
+ */
+export function compareState(reference: readonly string[], saved: readonly string[]): StateScores {
+  return { state: share(sharedWords(reference, saved), reference.length) }
+}

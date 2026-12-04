@@ -1,0 +1,106 @@
+// What a saved file costs: its size against the bytes of the resources it holds, and the time and
+// memory of opening it.
+import { execFile } from 'node:child_process'
+import { readFile, stat } from 'node:fs/promises'
+import { promisify } from 'node:util'
+
+const run = promisify(execFile)
+
+/** How many times the unique resource bytes the output may take, before the markup is added. */
+const SIZE_FACTOR = 1.6
+
+export interface SizeScores {
+  /** The size that the output may be, over the size it is, at most 1: below 1 it is too large. */
+  size: number
+}
+
+/** What a saved file weighs, and how much of that is markup rather than embedded resources. */
+export interface OutputSize {
+  outputBytes: number
+  /** The bytes of the file once each `data:` address is cut down to its scheme. */
+  markupBytes: number
+}
+
+/** The size of the saved file at `path`, with the bytes that its embedded resources take left out. */
+export async function readOutputSize(path: string): Promise<OutputSize> {
+  const text = await readFile(path, 'utf8')
+  const markup = text.replace(/data:[^"')\s]*/g, 'data:')
+  return { outputBytes: (await stat(path)).size, markupBytes: Buffer.byteLength(markup) }
+}
+
+/**
+ * Scores the size of a saved file against the bytes of the resources that the live page loaded,
+ * each of different bytes counted once. The output may take `SIZE_FACTOR` times those bytes plus its
+ * own markup; a resource embedded twice, or more than once in another form, spends that quickly.
+ */
+export function compareSize(
+  uniqueResourceBytes: number,
+  { outputBytes, markupBytes }: OutputSize,
+): SizeScores {
+  const budget = SIZE_FACTOR * uniqueResourceBytes + markupBytes
+  return { size: outputBytes <= budget ? 1 : budget / outputBytes }
+}
+
+export interface Measured<T> {
+  result: T
+  /** Wall-clock milliseconds that the run took. */
+  milliseconds: number
+  /**
+   * The most memory, in bytes, that the browser's processes held together at one sample, as the sum
+   * of their resident sizes, so that pages shared between them are counted more than once; undefined
+   * when it could not be read.
+   */
+  peakMemoryBytes: number | undefined
+}
+
+/** How often the memory of the browser is sampled, in milliseconds. */
+const SAMPLE_EVERY_MS = 50
+
+/** The kilobytes of resident memory that `ps` lists for each process whose command names `marker`. */
+async function residentKilobytes(marker: string, ps: string): Promise<number | undefined> {
+  try {
+    const { stdout } = await run(ps, ['-axo', 'rss=,command='], { maxBuffer: 64 * 1024 * 1024 })
+    const sizes = stdout
+      .split('\n')
+      .filter((line) => line.includes(marker))
+      .map((line) => Number.parseInt(line.trim(), 10))
+      .filter((size) => Number.isFinite(size))
+    return sizes.length === 0 ? undefined : sizes.reduce((sum, size) => sum + size, 0)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Runs `work` and records its time and the peak memory of the browser processes that it starts,
+ * which are found by `marker`, a text that only their command lines hold, such as the folder that
+ * holds their profiles. When no sample sees a process, or `ps` fails, the memory is undefined and
+ * not zero: nothing was measured.
+ */
+export async function measured<T>(
+  marker: string,
+  work: () => Promise<T>,
+  ps = 'ps',
+): Promise<Measured<T>> {
+  let peak: number | undefined
+  let sampling = true
+  const sampler = (async () => {
+    while (sampling) {
+      const now = await residentKilobytes(marker, ps)
+      if (now !== undefined) peak = Math.max(peak ?? 0, now)
+      await new Promise((done) => setTimeout(done, SAMPLE_EVERY_MS))
+    }
+  })()
+  const started = performance.now()
+  try {
+    const result = await work()
+    return {
+      result,
+      milliseconds: performance.now() - started,
+      peakMemoryBytes: undefined === peak ? undefined : peak * 1024,
+    }
+  } finally {
+    sampling = false
+    await sampler
+  }
+}

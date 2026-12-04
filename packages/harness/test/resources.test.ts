@@ -29,6 +29,7 @@ const use = (hash: string, weight: number, kind: 'image' | 'font' = 'image') => 
 const page = (uses: PageResources['uses'], declarations: string[] = []): PageResources => ({
   uses,
   declarations,
+  uniqueBytes: 0,
 })
 
 test('declarations are normalized and leave out what a saved file rewrites', () => {

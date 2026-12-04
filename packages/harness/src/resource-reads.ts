@@ -14,6 +14,8 @@ export interface LoadedResource {
   type: ResourceType
   /** The SHA-256 of the bytes that came, in hexadecimal. */
   hash: string
+  /** How many bytes came. */
+  bytes: number
 }
 
 export interface StyleSheetText {
@@ -96,7 +98,12 @@ async function readLoads(events: readonly DevToolsEvent[], send: Send): Promise<
     })
     if (!answer) continue
     const bytes = Buffer.from(answer.body, answer.base64Encoded ? 'base64' : 'utf8')
-    loads.push({ urls, type, hash: createHash('sha256').update(bytes).digest('hex') })
+    loads.push({
+      urls,
+      type,
+      hash: createHash('sha256').update(bytes).digest('hex'),
+      bytes: bytes.length,
+    })
   }
   return loads
 }

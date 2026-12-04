@@ -80,6 +80,12 @@ export interface SnapshotDocument {
     parentIndex: number[]
     /** For each node, the names and values of its attributes in turn. */
     attributes: number[][]
+    /** For the text fields, text areas and selects, the value, as indexes into `strings`. */
+    inputValue: { index: number[]; value: number[] }
+    /** The nodes of the checkboxes and radio buttons that are checked. */
+    inputChecked: { index: number[] }
+    /** The nodes of the options that are selected. */
+    optionSelected: { index: number[] }
   }
   layout: {
     /** For each laid-out node, the index of its DOM node. */
