@@ -5,7 +5,9 @@ import { LIB, fileUrl, withEngine } from './src/engines.mjs'
 
 const rep = JSON.parse(readFileSync('out/repair.json', 'utf8'))
 const jobs = []
+const KEEP = new Set(['split', 'wrap', 'retag-N-span', 'wrap+split+retag-N-span+drop', 'wrap+retag-N-span+drop'])
 for (const r of rep) for (const [strategy, v] of Object.entries(r.repairs ?? {})) {
+  if (!KEEP.has(strategy)) continue
   const file = `out/fid/${r.id}.${strategy}.html`
   if (v.status === 'converged' && existsSync(file)) jobs.push({ id: r.id, strategy, file: `${process.cwd()}/${file}`, html: v.html })
 }
