@@ -123,13 +123,12 @@ test('the value of a password field is not state', BROWSER_TEST, async () => {
  */
 function paymentForm(filled: boolean, name: string): string {
   const secret = (value: string) => (filled ? ` value="${value}"` : '')
-  const month = (selected: string) => (filled ? selected : '')
   return `<input autocomplete="name" value="${name}">
 <input type="text" autocomplete="cc-number"${secret('4111111111111111')}>
 <input autocomplete="Section-Pay BILLING cc-csc"${secret('123')}>
 <input type="text" autocomplete="one-time-code"${secret('987654')}>
 <textarea autocomplete="cc-name">${filled ? 'Ada Lovelace' : ''}</textarea>
-<select autocomplete="cc-exp-month"><option>01</option><option${month(' selected')}>02</option></select>`
+<select autocomplete="cc-exp-month"><option>01</option><option${filled ? ' selected' : ''}>02</option></select>`
 }
 
 test(
