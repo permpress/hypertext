@@ -1,4 +1,4 @@
-// The lowest score of each text measure that a page passes with. Both sets of thresholds are
+// The lowest score of each measure that a page passes with. Both sets of thresholds are
 // proposals to calibrate against the noise of measured runs.
 import type { ResourceScores, Scores } from './compare.ts'
 

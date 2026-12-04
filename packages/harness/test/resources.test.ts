@@ -3,14 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { compareResources } from '../src/compare.ts'
+import { declarationsOf, fontFacesOf } from '../src/css.ts'
 import { FIXTURES_ROOT } from '../src/manifest.ts'
 import { checkOffline } from '../src/open-offline.ts'
-import {
-  declarationsOf,
-  type PageResources,
-  readLiveResources,
-  readSavedResources,
-} from '../src/resources.ts'
+import { type PageResources, readLiveResources, readSavedResources } from '../src/resources.ts'
 import { startFixtureServer } from '../src/server.ts'
 import {
   FIXTURE_RESOURCE_THRESHOLDS,
@@ -42,6 +38,34 @@ test('declarations are normalized and leave out what a saved file rewrites', () 
   assert.deepEqual(declarationsOf(css), ['.A h1{color:red}', '.A h1{background:url() no-repeat}'])
 })
 
+test('declarations are read whole around semicolons and braces in values', () => {
+  const css = `.a{background:url(data:image/png;base64,AAA) no-repeat; color:red}
+    .b{content:";}"; margin:0 ! important}
+    @import url("data:text/css;base64,AAAA"); .c{--Foo:1}`
+  assert.deepEqual(declarationsOf(css), [
+    '.a{background:url() no-repeat}',
+    '.a{color:red}',
+    '.b{content:";}"}',
+    '.b{margin:0 !important}',
+    '.c{--Foo:1}',
+  ])
+})
+
+test('declarations keep the condition of an at-rule, and leave out nested rules', () => {
+  const css = '@media (max-width:1px){.a{b:c}} .d{e:f; .g{h:i}} @keyframes k{from{a:b}}'
+  assert.deepEqual(declarationsOf(css), [
+    '@media (max-width:1px) .a{b:c}',
+    '.d{e:f}',
+    '@keyframes k from{a:b}',
+  ])
+})
+
+test('font faces are read with their family and addresses, and not from comments', () => {
+  const css = `/* @font-face{font-family:Gone;src:url(g.ttf)} */
+    @media print { @font-face { font-family: "Two Words"; src: url(a.woff2) format("woff2"), url('b.ttf') } }`
+  assert.deepEqual(fontFacesOf(css), [{ family: 'Two Words', addresses: ['a.woff2', 'b.ttf'] }])
+})
+
 test('lost weight lowers resources, and what the saved page adds does not', () => {
   const reference = page([use('a', 300), use('b', 100)])
   assert.equal(compareResources(reference, page([use('a', 1)])).resources, 0.75)
@@ -57,6 +81,15 @@ test('an image shown twice must be kept twice, and a font is not an image', () =
   assert.equal(compareResources(reference, page([use('a', 100)])).resources, 0.5)
   const font = compareResources(page([use('a', 100, 'font')]), page([use('a', 100)]))
   assert.equal(font.resources, 0)
+})
+
+test('the heaviest copy is the one kept, and resources of no weight are counted', () => {
+  const reference = page([use('a', 100), use('a', 300)])
+  assert.equal(compareResources(reference, page([use('a', 1)])).resources, 0.75)
+  assert.equal(
+    compareResources(page([use('a', 0), use('b', 0)]), page([use('a', 0)])).resources,
+    0.5,
+  )
 })
 
 test('a page with nothing to keep scores 1, and style declarations are counted by share', () => {

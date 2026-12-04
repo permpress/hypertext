@@ -95,6 +95,9 @@ export function compare(reference: readonly string[], saved: readonly string[]):
   }
 }
 
+/** What names a resource among those of a page: a font and an image of the same bytes differ. */
+const resourceKey = ({ kind, hash }: { kind: string; hash: string }): string => `${kind}:${hash}`
+
 export interface ResourceScores {
   /** The share of the weight of the reference's images and fonts that the saved page still shows. */
   resources: number
@@ -105,22 +108,30 @@ export interface ResourceScores {
 /**
  * Compares what two pages show of images, fonts and style. A resource is kept when the saved page
  * shows as many with the same bytes; the weight of the ones that are not is what is lost. A page
- * that shows none scores 1 on `resources`, and one that declares none scores 1 on `styles`.
+ * that shows none scores 1 on `resources`, and one that declares none scores 1 on `styles`. If
+ * the resources of the reference weigh nothing together, they are counted in place of weighed.
  */
 export function compareResources(reference: PageResources, saved: PageResources): ResourceScores {
-  const remaining = countWords(saved.uses.map(({ kind, hash }) => `${kind}:${hash}`))
+  const remaining = countWords(saved.uses.map(resourceKey))
+  // The heaviest copies are the ones kept, so that the order of the page does not decide the loss.
+  const byWeight = [...reference.uses].sort((first, second) => second.weight - first.weight)
   let total = 0
   let lost = 0
-  for (const { kind, hash, weight } of reference.uses) {
-    total += weight
-    const key = `${kind}:${hash}`
+  let lostCount = 0
+  for (const use of byWeight) {
+    total += use.weight
+    const key = resourceKey(use)
     const left = remaining.get(key) ?? 0
     if (left > 0) remaining.set(key, left - 1)
-    else lost += weight
+    else {
+      lost += use.weight
+      lostCount += 1
+    }
   }
   const kept = sharedWords(reference.declarations, saved.declarations)
   return {
-    resources: total === 0 ? 1 : 1 - lost / total,
+    // Resources that weigh nothing between them are counted, so that losing all of them shows.
+    resources: total > 0 ? 1 - lost / total : 1 - lostCount / Math.max(reference.uses.length, 1),
     styles: share(kept, reference.declarations.length),
   }
 }

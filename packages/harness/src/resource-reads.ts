@@ -8,9 +8,9 @@ import { isTargetGoneError } from './frames.ts'
 const RESOURCE_TYPES = ['Image', 'Font'] as const
 type ResourceType = (typeof RESOURCE_TYPES)[number]
 
-interface LoadedResource {
-  /** The address that was asked for; for a `data:` address, the whole address. */
-  url: string
+export interface LoadedResource {
+  /** The addresses that were asked for, the first before any redirect; a `data:` address is whole. */
+  urls: string[]
   type: ResourceType
   /** The SHA-256 of the bytes that came, in hexadecimal. */
   hash: string
@@ -30,8 +30,8 @@ export interface ResourceReads {
 /** Sends a command to the page or, with a session, to a frame in another process. */
 type Send = <Result>(method: string, params?: object, sessionId?: string) => Promise<Result>
 
-interface Request {
-  url: string
+interface LoadingRequest {
+  urls: string[]
   type: string
   sessionId: string
   requestId: string
@@ -39,12 +39,13 @@ interface Request {
   isFinished: boolean
 }
 
+/** Request ids repeat from one session to the next, so a request is named by both. */
 const keyOf = ({ sessionId = '', params }: DevToolsEvent): string =>
   `${sessionId}/${(params as { requestId: string }).requestId}`
 
 /** The requests that the events report, with how each one went. */
-function requestsOf(events: readonly DevToolsEvent[]): Request[] {
-  const requests = new Map<string, Request>()
+function requestsOf(events: readonly DevToolsEvent[]): LoadingRequest[] {
+  const requests = new Map<string, LoadingRequest>()
   for (const event of events) {
     const { method, params, sessionId = '' } = event
     if (method === 'Network.requestWillBeSent') {
@@ -53,15 +54,19 @@ function requestsOf(events: readonly DevToolsEvent[]): Request[] {
         type: string
         request: { url: string }
       }
-      const status = 0
-      requests.set(keyOf(event), {
-        url: request.url,
-        type,
-        sessionId,
-        requestId,
-        status,
-        isFinished: false,
-      })
+      const known = requests.get(keyOf(event))
+      // A redirect repeats the event of the request it follows, under the same id.
+      if (known) known.urls.push(request.url)
+      else
+        requests.set(keyOf(event), {
+          urls: [request.url],
+          type,
+          sessionId,
+          requestId,
+          // The status stays 0 until a response comes.
+          status: 0,
+          isFinished: false,
+        })
     }
     const request = requests.get(keyOf(event))
     if (!request) continue
@@ -77,7 +82,7 @@ const isResourceType = (type: string): type is ResourceType =>
 
 async function readLoads(events: readonly DevToolsEvent[], send: Send): Promise<LoadedResource[]> {
   const loads: LoadedResource[] = []
-  for (const { url, type, sessionId, requestId, status, isFinished } of requestsOf(events)) {
+  for (const { urls, type, sessionId, requestId, status, isFinished } of requestsOf(events)) {
     // An error page is no image or font, and a load that did not finish has no body.
     if (!isResourceType(type) || !isFinished || status >= 400) continue
     const answer = await send<{ body: string; base64Encoded: boolean }>(
@@ -85,10 +90,13 @@ async function readLoads(events: readonly DevToolsEvent[], send: Send): Promise<
       { requestId },
       sessionId,
     ).catch((error: unknown) => {
-      throw new Error(`could not read the body of ${url.slice(0, 80)}: ${error}`)
+      // A frame that went away took its loads with it.
+      if (isTargetGoneError(error)) return undefined
+      throw new Error(`could not read the body of ${(urls[0] ?? '').slice(0, 80)}: ${error}`)
     })
+    if (!answer) continue
     const bytes = Buffer.from(answer.body, answer.base64Encoded ? 'base64' : 'utf8')
-    loads.push({ url, type, hash: createHash('sha256').update(bytes).digest('hex') })
+    loads.push({ urls, type, hash: createHash('sha256').update(bytes).digest('hex') })
   }
   return loads
 }
@@ -116,11 +124,14 @@ async function readStyleSheets(
       sheets.push({ text, baseUrl: sourceURL })
     } catch (error) {
       // A sheet that the page removed after it added it is no longer part of the page.
-      if (!isTargetGoneError(error) && !`${error}`.includes('No style sheet')) throw error
+      if (!isTargetGoneError(error) && !isStyleSheetGoneError(error)) throw error
     }
   }
   return sheets
 }
+
+/** Whether the error says that a style sheet is gone, in the words that Chrome 158 uses. */
+const isStyleSheetGoneError = (error: unknown): boolean => `${error}`.includes('No style sheet')
 
 /** Reads the loaded images and fonts and the style sheets that the events of a page report. */
 export async function readResourceBodies(

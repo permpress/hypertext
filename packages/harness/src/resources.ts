@@ -3,17 +3,20 @@
 import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { declarationsOf, fontFacesOf } from './css.ts'
 import { type LiveOptions, openLivePage } from './open-live.ts'
 import {
   type SnapshotDocument,
   type SnapshotTree,
   STYLE_AT,
+  TEXT_NODE,
   watchIsolated,
 } from './open-offline.ts'
-import type { ResourceReads, StyleSheetText } from './resource-reads.ts'
+import type { LoadedResource, ResourceReads, StyleSheetText } from './resource-reads.ts'
 
 const ELEMENT_NODE = 1
-const TEXT_NODE = 3
+// A snapshot's index of -1 stands for no string.
+const NO_STRING = -1
 
 /** An image or a font that a page shows, found by what its bytes are and not by where it came from. */
 interface ResourceUse {
@@ -30,65 +33,110 @@ export interface PageResources {
   declarations: string[]
 }
 
-const squeeze = (text: string): string => text.replace(/\s+/g, ' ').trim()
-
-/**
- * The declarations of the plain rules of a style sheet. A rule inside another, such as in a media
- * query, is not read, nor are `@import` and `@font-face`; each address in a value is dropped, as a
- * saved file holds the bytes of what it names.
- */
-export function declarationsOf(css: string): string[] {
-  const rules = css
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/@import[^;]*;/g, ' ')
-    .replace(/@font-face\s*\{[^}]*\}/g, ' ')
-  const found: string[] = []
-  for (const [, selector = '', body = ''] of rules.matchAll(/([^{}@][^{}]*)\{([^{}]*)\}/g))
-    for (const declaration of body.split(';')) {
-      const [property = '', ...value] = declaration.split(':')
-      if (squeeze(property) === '') continue
-      const plain = squeeze(value.join(':')).replace(/url\([^)]*\)/g, 'url()')
-      found.push(`${squeeze(selector)}{${squeeze(property).toLowerCase()}:${plain}}`)
-    }
-  return found
-}
-
 const unquote = (text: string): string => text.trim().replace(/^(["'])(.*)\1$/, '$2')
+
+/** An address without its fragment, which names a place in what is loaded and not what is loaded. */
+const withoutFragment = (address: string): string => address.split('#')[0] ?? ''
+
+/** What names a font family: CSS compares family names without regard to case. */
+const familyKey = (family: string): string => unquote(family).toLowerCase()
 
 /** The family that each font address belongs to, as the `@font-face` rules of the sheets say. */
 function familiesOfFonts(sheets: readonly StyleSheetText[]): Map<string, string> {
   const families = new Map<string, string>()
   for (const { text, baseUrl } of sheets)
-    for (const [, body = ''] of text.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
-      const family = unquote(/font-family\s*:\s*([^;]+)/.exec(body)?.[1] ?? '')
-      for (const [, , address = ''] of body.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g))
-        if (family !== '') families.set(new URL(address, baseUrl || undefined).href, family)
-    }
+    for (const { family, addresses } of fontFacesOf(text))
+      for (const address of addresses) {
+        families.set(address, familyKey(family))
+        // A relative address, or one that Chrome spells differently, is read against the sheet's.
+        try {
+          families.set(new URL(address, baseUrl || undefined).href, familyKey(family))
+        } catch {
+          // An address that cannot be read against this base is only found by how it was written.
+        }
+      }
   return families
 }
 
 const areaOf = ([, , width = 0, height = 0]: readonly number[]): number => width * height
 
-/** The nodes of the document that have a box, by node index, with the box's area and style values. */
-function boxesOf({ nodes, layout }: SnapshotDocument, stringAt: (index: number) => string) {
-  const boxes = new Map<number, { area: number; fontFamilies: string[] }>()
+/** What a laid-out node shows: how much room it takes and the font families that it names. */
+interface Box {
+  area: number
+  fontFamilies: string[]
+}
+
+/** The boxes of a document by the index of their node; a node without a box has no entry. */
+function boxesByNode({ layout }: SnapshotDocument, stringAt: (index: number) => string) {
+  const boxes = new Map<number, Box>()
   for (const [box, node] of layout.nodeIndex.entries()) {
-    const family = stringAt(layout.styles[box]?.[STYLE_AT.fontFamily] ?? -1)
-    const fontFamilies = family.split(',').map(unquote)
-    boxes.set(node, { area: areaOf(layout.bounds[box] ?? []), fontFamilies })
+    const family = stringAt(layout.styles[box]?.[STYLE_AT.fontFamily] ?? NO_STRING)
+    boxes.set(node, {
+      area: areaOf(layout.bounds[box] ?? []),
+      fontFamilies: family.split(',').map(familyKey),
+    })
   }
-  return { nodes, boxes }
+  return boxes
+}
+
+/** A document of the page, with the strings that its indexes point into. */
+interface PageDocument {
+  document: SnapshotDocument
+  stringAt: (index: number) => string
+  boxes: Map<number, Box>
 }
 
 /** Every document of the tree, those of frames in other processes included. */
-function documentsOf({
-  snapshot,
-  frames,
-}: SnapshotTree): { snapshot: SnapshotTree['snapshot']; document: SnapshotDocument }[] {
+function documentsOf({ snapshot, frames }: SnapshotTree): PageDocument[] {
+  // An index of -1 stands for no string.
+  const stringAt = (index: number) => snapshot.strings[index] ?? ''
   return [
-    ...snapshot.documents.map((document) => ({ snapshot, document })),
+    ...snapshot.documents.map((document) => ({
+      document,
+      stringAt,
+      boxes: boxesByNode(document, stringAt),
+    })),
     ...[...frames.values()].flatMap(documentsOf),
   ]
+}
+
+/** Each `img` that has a box and a load of known bytes, weighed by its box. */
+function imageUses(
+  documents: readonly PageDocument[],
+  loads: readonly LoadedResource[],
+): ResourceUse[] {
+  const hashOfAddress = new Map(
+    loads.flatMap(({ urls, hash }) => urls.map((url) => [withoutFragment(url), hash] as const)),
+  )
+  const uses: ResourceUse[] = []
+  for (const { document, stringAt, boxes } of documents) {
+    const { nodes } = document
+    // The address that an image shows is sparse: `index` lists the nodes that have one.
+    const { index: imageNodes, value: addresses } = nodes.currentSourceURL
+    const addressOfNode = new Map(
+      imageNodes.map((node, at) => [node, stringAt(addresses[at] ?? NO_STRING)]),
+    )
+    for (const [node, box] of boxes) {
+      const isImage = stringAt(nodes.nodeName[node] ?? NO_STRING) === 'IMG'
+      const hash = hashOfAddress.get(withoutFragment(addressOfNode.get(node) ?? ''))
+      if (nodes.nodeType[node] === ELEMENT_NODE && isImage && hash)
+        uses.push({ kind: 'image', hash, weight: box.area })
+    }
+  }
+  return uses
+}
+
+/** The area of the text boxes that name each font family, white space alone not counted. */
+function textAreaByFamily(documents: readonly PageDocument[]): Map<string, number> {
+  const area = new Map<string, number>()
+  for (const { document, stringAt, boxes } of documents)
+    for (const [node, box] of boxes) {
+      const isText = document.nodes.nodeType[node] === TEXT_NODE
+      if (!isText || stringAt(document.nodes.nodeValue[node] ?? NO_STRING).trim() === '') continue
+      for (const family of new Set(box.fontFamilies))
+        area.set(family, (area.get(family) ?? 0) + box.area)
+    }
+  return area
 }
 
 /**
@@ -97,36 +145,32 @@ function documentsOf({
  * text that name its family, whichever of that family's fonts they show.
  */
 function resourcesOf(tree: SnapshotTree, { loads, styleSheets }: ResourceReads): PageResources {
-  const hashOfImage = new Map(
-    loads.filter(({ type }) => type === 'Image').map((load) => [load.url, load.hash]),
+  const documents = documentsOf(tree)
+  const uses = imageUses(
+    documents,
+    loads.filter(({ type }) => type === 'Image'),
   )
-  const families = familiesOfFonts(styleSheets)
-  const fonts = loads.filter(({ type }) => type === 'Font')
-  const weightOfFamily = new Map<string, number>()
-  const uses: ResourceUse[] = []
-  for (const { snapshot, document } of documentsOf(tree)) {
-    const stringAt = (index: number) => snapshot.strings[index] ?? ''
-    const { nodes, boxes } = boxesOf(document, stringAt)
-    const { index, value } = nodes.currentSourceURL
-    for (const [node, type] of nodes.nodeType.entries()) {
-      const box = boxes.get(node)
-      if (!box) continue
-      if (type === ELEMENT_NODE && stringAt(nodes.nodeName[node] ?? -1) === 'IMG') {
-        const hash = hashOfImage.get(stringAt(value[index.indexOf(node)] ?? -1))
-        if (hash) uses.push({ kind: 'image', hash, weight: box.area })
-      } else if (type === TEXT_NODE) {
-        for (const family of new Set(box.fontFamilies))
-          weightOfFamily.set(family, (weightOfFamily.get(family) ?? 0) + box.area)
-      }
-    }
+  const familyOfFont = familiesOfFonts(styleSheets)
+  const areaOfFamily = textAreaByFamily(documents)
+  // A family's area is shared among its fonts, each counted once whatever the times it was loaded.
+  const fonts = new Map<string, { hash: string; family: string | undefined }>()
+  for (const { urls, hash, type } of loads) {
+    if (type !== 'Font') continue
+    const family = urls.map((url) => familyOfFont.get(url)).find((found) => found !== undefined)
+    fonts.set(hash, { hash, family })
   }
-  for (const { url, hash } of fonts)
-    uses.push({ kind: 'font', hash, weight: weightOfFamily.get(families.get(url) ?? '') ?? 0 })
+  const fontsOfFamily = Map.groupBy(fonts.values(), ({ family }) => family)
+  for (const { hash, family } of fonts.values()) {
+    // A font that no @font-face rule names has no text to weigh it by, and so weighs nothing.
+    const area = family === undefined ? 0 : (areaOfFamily.get(family) ?? 0)
+    uses.push({ kind: 'font', hash, weight: area / (fontsOfFamily.get(family)?.length ?? 1) })
+  }
   // Chrome reports an imported sheet before or after the one that imports it, from load to load.
   const declarations = styleSheets.flatMap(({ text }) => declarationsOf(text)).sort()
   return { uses, declarations }
 }
 
+/** The reads of a page that was opened to be read; throws for one that was not. */
 function readsOf(page: { resources: ResourceReads | undefined }): ResourceReads {
   if (!page.resources) throw new Error('the page was opened without reading its resources')
   return page.resources
