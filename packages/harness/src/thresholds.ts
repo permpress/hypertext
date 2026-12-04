@@ -1,6 +1,6 @@
 // The lowest score of each measure that a page passes with. The thresholds below are
 // proposals to calibrate against the noise of measured runs.
-import type { BoxScores, ResourceScores, Scores } from './compare.ts'
+import type { BoxScores, PixelScores, ResourceScores, Scores } from './compare.ts'
 
 /** The lowest score that a page passes with, for each measure that a set of scores has. */
 export type Thresholds<S> = Record<keyof S, number>
@@ -31,6 +31,30 @@ export const FIXTURE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 1, placed:
 
 /** 97% of the area of a real page's innermost boxes must be kept; the 90% of all boxes is a proposal. */
 export const REAL_PAGE_BOX_THRESHOLDS: Thresholds<BoxScores> = { boxes: 0.97, placed: 0.9 }
+
+/** How far, in each channel of 255, a pixel of a fixture may differ: not at all, as reads agree exactly. */
+export const FIXTURE_PIXEL_TOLERANCE = 0
+
+/** A real page may differ by the anti-aliasing of a font or an image that is drawn again. */
+export const REAL_PAGE_PIXEL_TOLERANCE = 8
+
+/** At most one pixel in a thousand of a fixture may differ. */
+export const FIXTURE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.999 }
+
+/** A real page passes with at most 1% of its pixels differing. */
+const REAL_PAGE_PIXEL_THRESHOLDS: Thresholds<PixelScores> = { pixels: 0.99 }
+
+/** Below this share of equal pixels a real page always fails. */
+const REAL_PAGE_PIXEL_REVIEW_FLOOR = 0.95
+
+/**
+ * What becomes of a real page with this share of equal pixels: it passes at the threshold and above,
+ * fails below the floor, and between the two a person looks at it.
+ */
+export function pixelVerdict({ pixels }: PixelScores): 'pass' | 'review' | 'fail' {
+  if (pixels >= REAL_PAGE_PIXEL_THRESHOLDS.pixels) return 'pass'
+  return pixels >= REAL_PAGE_PIXEL_REVIEW_FLOOR ? 'review' : 'fail'
+}
 
 /** What each score that is below its threshold says, empty when the text passes. */
 export function failedScores<S extends object>(scores: S, thresholds: Thresholds<S>): string[] {
