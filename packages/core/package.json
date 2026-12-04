@@ -1,6 +1,6 @@
 {
   "name": "@packmein/core",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Error types for packmein, which does not save web pages yet",
   "license": "MIT",
   "homepage": "https://github.com/permpress/packmein/tree/main/packages/core#readme",
