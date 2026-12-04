@@ -366,7 +366,7 @@ All four were asked on 2026-12-03, in one message. The owner's words: "recommend
 | D17 | What does "cookies off" mean? | None sent or stored, set before Chrome starts; unsupported on browsers packmein does not start | Fetch without credentials only. Reading: section 5.3 |
 | D18 | How are large pages handled? | Binary data in separate small chunks; Workers limits provisional; ask before any spending on a deployed test | Fix limits now. Reading: sections 5.1 and 9.1 |
 
-E9 result on D16 (our reading, not the owner's words): the repair that D16 recommends is tested for three classes and recommended for them only; B9a refuses until the owner decides. See [E9](../research/capture-engine/nesting-repair.md).
+E9 result on D16 (our reading, not the owner's words): the repair that D16 recommends was tested and is recommended for three classes only; B9a refuses until the owner decides. See [E9](../research/capture-engine/nesting-repair.md).
 
 ## 10. Risks and questions
 
