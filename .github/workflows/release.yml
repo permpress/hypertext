@@ -26,9 +26,11 @@ jobs:
     if: github.repository == 'permpress/packmein'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The fine-grained token pushes the version branch and opens the pull request, so that the
+    # pull request starts CI, which one opened with the job's own token would not. The job's
+    # own token can then stay read-only.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
@@ -38,6 +40,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action@v2.1.2
         with:
+          github-token: ${{ secrets.RELEASE_PR_TOKEN }}
           version-script: pnpm exec changeset version
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
