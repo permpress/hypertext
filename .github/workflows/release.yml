@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      any: ${{ steps.pack.outputs.any }}
+      any: ${{ steps.plan.outputs.any }}
     steps:
       # The full history lets the script read each version as it was before this push.
       - uses: actions/checkout@v7.0.1
@@ -59,14 +59,17 @@ jobs:
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - uses: oven-sh/setup-bun@v2.2.0
         with: { bun-version-file: .bun-version }
-      - id: pack
+      # Decides before anything is built, so a push that releases nothing costs seconds.
+      - id: plan
         env:
           BEFORE: ${{ github.event.before }}
-        run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
-      - if: steps.pack.outputs.any == 'true'
+        run: node scripts/release.mjs plan "$RUNNER_TEMP/release"
+      - if: steps.plan.outputs.any == 'true'
         run: make ci
       # Packed after the tests, so the tarballs hold what the tests saw.
-      - if: steps.pack.outputs.any == 'true'
+      - if: steps.plan.outputs.any == 'true'
+        run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
+      - if: steps.plan.outputs.any == 'true'
         uses: actions/upload-artifact@v7.0.2
         with: { name: release, path: "${{ runner.temp }}/release", if-no-files-found: error }
 

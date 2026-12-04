@@ -4,13 +4,14 @@
 // versions that went out. The workflow runs it in two jobs, so that the job that holds the
 // publish identity token never runs the repository's dependencies or tests:
 //
-//   node scripts/release.mjs pack <folder>      in the build job: packs what is to be published
-//   node scripts/release.mjs publish <folder>   in the publish job: publishes those tarballs
+//   node scripts/release.mjs plan <folder>      build job: lists what is to be published and sets
+//                                               the workflow output `any`, before any build
+//   node scripts/release.mjs pack <folder>      build job, after the tests: packs the listed packages
+//   node scripts/release.mjs publish <folder>   publish job: publishes those tarballs
 //
-// Both read BEFORE, the commit the push replaced, from the environment. `pack` also sets the
-// workflow output `any`.
+// `plan` reads BEFORE, the commit the push replaced, from the environment.
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PUBLISHABLE } from './check-publishable.mjs'
@@ -128,7 +129,7 @@ function packTarball({ name, version, directory }, repositoryRoot, folder) {
   return { name, version, file: join(directory, tarball) }
 }
 
-async function pack(folder, repositoryRoot) {
+async function plan(folder, repositoryRoot) {
   const packages = readPackages(join(repositoryRoot, 'packages'))
   const targets = await findToPublish({
     packages,
@@ -137,13 +138,18 @@ async function pack(folder, repositoryRoot) {
     warn: (message) => console.log(`::warning::${message}`),
   })
   await refuseOlderThanLatest(targets, latestOnRegistry)
-  const plan = targets.map((target) => packTarball(target, repositoryRoot, folder))
-  writeFileSync(join(folder, PLAN_FILE), JSON.stringify(plan))
-  console.log(
-    plan.length ? `to publish: ${plan.map((p) => p.file).join(' ')}` : 'nothing to publish',
-  )
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, PLAN_FILE), JSON.stringify(targets))
+  const listed = targets.map(({ name, version }) => `${name}@${version}`)
+  console.log(listed.length ? `to publish: ${listed.join(' ')}` : 'nothing to publish')
   if (process.env.GITHUB_OUTPUT)
-    appendFileSync(process.env.GITHUB_OUTPUT, `any=${plan.length > 0}\n`)
+    appendFileSync(process.env.GITHUB_OUTPUT, `any=${targets.length > 0}\n`)
+}
+
+function pack(folder, repositoryRoot) {
+  const targets = JSON.parse(readFileSync(join(folder, PLAN_FILE), 'utf8'))
+  const packed = targets.map((target) => packTarball(target, repositoryRoot, folder))
+  writeFileSync(join(folder, PLAN_FILE), JSON.stringify(packed))
 }
 
 // `npm publish` of a tarball is the command npm documents for trusted publishing, which signs in
@@ -168,9 +174,13 @@ async function publish(folder) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, folder] = process.argv.slice(2)
   const repositoryRoot = fileURLToPath(new URL('..', import.meta.url))
-  const run = { pack: () => pack(folder, repositoryRoot), publish: () => publish(folder) }[command]
+  const run = {
+    plan: () => plan(folder, repositoryRoot),
+    pack: async () => pack(folder, repositoryRoot),
+    publish: () => publish(folder),
+  }[command]
   if (!run || !folder) {
-    console.error('usage: release.mjs pack|publish <folder>')
+    console.error('usage: release.mjs plan|pack|publish <folder>')
     process.exit(1)
   }
   run().catch((error) => {
