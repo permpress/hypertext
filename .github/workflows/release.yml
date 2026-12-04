@@ -121,9 +121,15 @@ jobs:
       - name: Install the pinned dependencies
         if: steps.plan.outputs.any == 'true'
         run: make install
+      # The tarballs are built here, not in test, so the check that make ci ran there is run again.
+      - name: Check what each package would publish
+        if: steps.plan.outputs.any == 'true'
+        run: node scripts/check-publishable.mjs
       - name: Pack the tarballs to publish
         if: steps.plan.outputs.any == 'true'
         run: node scripts/release.mjs pack "$RUNNER_TEMP/release"
+      # Never set overwrite: the test job could have uploaded an artifact of this name, and a
+      # duplicate name must make this job fail rather than replace it.
       - name: Hand the tarballs to the publish job
         if: steps.plan.outputs.any == 'true'
         uses: actions/upload-artifact@v7.0.2

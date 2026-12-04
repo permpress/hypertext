@@ -28,7 +28,7 @@ const NOT_VALUE_TYPES = new Set([
 
 /**
  * Whether an `autocomplete` value names a payment field (`cc-number`, `cc-csc`, ...) or a one-time
- * code, which plan 5.6 removes as a secret. The value is a list of tokens, as in
+ * code, which the safety rules remove as a secret. The value is a list of tokens, as in
  * `section-pay billing cc-number`, in any letter case.
  */
 const namesSecret = (autocomplete: string | undefined): boolean =>
