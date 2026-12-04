@@ -49,7 +49,9 @@ jobs:
     # Builds and tests the commit and packs what is to be published. This job runs the
     # repository's dependencies and tests, so it has no identity token to lose.
     if: github.repository == 'permpress/packmein'
-    runs-on: ubuntu-latest
+    # As the code job of ci.yml: the browsers that playwright-core installs need system packages
+    # that its installer knows for 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       any: ${{ steps.plan.outputs.any }}
@@ -68,6 +70,13 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: node scripts/release.mjs plan "$RUNNER_TEMP/release"
+      # `make ci` runs the Firefox and WebKit tests, which need the builds of the pinned
+      # playwright-core, installed as ci.yml does.
+      - if: steps.plan.outputs.any == 'true'
+        run: make install
+      - if: steps.plan.outputs.any == 'true'
+        run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
+        timeout-minutes: 10
       - if: steps.plan.outputs.any == 'true'
         run: make ci
       # Packed after the tests, so the tarballs hold what the tests saw.
