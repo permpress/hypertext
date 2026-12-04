@@ -3,6 +3,7 @@
 // engine's behaviour, which makes the run see more, fails here and updates the list.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { type CheckOptions, checkOffline } from '../src/open-offline.ts'
 import { UNOBSERVED } from '../src/open-offline-engines.ts'
 import {
@@ -13,9 +14,11 @@ import {
   leavesNothingBehind,
   page,
   REFRESH,
+  runningProcesses,
   SECRETS,
   saved,
   scratchPages,
+  withForbiddenListeners,
 } from './offline-helpers.ts'
 
 const { check } = scratchPages()
@@ -165,6 +168,41 @@ test(
 
 for (const engine of ENGINES) {
   // A browser that cannot start in time fails the run, and the run leaves no folder or listener.
+  test(
+    `${engine}: the browser sends nothing past the sinkhole, whatever a file tries`,
+    BROWSER_TEST,
+    async () => {
+      await withForbiddenListeners(async ({ markup, destinations }) => {
+        const found = await check(page(markup, ''), { engine })
+        // WebKit refuses loopback itself and does not pass it to the proxy; that nothing reaches the
+        // listeners is checked when `withForbiddenListeners` ends.
+        for (const to of destinations.filter(
+          (name) => engine === 'firefox' || name.endsWith('.invalid'),
+        ))
+          assertFound(found, 'sinkhole', to)
+      })
+    },
+  )
+
+  test(
+    `${engine}: a run that never falls quiet fails and leaves no browser running`,
+    BROWSER_TEST,
+    async () => {
+      // The test builds live in Playwright's own folder, which their command lines name.
+      const browsers = () =>
+        runningProcesses().filter(({ command }) => command.includes('ms-playwright'))
+      const before = browsers().length
+      const busy =
+        '<script>setInterval(() => { new Image().src = "http://busy.invalid/" + Math.random() }, 100)</script>'
+      await leavesNothingBehind((tempRoot) =>
+        assert.rejects(check(page(busy, ''), { engine, timeLimitMs: 4000, tempRoot })),
+      )
+      // The browser may take a moment to be gone after its parent has closed it.
+      for (let wait = 0; wait < 30 && browsers().length > before; wait += 1) await sleep(100)
+      assert.equal(browsers().length, before)
+    },
+  )
+
   test(
     `${engine}: a browser that does not start in time fails and leaves nothing`,
     BROWSER_TEST,

@@ -33,7 +33,7 @@ export const UNOBSERVED = {
     'a preconnect hint: Firefox opened no connection and looked up no name',
   ],
   webkit: [
-    'name lookups: WebKit keeps no resolver log, so a plain link and a dns-prefetch hint pass its run',
+    'name lookups: WebKit keeps no resolver log, and nothing here stops it asking the system, so a plain link and a dns-prefetch hint pass its run and the name may leave this machine',
     'scripts the browser compiled, which Playwright does not report',
     'a secret in a shadow tree or in the value of a form field: only the markup and text are read',
     'a blocked load that WebKit does not report to the console',
@@ -54,6 +54,11 @@ const FIREFOX_PREFERENCES = {
   'network.prefetch-next': true,
   'network.predictor.enabled': true,
   'network.dns.native-is-localhost': true,
+  // Nothing may go around the proxy: WebRTC sends UDP to any address, HTTP/3 is UDP too, and a
+  // secure resolver would send names to its own server.
+  'media.peerconnection.enabled': false,
+  'network.http.http3.enable': false,
+  'network.trr.mode': 5,
 }
 
 const LAUNCHERS = { firefox, webkit }
@@ -166,7 +171,8 @@ export async function checkInEngine(
   const fileUrl = pathToFileURL(file).href
   const sinkhole = await startSinkhole()
   // The browser's environment: the resolver log is here, and nothing of ours. Playwright keeps the
-  // profile in its own folder, which it removes when the browser closes.
+  // profile in its own folder, which it removes when the browser closes; if this process is killed,
+  // that folder stays.
   const home = await mkdtemp(join(tempRoot, 'pm-'))
   let browser: Browser | undefined
   try {
