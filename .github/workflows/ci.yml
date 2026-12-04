@@ -23,7 +23,8 @@ jobs:
     outputs:
       code: ${{ steps.f.outputs.code }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
       # scripts/test/check-ci-changes.test.mjs extracts this step's script and runs it: keep the
       # step id, and no blank line inside the script.
@@ -48,9 +49,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7.1.0
+      - name: Set up Node
+        uses: actions/setup-node@v7.1.0
         with: { node-version-file: .nvmrc }
       - run: make check-docs
 
@@ -62,24 +65,33 @@ jobs:
     # installer knows for 24.04, and its package download hung on the newer image.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
       # pnpm reads its version from package.json.
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7.1.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+      - name: Set up Node
+        uses: actions/setup-node@v7.1.0
         with: { node-version-file: .nvmrc, cache: pnpm }
-      - uses: oven-sh/setup-bun@v2.2.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2.2.0
         with: { bun-version-file: .bun-version }
-      - run: make install
-      - run: make check-code
+      - name: Install the pinned dependencies
+        run: make install
+      - name: Typecheck, build and lint (make check-code)
+        run: make check-code
       # The offline tests use the runner's own Chrome, whose version changes with the image. The
       # printed version shows whether a changed result came with a new Chrome.
-      - run: google-chrome --version
+      - name: Print the Chrome version
+        run: google-chrome --version
       # Firefox and WebKit are the builds that the pinned playwright-core installs, so their versions
       # change only with that dependency. Chrome comes with the runner.
-      - run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
+      - name: Install the Firefox and WebKit builds
+        run: pnpm --filter @packmein/harness exec playwright-core install --with-deps firefox webkit
         timeout-minutes: 10
-      - run: make test
+      - name: Run the tests (make test)
+        run: make test
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
   gate:
