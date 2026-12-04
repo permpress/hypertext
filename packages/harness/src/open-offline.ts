@@ -67,6 +67,9 @@ export interface Snapshot {
 }
 
 export interface SnapshotDocument {
+  /** How far the document is scrolled; its boxes are in the document's own coordinates. */
+  scrollOffsetX?: number
+  scrollOffsetY?: number
   nodes: {
     nodeType: number[]
     nodeName: number[]
@@ -80,8 +83,10 @@ export interface SnapshotDocument {
     parentIndex: number[]
     /** For each node, the names and values of its attributes in turn. */
     attributes: number[][]
-    /** For the text fields, text areas and selects, the value, as indexes into `strings`. */
+    /** For the inputs, the value, as indexes into `strings`; text areas are in `textValue`. */
     inputValue: { index: number[]; value: number[] }
+    /** For the text areas, the value, as indexes into `strings`. */
+    textValue: { index: number[]; value: number[] }
     /** The nodes of the checkboxes and radio buttons that are checked. */
     inputChecked: { index: number[] }
     /** The nodes of the options that are selected. */

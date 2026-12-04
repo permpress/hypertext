@@ -7,9 +7,6 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 
 /** How many times the unique resource bytes the output may take, before the markup is added. */
-/** A `data:` address, up to the quote, parenthesis or space that ends it. */
-const DATA_ADDRESS = /data:[^"')\s]*/g
-
 const SIZE_FACTOR = 1.6
 
 export interface SizeScores {
@@ -24,10 +21,21 @@ export interface OutputSize {
   markupBytes: number
 }
 
+/**
+ * The text with each `data:` address cut down to its scheme: one inside quotes, which may run over
+ * lines and hold the other kind of quote, one inside `url(` and `)`, and else one up to a space.
+ */
+function withoutDataAddresses(text: string): string {
+  return text
+    .replace(/(["'])data:(?:(?!\1)[\s\S])*\1/gi, '$1data:$1')
+    .replace(/url\(\s*data:[^)]*\)/gi, 'url(data:)')
+    .replace(/(?<![\w-])data:[^\s"'()<>]*/gi, 'data:')
+}
+
 /** The size of the saved file at `path`, with the bytes that its embedded resources take left out. */
 export async function readOutputSize(path: string): Promise<OutputSize> {
   const text = await readFile(path, 'utf8')
-  const markup = text.replace(DATA_ADDRESS, 'data:')
+  const markup = withoutDataAddresses(text)
   return { outputBytes: (await stat(path)).size, markupBytes: Buffer.byteLength(markup) }
 }
 
@@ -62,7 +70,10 @@ const SAMPLE_EVERY_MS = 50
 /** The kilobytes of resident memory that `ps` lists for each process whose command names `marker`. */
 async function residentKilobytes(marker: string, ps: string): Promise<number | undefined> {
   try {
-    const { stdout } = await run(ps, ['-axo', 'rss=,command='], { maxBuffer: 64 * 1024 * 1024 })
+    const { stdout } = await run(ps, ['-axo', 'rss=,command='], {
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 2000,
+    })
     const sizes = stdout
       .split('\n')
       .filter((line) => line.includes(marker))
@@ -76,8 +87,8 @@ async function residentKilobytes(marker: string, ps: string): Promise<number | u
 
 /**
  * Runs `work` and records its time and the peak memory of the browser processes that it starts,
- * which are found by `marker`, a text that only their command lines hold, such as the folder that
- * holds their profiles. When no sample sees a process, or `ps` fails, the memory is undefined and
+ * which are found by `marker`, a text that only their command lines hold, such as a folder made for
+ * this run that holds their profiles; a marker that other runs share would add their browsers in. When no sample sees a process, or `ps` fails, the memory is undefined and
  * not zero: nothing was measured.
  */
 export async function measured<T>(

@@ -14,6 +14,13 @@
           <option value="large">Large</option>
         </select>
       </label>
+      <label>Surname <input type="text" id="surname"></label>
+      <fieldset>
+        <legend>Plan</legend>
+        <label><input type="radio" name="plan" id="free"> Free</label>
+        <label><input type="radio" name="plan" id="paid"> Paid</label>
+      </fieldset>
+      <label>Notes <textarea id="notes" rows="2" cols="20">Start</textarea></label>
     </form>
     <dialog id="note"><p>A note that the page opened.</p></dialog>
     <div id="host">
@@ -27,6 +34,9 @@
       document.getElementById('agree').checked = true
       document.getElementById('name').value = 'Ada'
       document.getElementById('size').value = 'large'
+      document.getElementById('surname').value = 'Lovelace'
+      document.getElementById('paid').checked = true
+      document.getElementById('notes').value = 'Dear Ada'
       document.getElementById('note').show()
       // Showing a dialog focuses it, and a focus ring is no state that a saved file keeps.
       document.activeElement.blur()

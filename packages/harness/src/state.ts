@@ -10,39 +10,41 @@ import { ELEMENT_NODE, type SnapshotTree, TEXT_NODE, watchIsolated } from './ope
 import { documentsOf, NO_STRING } from './page-documents.ts'
 import { decodePng, type Pixels } from './png.ts'
 
-/** Each piece of state as a line of text, such as `checkbox:checked` or `value:Ada`. */
+/** Each piece of state as a line of text, such as `checkbox#0:checked` or `value#1:Ada`. */
 export type PageState = string[]
 
-/** Input types whose value is a thing that the person typed or chose, and is not a secret. */
-const VALUE_TYPES = new Set([
-  '',
-  'text',
-  'search',
-  'email',
-  'url',
-  'tel',
-  'number',
-  'date',
-  'range',
+/** Input types that hold no value that a person typed or chose, or that may hold a secret. */
+const NOT_VALUE_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'password',
+  'hidden',
+  'file',
+  'button',
+  'submit',
+  'reset',
+  'image',
 ])
 
 /** What a snapshot says of one document, with the lookups that the state of its elements needs. */
 type Document = ReturnType<typeof documentsOf>[number]
 
-/** A hash of the pixels inside a box of the image, kept within the image. */
-function regionHash(
+/**
+ * A hash of the pixels inside a box of the image, or `outside` when the box is not on the image: a
+ * box below the fold, past an edge or scrolled away has no pixels to compare, and says so.
+ */
+function canvasLine(
   { width: imageWidth, rgba }: Pixels,
   { x, y, width, height }: { x: number; y: number; width: number; height: number },
 ): string {
   const imageHeight = rgba.length / 4 / imageWidth
   const left = Math.max(0, Math.floor(x))
   const right = Math.min(imageWidth, Math.ceil(x + width))
+  const top = Math.max(0, Math.floor(y))
+  const bottom = Math.min(imageHeight, Math.ceil(y + height))
+  if (right <= left || bottom <= top) return 'outside'
   const hash = createHash('sha256')
-  for (
-    let row = Math.max(0, Math.floor(y));
-    row < Math.min(imageHeight, Math.ceil(y + height));
-    row += 1
-  )
+  for (let row = top; row < bottom; row += 1)
     hash.update(rgba.subarray((row * imageWidth + left) * 4, (row * imageWidth + right) * 4))
   return hash.digest('hex').slice(0, 16)
 }
@@ -56,58 +58,88 @@ function attributesOf({ document, stringAt }: Document, node: number): Map<strin
   return attributes
 }
 
-/** The text of an option, which is its text children: what the person sees. */
-function optionText({ document, stringAt }: Document, node: number): string {
+/** The text of the node and everything inside it, as the person reads it. */
+function textWithin({ document, stringAt }: Document, node: number): string {
   const { nodeType, nodeValue, parentIndex } = document.nodes
+  const isWithin = (child: number): boolean => {
+    for (let at = parentIndex[child] ?? -1; at >= 0; at = parentIndex[at] ?? -1)
+      if (at === node) return true
+    return false
+  }
   return nodeType
     .flatMap((type, child) =>
-      type === TEXT_NODE && parentIndex[child] === node
-        ? [stringAt(nodeValue[child] ?? NO_STRING)]
-        : [],
+      type === TEXT_NODE && isWithin(child) ? [stringAt(nodeValue[child] ?? NO_STRING)] : [],
     )
     .join('')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
+/** What the person sees of an option: its label if it has one, and else its text. */
+const optionText = (page: Document, node: number): string =>
+  attributesOf(page, node).get('label') || textWithin(page, node)
+
 /**
- * The state of one element as a line of text, or undefined when it holds none. A canvas is read only
- * in the main document, as the boxes of a frame are not in the coordinates of the screenshot.
+ * The state of one element as the kind of control and what it holds, or undefined when it holds
+ * none. A canvas is read only in the main document, as the boxes of a frame are not in the
+ * coordinates of the screenshot, and only where it is shown.
  */
 function stateOfElement(
   page: Document,
   node: number,
   pixels: Pixels,
   isMainDocument: boolean,
-): string | undefined {
+): { kind: string; content: string } | undefined {
   const { document, stringAt, boxes } = page
-  const { inputChecked, inputValue, optionSelected } = document.nodes
+  const { inputChecked, inputValue, textValue, optionSelected } = document.nodes
   const name = stringAt(document.nodes.nodeName[node] ?? NO_STRING)
-  const type = (attributesOf(page, node).get('type') ?? '').toLowerCase()
-  const value = () => stringAt(inputValue.value[inputValue.index.indexOf(node)] ?? NO_STRING)
-  const holdsValue = name === 'TEXTAREA' || (name === 'INPUT' && VALUE_TYPES.has(type))
+  const attributes = attributesOf(page, node)
+  const type = (attributes.get('type') ?? '').toLowerCase()
+  const valueIn = ({ index, value }: { index: number[]; value: number[] }) =>
+    stringAt(value[index.indexOf(node)] ?? NO_STRING)
   const box = boxes.get(node)
   if (name === 'INPUT' && (type === 'checkbox' || type === 'radio'))
-    return `${type}:${inputChecked.index.includes(node) ? 'checked' : 'unchecked'}`
-  if (holdsValue) return `value:${value()}`
-  if (name === 'OPTION' && optionSelected.index.includes(node))
-    return `option:${optionText(page, node)}`
-  if (name === 'DIALOG') return `dialog:${box ? 'open' : 'closed'}`
-  if (name === 'CANVAS' && box && isMainDocument) return `canvas:${regionHash(pixels, box)}`
+    return { kind: type, content: inputChecked.index.includes(node) ? 'checked' : 'unchecked' }
+  if (name === 'INPUT' && !NOT_VALUE_TYPES.has(type))
+    return { kind: 'value', content: valueIn(inputValue) }
+  if (name === 'TEXTAREA') return { kind: 'value', content: valueIn(textValue) }
+  if (name === 'OPTION')
+    return {
+      kind: 'option',
+      content: optionSelected.index.includes(node) ? optionText(page, node) : '',
+    }
+  if (name === 'DIALOG')
+    return { kind: 'dialog', content: attributes.has('open') ? 'open' : 'closed' }
+  if (name === 'CANVAS' && isMainDocument && box && page.isShown(node)) {
+    // Boxes are in the document's coordinates, and the screenshot is of what is scrolled into view.
+    const { scrollOffsetX = 0, scrollOffsetY = 0 } = document
+    return {
+      kind: 'canvas',
+      content: canvasLine(pixels, { ...box, x: box.x - scrollOffsetX, y: box.y - scrollOffsetY }),
+    }
+  }
   return undefined
 }
 
 /**
- * The state of the page, in the order of the snapshot. The value of a password, hidden or file
- * field is not state, as it may be a secret.
+ * The state of the page, in the order of the snapshot, each line named by the kind of control and
+ * how many of its kind came before it, so that two controls that swap what they hold are told apart.
+ * An option that is not selected holds nothing and has no line, but is counted. The value of a
+ * password, hidden or file field is not state, as it may be a secret.
  */
 function stateOf(tree: SnapshotTree, pixels: Pixels): PageState {
   const state: PageState = []
+  const counts = new Map<string, number>()
   for (const page of documentsOf(tree)) {
     const isMainDocument = page.document === tree.snapshot.documents[0]
     for (const [node, type] of page.document.nodes.nodeType.entries()) {
-      const line =
+      const found =
         type === ELEMENT_NODE ? stateOfElement(page, node, pixels, isMainDocument) : undefined
-      if (line !== undefined) state.push(line)
+      if (!found) continue
+      const nth = counts.get(found.kind) ?? 0
+      counts.set(found.kind, nth + 1)
+      if (found.content !== '' || found.kind !== 'option')
+        state.push(`${found.kind}#${nth}:${found.content}`)
     }
   }
   return state

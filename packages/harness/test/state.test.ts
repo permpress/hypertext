@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, before, test } from 'node:test'
 import { compareState } from '../src/compare.ts'
 import { FIXTURES_ROOT } from '../src/manifest.ts'
-import { startFixtureServer } from '../src/server.ts'
-import { readLiveState, readSavedState } from '../src/state.ts'
+import { type FixtureServer, startFixtureServer } from '../src/server.ts'
+import { type PageState, readLiveState, readSavedState } from '../src/state.ts'
 import { FIXTURE_STATE_THRESHOLDS, failedScores } from '../src/thresholds.ts'
 import { BROWSER_TEST, scratchPages, serving } from './offline-helpers.ts'
 
@@ -19,54 +19,71 @@ test('state that the saved page holds is kept, extra state costs nothing, and no
   assert.deepEqual(compareState([], ['a']), { state: 1 })
 })
 
+let server: FixtureServer
+let live: Promise<PageState> | undefined
+before(async () => {
+  server = await startFixtureServer()
+})
+after(() => server.close())
+
+/** The state of the live page of the "state" fixture, read once for the whole file. */
+function liveState(): Promise<PageState> {
+  live ??= readLiveState(`${server.origins[0]}/state/page.html`, server.origins)
+  return live
+}
+
 test('the state of a live page is what its script set, in every kind', BROWSER_TEST, async () => {
-  const server = await startFixtureServer()
-  try {
-    const state = await readLiveState(`${server.origins[0]}/state/page.html`, server.origins)
-    assert.deepEqual(state.slice(0, 5), [
-      'checkbox:checked',
-      'value:Ada',
-      'option:Large',
-      'dialog:open',
-      'checkbox:checked',
-    ])
-    assert.match(state[5] ?? '', /^canvas:[0-9a-f]{16}$/)
-    assert.equal(state.length, 6)
-  } finally {
-    await server.close()
-  }
+  const state = await liveState()
+  assert.deepEqual(state.slice(0, 9), [
+    'checkbox#0:checked',
+    'value#0:Ada',
+    'option#1:Large',
+    'value#1:Lovelace',
+    'radio#0:unchecked',
+    'radio#1:checked',
+    'value#2:Dear Ada',
+    'dialog#0:open',
+    'checkbox#1:checked',
+  ])
+  assert.match(state[9] ?? '', /^canvas#0:[0-9a-f]{16}$/)
+  assert.equal(state.length, 10)
 })
 
 test('the saved file of "state" holds all the live state', BROWSER_TEST, async () => {
-  const server = await startFixtureServer()
-  try {
-    const url = `${server.origins[0]}/state/page.html`
-    const live = await readLiveState(url, server.origins)
-    const scores = compareState(live, await readSavedState(SAVED))
-    assert.deepEqual(failedScores(scores, FIXTURE_STATE_THRESHOLDS), [])
-    // Two reads of one page agree, canvas included.
-    assert.deepEqual(await readLiveState(url, server.origins), live)
-  } finally {
-    await server.close()
-  }
+  const scores = compareState(await liveState(), await readSavedState(SAVED))
+  assert.deepEqual(failedScores(scores, FIXTURE_STATE_THRESHOLDS), [])
+  // Two reads of one page agree, canvas included.
+  assert.deepEqual(
+    await readLiveState(`${server.origins[0]}/state/page.html`, server.origins),
+    await liveState(),
+  )
 })
 
 /** The planted changes, each of a saved file's text, that must fail the state. */
-const PLANTED: Record<string, (html: string) => string> = {
-  'an unchecked checkbox': (html) =>
-    html.replace('<input type="checkbox" checked> I agree', '<input type="checkbox"> I agree'),
-  'a changed text field': (html) => html.replace('value="Ada"', 'value="Grace"'),
-  'another option selected': (html) =>
-    html.replace(
-      '<option>Small</option><option selected>Large</option>',
-      '<option selected>Small</option><option>Large</option>',
-    ),
-  'a closed dialog': (html) => html.replace('<dialog open>', '<dialog>'),
-  'an unchecked checkbox in the shadow tree': (html) =>
-    html.replace(
-      '<input type="checkbox" checked> Checked inside',
-      '<input type="checkbox"> Checked inside',
-    ),
+const PLANTED: Record<string, [from: string, to: string] | ((html: string) => string)> = {
+  'an unchecked checkbox': [
+    '<input type="checkbox" checked> I agree',
+    '<input type="checkbox"> I agree',
+  ],
+  'a changed text field': ['value="Ada"', 'value="Grace"'],
+  'two text fields that swap their values': [
+    '<input type="text" value="Ada"></label>\n<label>Size',
+    '<input type="text" value="Lovelace"></label>\n<label>Size',
+  ],
+  'another option selected': [
+    '<option>Small</option><option selected>Large</option>',
+    '<option selected>Small</option><option>Large</option>',
+  ],
+  'the other radio checked': [
+    '<input type="radio" name="plan"> Free</label>\n<label><input type="radio" name="plan" checked> Paid',
+    '<input type="radio" name="plan" checked> Free</label>\n<label><input type="radio" name="plan"> Paid',
+  ],
+  'a changed text area': ['>Dear Ada</textarea>', '>Dear Grace</textarea>'],
+  'a closed dialog': ['<dialog open>', '<dialog>'],
+  'an unchecked checkbox in the shadow tree': [
+    '<input type="checkbox" checked> Checked inside',
+    '<input type="checkbox"> Checked inside',
+  ],
   'a blank canvas': (html) =>
     html.replace(/ style="background:url\(data:image\/png;base64,[^)]*\)"/, ''),
 }
@@ -74,22 +91,48 @@ const PLANTED: Record<string, (html: string) => string> = {
 for (const [what, change] of Object.entries(PLANTED))
   test(`a saved file with ${what} fails the state`, BROWSER_TEST, async () => {
     const html = await readFile(SAVED, 'utf8')
-    const changed = change(html)
+    const changed = typeof change === 'function' ? change(html) : html.replace(change[0], change[1])
     assert.notEqual(changed, html, 'the change left the file as it was')
-    const server = await startFixtureServer()
-    try {
-      const live = await readLiveState(`${server.origins[0]}/state/page.html`, server.origins)
-      const scores = compareState(live, await readSavedState(await write(changed)))
-      assert.ok(failedScores(scores, FIXTURE_STATE_THRESHOLDS).length > 0, `${scores.state}`)
-    } finally {
-      await server.close()
-    }
+    const scores = compareState(await liveState(), await readSavedState(await write(changed)))
+    assert.ok(failedScores(scores, FIXTURE_STATE_THRESHOLDS).length > 0, `${scores.state}`)
   })
 
 test('the value of a password field is not state', BROWSER_TEST, async () => {
   const body =
     '<input type="password" value="hunter2"><input type="hidden" value="secret"><input value="shown">'
-  await serving({ body }, async (server, url) => {
-    assert.deepEqual(await readLiveState(url, server.origins), ['value:shown'])
+  await serving({ body }, async (other, url) => {
+    assert.deepEqual(await readLiveState(url, other.origins), ['value#0:shown'])
   })
 })
+
+test(
+  'a dialog is open by its attribute, and inputs of other types hold values',
+  BROWSER_TEST,
+  async () => {
+    const body =
+      '<div style="display:none"><dialog open>hidden</dialog></div><input type="time" value="10:00"><input type="foo" value="x">'
+    await serving({ body }, async (other, url) => {
+      assert.deepEqual(await readLiveState(url, other.origins), [
+        'dialog#0:open',
+        'value#0:10:00',
+        'value#1:x',
+      ])
+    })
+  },
+)
+
+test(
+  'a canvas that is off the screenshot says so and does not read another place',
+  BROWSER_TEST,
+  async () => {
+    const body = (color: string) =>
+      `<canvas width="50" height="20" style="position:absolute;left:-90px;top:0"></canvas><canvas width="50" height="20" style="position:absolute;top:2000px;left:0"></canvas><div style="position:fixed;right:0;bottom:0;width:30px;height:30px;background:${color}"></div>`
+    const lines: string[][] = []
+    for (const color of ['green', 'red'])
+      await serving({ body: body(color) }, async (other, url) => {
+        lines.push(await readLiveState(url, other.origins))
+      })
+    assert.deepEqual(lines[0], ['canvas#0:outside', 'canvas#1:outside'])
+    assert.deepEqual(lines[1], lines[0])
+  },
+)

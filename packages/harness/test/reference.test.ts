@@ -138,6 +138,7 @@ test('a frame that is shown and has no page read fails', () => {
           backendNodeId: [7],
           currentSourceURL: { index: [], value: [] },
           inputValue: { index: [], value: [] },
+          textValue: { index: [], value: [] },
           inputChecked: { index: [] },
           optionSelected: { index: [] },
           contentDocumentIndex: { index: [], value: [] },

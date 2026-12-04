@@ -50,8 +50,8 @@ test('a resource embedded twice goes past the size limit', BROWSER_TEST, async (
   const html = await readFile(savedPath('image'), 'utf8')
   const image = /<img [^>]*>/.exec(html)?.[0] ?? ''
   assert.notEqual(image, '')
-  // The same image three times, as a careless writer might write it.
-  const twice = html.replace(image, `${image}${image}${image}`)
+  // The same image twice, as a careless writer might write it.
+  const twice = html.replace(image, `${image}${image}`)
   const server = await startFixtureServer()
   try {
     const live = await readLiveResources(`${server.origins[0]}/image/page.html`, server.origins)
@@ -77,7 +77,9 @@ test('time and peak memory of opening each fixture are recorded', BROWSER_TEST, 
       const run = await measured(tempRoot, () => watchIsolated(url, { tempRoot }), 'ps')
       assert.ok(run.milliseconds > 0)
       // The memory may be unreadable where `ps` differs; then it must say so and not read as zero.
-      assert.ok(run.peakMemoryBytes === undefined || run.peakMemoryBytes > 1_000_000)
+      // Where `ps` is known to work, the memory must be read: a quiet failure would record nothing.
+      if (process.platform === 'darwin' || process.platform === 'linux')
+        assert.ok((run.peakMemoryBytes ?? 0) > 1_000_000, `${name}: no memory was read`)
       const megabytes =
         run.peakMemoryBytes === undefined
           ? 'missing'
