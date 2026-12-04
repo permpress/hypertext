@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { compareState } from '../src/compare.ts'
 import { FIXTURES_ROOT } from '../src/manifest.ts'
+import { htmlDocument } from '../src/planted.ts'
 import { type FixtureServer, startFixtureServer } from '../src/server.ts'
 import { type PageState, readLiveState, readSavedState } from '../src/state.ts'
 import { FIXTURE_STATE_THRESHOLDS, failedScores } from '../src/thresholds.ts'
@@ -115,6 +116,47 @@ test('the value of a password field is not state', BROWSER_TEST, async () => {
     assert.deepEqual(await readLiveState(url, other.origins), ['value:shown'])
   })
 })
+
+/**
+ * A form of ordinary and secret fields, as a person left it (`filled`) or as a saver that removes
+ * secrets saves it. The name field takes `name` as its value.
+ */
+function paymentForm(filled: boolean, name: string): string {
+  const secret = (value: string) => (filled ? ` value="${value}"` : '')
+  const month = (selected: string) => (filled ? selected : '')
+  return `<input autocomplete="name" value="${name}">
+<input type="text" autocomplete="cc-number"${secret('4111111111111111')}>
+<input autocomplete="Section-Pay BILLING cc-csc"${secret('123')}>
+<input type="text" autocomplete="one-time-code"${secret('987654')}>
+<textarea autocomplete="cc-name">${filled ? 'Ada Lovelace' : ''}</textarea>
+<select autocomplete="cc-exp-month"><option>01</option><option${month(' selected')}>02</option></select>`
+}
+
+test(
+  'the value of a payment field or a one-time code is not state, and an ordinary one is',
+  BROWSER_TEST,
+  async () => {
+    await serving({ body: paymentForm(true, 'Ada') }, async (other, url) => {
+      assert.deepEqual(await readLiveState(url, other.origins), ['value:Ada'])
+    })
+  },
+)
+
+test(
+  'a saved file that drops the secret values passes the state, and a changed ordinary value fails',
+  BROWSER_TEST,
+  async () => {
+    await serving({ body: paymentForm(true, 'Ada') }, async (other, url) => {
+      const reference = await readLiveState(url, other.origins)
+      const savedState = async (name: string) =>
+        readSavedState(await write(htmlDocument(paymentForm(false, name))))
+      const kept = compareState(reference, await savedState('Ada'))
+      assert.deepEqual(failedScores(kept, FIXTURE_STATE_THRESHOLDS), [])
+      const changed = compareState(reference, await savedState('Grace'))
+      assert.ok(failedScores(changed, FIXTURE_STATE_THRESHOLDS).length > 0, `${changed.state}`)
+    })
+  },
+)
 
 test(
   'a dialog is open by its attribute, and inputs of other types hold values',
