@@ -228,3 +228,25 @@ function isSamePixel(reference: Pixels, saved: Pixels, pixel: number, tolerance:
     return Math.abs((reference.rgba[byte] ?? 0) - (saved.rgba[byte] ?? 0)) <= tolerance
   })
 }
+
+export interface StateScores {
+  /** The share of the reference's state, such as a checked box or an open dialog, that the saved page holds. */
+  state: number
+}
+
+/** The kind of a state line: what stands before its first colon. */
+const kindOfState = (line: string): string => line.slice(0, Math.max(line.indexOf(':'), 0))
+
+/**
+ * Compares the state of two pages, each as lines of `kind:content`. Within each kind, a line of the
+ * reference is kept when the saved page has it in the same order, so that two controls that swap
+ * what they hold lose a line, and one control that is lost loses one line and shifts none. A page
+ * with no state scores 1, and state that only the saved page holds costs nothing.
+ */
+export function compareState(reference: readonly string[], saved: readonly string[]): StateScores {
+  const savedByKind = Map.groupBy(saved, kindOfState)
+  let kept = 0
+  for (const [kind, lines] of Map.groupBy(reference, kindOfState))
+    kept += wordsInSharedOrder(lines, savedByKind.get(kind) ?? [])
+  return { state: share(kept, reference.length) }
+}

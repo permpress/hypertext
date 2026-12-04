@@ -1,0 +1,53 @@
+{
+  "entry": "page.html",
+  "routes": {
+    "page": {
+      "text": [
+        "I agree to the terms",
+        "Name",
+        "Size",
+        "Surname",
+        "Plan",
+        "Free",
+        "Paid",
+        "Notes",
+        "A note that the page opened.",
+        "Checked inside a shadow tree"
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "chrome": {
+      "text": [
+        "I agree to the terms",
+        "Name",
+        "Size",
+        "Surname",
+        "Plan",
+        "Free",
+        "Paid",
+        "Notes",
+        "A note that the page opened.",
+        "Checked inside a shadow tree"
+      ],
+      "resources": [],
+      "losses": []
+    },
+    "static": {
+      "text": [
+        "I agree to the terms",
+        "Name",
+        "Size",
+        "Surname",
+        "Plan",
+        "Free",
+        "Paid",
+        "Notes",
+        "A note that the page opened.",
+        "Checked inside a shadow tree"
+      ],
+      "resources": [],
+      "losses": []
+    }
+  }
+}

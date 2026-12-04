@@ -22,6 +22,8 @@ export interface PageResources {
   uses: ResourceUse[]
   /** Each declaration of each style sheet, as `selector{property:value}`, white space normalized. */
   declarations: string[]
+  /** The bytes of the images and fonts that it loaded, each of different bytes counted once. */
+  uniqueBytes: number
 }
 
 const unquote = (text: string): string => text.trim().replace(/^(["'])(.*)\1$/, '$2')
@@ -116,7 +118,11 @@ function resourcesOf(tree: SnapshotTree, { loads, styleSheets }: ResourceReads):
   }
   // Chrome reports an imported sheet before or after the one that imports it, from load to load.
   const declarations = styleSheets.flatMap(({ text }) => declarationsOf(text)).sort()
-  return { uses, declarations }
+  const uniqueBytes = [...new Map(loads.map(({ hash, bytes }) => [hash, bytes])).values()].reduce(
+    (sum, bytes) => sum + bytes,
+    0,
+  )
+  return { uses, declarations, uniqueBytes }
 }
 
 /** The reads of a page that was opened to be read; throws for one that was not. */
