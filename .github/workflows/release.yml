@@ -9,8 +9,9 @@ permissions:
   contents: read
 
 # One release at a time, and a running release is never cancelled: stopping a publish halfway
-# leaves some packages out. A run waiting behind it may be replaced by a newer one, which builds
-# the newest main and so publishes every version the registry still lacks.
+# leaves some packages out. A run waiting behind it may be replaced by a newer one. The replaced
+# run's versions are then published by rerunning that run, because a run publishes only the
+# versions its own push set.
 concurrency:
   group: release
   cancel-in-progress: false
