@@ -12,4 +12,3 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 | [B5g](B5g-pixels.md) | Pixel scores |
 | [B6](B6-firefox-and-webkit.md) | Offline checks in Firefox and WebKit |
 | [B7](B7-state-and-cost-measures.md) | State, size, time and memory measures |
-| [E7](E7-browserless-verification.md) | Can output be checked without a browser? |
