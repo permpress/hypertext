@@ -17,7 +17,7 @@ const ATTACH_SERVICE_WORKERS = {
 const WORKER_DOMAINS = ['Network']
 
 /** A frame that runs in a process other than its parent's, and the session that watches it. */
-export interface ChildFrame {
+interface ChildFrame {
   sessionId: string
   parentSessionId: string
   /** The frame's own identifier, which the parent knows it by. */
