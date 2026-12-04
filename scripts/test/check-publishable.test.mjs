@@ -29,8 +29,10 @@ const core = { directory: 'core', manifest, sources: ['index.ts'], packed }
 const harness = { directory: 'harness', manifest: { name: '@packmein/harness', private: true } }
 const rootManifest = { name: 'workspace', private: true }
 
+const changesetConfig = { access: 'public', fixed: [['@packmein/core']] }
+
 const check = (changes = {}) =>
-  problems({ rootManifest, packages: [{ ...core, ...changes }, harness] })
+  problems({ rootManifest, changesetConfig, packages: [{ ...core, ...changes }, harness] })
 
 test('a prepared package beside private ones passes', () => {
   assert.deepEqual(check(), [])
@@ -129,16 +131,32 @@ test('a publishable package must be public, MIT and point at its own folder', ()
 
 test('the root and every package outside the publish list must stay private', () => {
   const open = { directory: 'harness', manifest: { name: '@packmein/harness' } }
-  assert.deepEqual(problems({ rootManifest: { name: 'workspace' }, packages: [core, open] }), [
-    'workspace: must have "private": true',
-    '@packmein/harness: must have "private": true',
-  ])
+  assert.deepEqual(
+    problems({ rootManifest: { name: 'workspace' }, changesetConfig, packages: [core, open] }),
+    ['workspace: must have "private": true', '@packmein/harness: must have "private": true'],
+  )
 })
 
 test('a publishable package that was not found is a failure', () => {
-  assert.deepEqual(problems({ rootManifest, packages: [harness] }), [
+  assert.deepEqual(problems({ rootManifest, changesetConfig, packages: [harness] }), [
     'packages/core: listed as publishable but not found',
   ])
+})
+
+test('Changesets must be public and share one version across the publishable packages', () => {
+  const faults = [
+    [{ access: 'restricted' }, 'needs "access": "public"'],
+    [{ fixed: [] }, 'needs one "fixed" group naming @packmein/core'],
+    [{ fixed: [['@packmein/other']] }, 'needs one "fixed" group naming @packmein/core'],
+  ]
+  for (const [fault, message] of faults) {
+    const found = problems({
+      rootManifest,
+      changesetConfig: { ...changesetConfig, ...fault },
+      packages: [core, harness],
+    })
+    assert.deepEqual(found, [`.changeset/config.json: ${message}`])
+  }
 })
 
 test('what a prepack script prints does not break the file list', () => {

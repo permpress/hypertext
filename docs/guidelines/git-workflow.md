@@ -83,6 +83,6 @@ scripts/worktree-clean.sh feat/b2a-login-form   # refuses unless the PR is MERGE
 
 ## Releases
 
-There is no release workflow yet. Once there is:
+Add a changeset (`pnpm exec changeset`) to a PR that changes what a package ships. CI opens a "chore(release): version packages" PR from the changesets on `main` (see [CI and release](../agents/ci-and-release.md)); squash-merge it like any other PR, with `--body`.
 
 After a version PR merges, merge nothing else until the release run completes: `gh run list --workflow release.yml --limit 1 --json status,conclusion`.
