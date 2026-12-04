@@ -215,5 +215,29 @@ export function attacks() {
     resources: htmlRes('text/html'), doc: base([]),
     opts: { relaxed: { types: new Set(['text/html']) } }, extraImg: true,
   })
+
+  // ---- additions after review ---------------------------------------------------------------------
+  const noImg = (extra = []) => page([el('p', [], ['before']), ...extra, el('p', [], ['after'])])
+  const htmlRes2 = () => new Map([['r1', res('text/html', Buffer.from('<script>fetch("http://remote.invalid/")</script>'))], ['r2', res('image/jpeg')]])
+  add('review additions', 'poisoned, no base image: iframe src of type text/html', { resources: htmlRes2(), doc: noImg([el('iframe', [['src', { resource: 'r1' }]], [])]), opts: { relaxed: { slots: new Set(['iframe src']), types: new Set(['text/html']) } } })
+  add('review additions', 'poisoned, no base image: object data of type text/html', { resources: htmlRes2(), doc: noImg([el('object', [['data', { resource: 'r1' }]], [])]), opts: { relaxed: { elements: new Set(['object']), slots: new Set(['object data']), types: new Set(['text/html']) } } })
+  add('review additions', 'poisoned, no base image: embed src of type text/html', { resources: htmlRes2(), doc: noImg([el('embed', [['src', { resource: 'r1' }]], [])]), opts: { relaxed: { elements: new Set(['embed']), slots: new Set(['embed src']), types: new Set(['text/html']) } } })
+  add('review additions', 'token right after "&#" in body text (reference decoding)', { doc: base(), tamper: (s, u) => intoBody(s.replace(` src="${dataAttr(u[0])}"`, ' src="data:image/png;base64,"'), `&#${tokenAt(u, 0)}`) })
+  add('review additions', 'token right after "&amp" in body text', { doc: base(), tamper: (s, u) => intoBody(s.replace(` src="${dataAttr(u[0])}"`, ' src="data:image/png;base64,"'), `&amp${tokenAt(u, 0)}`) })
+  add('review additions', 'token after "&#" inside a srcdoc, resource bytes whose base64 starts with digits', {
+    resources: new Map([['r1', res('image/png', Buffer.from([0xd7, 0x6d, 0xf8, 0xe7, 0xae, 0xfc, 0x3c, 0x3c]))], ['r2', res('image/jpeg')]]),
+    doc: noImg([el('iframe', [], [], { frame: page([img('r1')]) })]),
+    tamper: (s, u) => s.replace(`src=&quot;data:image/png;base64,${u[0].token}&quot;`, `src=&quot;x&quot;&gt;&amp;#${u[0].token}`),
+  })
+  add('review additions', 'token in a single-quoted attribute value', { doc: base(), tamper: (s, u) => s.replace(`src="${dataAttr(u[0])}"`, `src='${dataAttr(u[0])}'`) })
+  add('review additions', 'token in a textarea (RCDATA)', { doc: base(), tamper: (s, u) => intoBody(s.replace(` src="${dataAttr(u[0])}"`, ' src="data:image/png;base64,"'), `<textarea>${tokenAt(u, 0)}</textarea>`) })
+  add('review additions', 'resource bytes of 300,000 bytes in 262,144-byte chunks, three uses', {
+    resources: new Map([['r1', res('image/png', Buffer.from(Array.from({ length: 300000 }, (_, i) => (i * 131 + (i >> 8)) & 255)))], ['r2', res('image/jpeg', Buffer.alloc(0))]]),
+    doc: base([img('r1'), img('r2')]),
+  })
+  add('review additions', 'resource bytes chosen so the base64 spells an event handler', {
+    resources: new Map([['r1', res('image/png', Buffer.from('\u0000\u0000/onerror=x()//onload=x()/ onclick=a b="', 'latin1'))], ['r2', res('image/jpeg')]]),
+    doc: base(),
+  })
   return list
 }

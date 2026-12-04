@@ -8,7 +8,7 @@ import { withChromeVerifier } from './src/verify.mjs'
 
 const RESULTS = '/private/tmp/claude-501/e8/results'
 mkdirSync(RESULTS, { recursive: true })
-const list = attacks()
+const list = attacks().filter((a) => !process.env.GROUP || a.group === process.env.GROUP)
 const rows = []
 const loads = [] // { id, file, expected, kind }
 
@@ -60,7 +60,7 @@ for (const engine of ['chrome', 'firefox', 'webkit']) {
   })
   console.log(engine, version)
 }
-writeFileSync(`${RESULTS}/attacks.json`, JSON.stringify(rows, null, 1))
+writeFileSync(`${RESULTS}/attacks${process.env.GROUP ? '-extra' : ''}.json`, JSON.stringify(rows, null, 1))
 const count = (f) => rows.filter(f).length
 console.log('attacks', rows.length)
 console.log('errors', count((r) => r.error))
