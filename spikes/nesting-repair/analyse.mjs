@@ -24,13 +24,19 @@ export const GROUPS = [
 ]
 export const groupOf = (c) => GROUPS.find(([, test]) => test(c))?.[0] ?? 'UNGROUPED'
 
+function loadFidelity() {
+  const merged = new Map()
+  for (const f of readdirSync('out').filter((f) => /^fidelity-x?\d+\.json$/.test(f)))
+    for (const e of read(f)) { const m = merged.get(e.id) ?? { ...e, scores: {} }; Object.assign(m.scores, e.scores); merged.set(e.id, m) }
+  return [...merged.values()]
+}
 const median = (xs) => (xs.length === 0 ? null : [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)])
 const pct = (n, d) => (d === 0 ? '-' : `${Math.round((100 * n) / d)}%`)
 
 if (process.argv[1].endsWith('analyse.mjs')) {
   const cat = read('catalogue.json')
   const rep = read('repair.json')
-  const fid = readdirSync('out').filter((f) => /^fidelity-\d+\.json$/.test(f)).flatMap((f) => read(f))
+  const fid = loadFidelity()
   const failing = cat.results.filter((r) => !r.chromeSame)
   console.log('UNGROUPED:', failing.filter((r) => groupOf(r) === 'UNGROUPED').map((r) => r.name))
   const byGroup = Map.groupBy(failing, groupOf)
@@ -58,5 +64,54 @@ if (process.argv[1].endsWith('analyse.mjs')) {
       return `${sc.length}:${pct(intact, sc.length)}/${pct(px, sc.length)}/${median(sc.map((x) => x.pixels))?.toFixed(3)}`
     })
     console.log(`| ${g} | ${cells.join(' | ')} |`)
+  }
+}
+
+if (process.argv[1].endsWith('analyse.mjs') && process.argv[2] === 'overall') {
+  const cat = read('catalogue.json')
+  const rep = read('repair.json')
+  const fid = loadFidelity()
+  const fidById = new Map(fid.map((f) => [f.id, f]))
+  const repById = new Map(rep.map((r) => [r.id, r]))
+  const failing = cat.results.filter((r) => !r.chromeSame)
+  const NESTING = GROUPS.slice(0, 8).map(([g]) => g).concat([GROUPS[10][0], GROUPS[12][0]])
+  for (const [label, filt] of [['all failing', () => true], ['nesting groups', (r) => NESTING.includes(groupOf(r))], ['other groups', (r) => !NESTING.includes(groupOf(r))]]) {
+    const rows = failing.filter(filt)
+    console.log(`\n${label}: ${rows.length}`)
+    for (const s of ['asis', ...STRATEGIES]) {
+      const sc = rows.map((r) => fidById.get(r.id)?.scores?.[s]).filter(Boolean)
+      const losses = rows.map((r) => repById.get(r.id)?.repairs?.[s]).filter((v) => v?.status === 'converged').map((v) => v.losses.length)
+      const text = sc.filter((x) => x.kept === 1 && x.order === 1 && x.noExtra === 1).length
+      const lay = sc.filter((x) => x.boxes >= 0.97 && x.placed >= 0.9).length
+      const px = sc.filter((x) => x.pixels >= 0.99).length
+      const all = sc.filter((x) => x.kept === 1 && x.order === 1 && x.noExtra === 1 && x.boxes >= 0.97 && x.placed >= 0.9 && x.pixels >= 0.99).length
+      const exact = sc.filter((x) => x.kept === 1 && x.order === 1 && x.noExtra === 1 && x.boxes === 1 && x.placed === 1 && x.pixels >= 0.999).length
+      const same = sc.filter((x) => x.pixels === 1).length
+      const diffPx = median(sc.map((x) => Math.round((1 - x.pixels) * 480000)))
+      const both = sc.filter((x) => x.kept === 1 && x.order === 1 && x.noExtra === 1 && x.pixels === 1).length
+      console.log(`| ${s} | ${sc.length} | text ${pct(text, sc.length)} | pixelsame ${pct(same, sc.length)} | textAndPixel ${pct(both, sc.length)} | medDiffPx ${diffPx} | medBoxes ${median(sc.map((x) => x.boxes))?.toFixed(2)} | ${losses.length ? (losses.reduce((a, b) => a + b, 0) / losses.length).toFixed(1) : '-'} |`)
+    }
+  }
+}
+
+if (process.argv[1].endsWith('analyse.mjs') && process.argv[2] === 'groups') {
+  const cat = read('catalogue.json')
+  const rep = read('repair.json')
+  const fid = loadFidelity()
+  const fidById = new Map(fid.map((f) => [f.id, f]))
+  const failing = cat.results.filter((r) => !r.chromeSame)
+  const byGroup = Map.groupBy(failing, groupOf)
+  const cols = ['asis', 'drop', 'split', 'retag-N-span', 'wrap', 'wrap+retag-N-span+drop', 'table+split+retag-N-span+drop']
+  console.log(`| group | n | ${cols.join(' | ')} |  (cell: converged, text intact, pixel-identical)`)
+  for (const [g] of GROUPS) {
+    const l = byGroup.get(g) ?? []
+    const cells = cols.map((s) => {
+      const sc = l.map((r) => fidById.get(r.id)?.scores?.[s]).filter(Boolean)
+      if (!sc.length) return '-'
+      const t = sc.filter((x) => x.kept === 1 && x.order === 1 && x.noExtra === 1).length
+      const p = sc.filter((x) => x.pixels === 1).length
+      return `${sc.length}, ${t}, ${p}`
+    })
+    console.log(`| ${g} | ${l.length} | ${cells.join(' | ')} |`)
   }
 }

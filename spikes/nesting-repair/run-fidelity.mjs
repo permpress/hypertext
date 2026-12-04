@@ -13,6 +13,8 @@ import { CASES } from './src/corpus.mjs'
 import { LIB, fileUrl, withChrome } from './src/engines.mjs'
 
 const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
+const ONLY = process.env.ONLY // measure only this strategy (the live page is read again)
+const TAG = ONLY ? 'x' : ''
 const OUT = resolve('out')
 mkdirSync(`${OUT}/fid`, { recursive: true })
 const collapse = (t) => t.replace(/\s+/g, ' ').trim()
@@ -73,9 +75,9 @@ await withChrome(async ({ devTools, sinkhole }) => {
       const ref = await measure(`${OUT}/fid/${r.id}.live.html`)
       entry.refWords = ref.text.join(' ').split(/\s+/).filter(Boolean).length
       writeFileSync(`${OUT}/fid/${r.id}.asis.html`, wrap(byId.get(r.id).S))
-      entry.scores.asis = score(ref, await measure(`${OUT}/fid/${r.id}.asis.html`))
+      if (!ONLY) entry.scores.asis = score(ref, await measure(`${OUT}/fid/${r.id}.asis.html`))
       for (const [strategy, v] of Object.entries(r.repairs)) {
-        if (v.status !== 'converged') continue
+        if (v.status !== 'converged' || (ONLY && strategy !== ONLY)) continue
         writeFileSync(`${OUT}/fid/${r.id}.${strategy}.html`, wrap(v.html))
         entry.scores[strategy] = score(ref, await measure(`${OUT}/fid/${r.id}.${strategy}.html`))
       }
@@ -83,8 +85,8 @@ await withChrome(async ({ devTools, sinkhole }) => {
       entry.error = String(error.message).slice(0, 200)
     }
     results.push(entry)
-    if (results.length % 20 === 0) writeFileSync(`${OUT}/fidelity-${shard}.json`, JSON.stringify(results))
+    if (results.length % 20 === 0) writeFileSync(`${OUT}/fidelity-${TAG}${shard}.json`, JSON.stringify(results))
   }
 }, { timeLimitMs: 3_400_000 })
-writeFileSync(`${OUT}/fidelity-${shard}.json`, JSON.stringify(results, null, 1))
+writeFileSync(`${OUT}/fidelity-${TAG}${shard}.json`, JSON.stringify(results, null, 1))
 console.log('done', results.length)

@@ -248,9 +248,48 @@
     },
   }
 
+
+  // A rule that knows tables: every child a table part cannot hold goes into the cell that holds it.
+  const TABLE_OK = {
+    table: new Set(['caption', 'colgroup', 'thead', 'tbody', 'tfoot', 'script', 'template', 'style']),
+    thead: new Set(['tr', 'script', 'template', 'style']), tbody: new Set(['tr', 'script', 'template', 'style']), tfoot: new Set(['tr', 'script', 'template', 'style']),
+    tr: new Set(['td', 'th', 'script', 'template', 'style']),
+  }
+  const TABLE_CHAIN = { table: ['tbody', 'tr', 'td'], thead: ['tr', 'td'], tbody: ['tr', 'td'], tfoot: ['tr', 'td'], tr: ['td'] }
+  function tablePass(holder) {
+    const doc = holder.ownerDocument
+    const losses = []
+    const visit = (parent) => {
+      for (const node of [...parent.childNodes]) {
+        if (node.nodeType === 1) visit(node)
+      }
+      if (parent.nodeType !== 1 || parent.namespaceURI !== H || !TABLE_OK[parent.localName]) return
+      for (const node of [...parent.childNodes]) {
+        if (node.nodeType === 8) continue
+        if (node.nodeType === 3 && node.data.trim() === '') continue
+        if (node.nodeType === 1 && node.namespaceURI === H && TABLE_OK[parent.localName].has(node.localName)) continue
+        // a part that belongs lower down in the same table
+        let chain = TABLE_CHAIN[parent.localName]
+        if (node.nodeType === 1 && node.namespaceURI === H) {
+          if (node.localName === 'tr' && parent.localName === 'table') chain = ['tbody']
+          else if ((node.localName === 'td' || node.localName === 'th') && parent.localName !== 'tr') chain = parent.localName === 'table' ? ['tbody', 'tr'] : ['tr']
+        }
+        let inner = node
+        const marker = doc.createComment('')
+        parent.insertBefore(marker, node)
+        for (const name of [...chain].reverse()) { const outer = make(doc, name); outer.appendChild(inner); inner = outer }
+        marker.replaceWith(inner)
+        losses.push({ code: 'wrapped', tag: node.localName ?? '#text', in: chain.join('>') })
+      }
+    }
+    visit(holder)
+    return losses
+  }
+
   // The search loop: serialize, reparse, find the first difference, change the node there, again.
   async function repairLoop(holder, strategy, { max = 120, noScriptParse = false } = {}) {
     const losses = []
+    if (strategy.startsWith('table+')) { losses.push(...tablePass(holder)); strategy = strategy.slice(6) }
     const seen = new Set()
     const attempts = new Map()
     let forceLast = false
@@ -458,5 +497,26 @@
     return out
   }
 
-  window.E9 = { semantics, filter, scan, poke, singlePass, holeRun, canon, serialize, wrap, reparse, reparseNoScript, build, firstDiff, sig, repairLoop, runCase, make_live, REPAIRS, frame }
+  // "Adopt": take the tree the parser read as the new intended tree, write that, and look again,
+  // until the tree reads back as itself. `withFilter` runs the page-writing rules on each tree read.
+  async function adopt(item, withFilter, max = 12) {
+    let cur = await make_live(item, !!withFilter)
+    const lossKinds = []
+    for (let step = 0; step <= max; step++) {
+      if (withFilter) filter(cur.holder)
+      const before = canon(cur.holder)
+      const s = serialize(cur.holder)
+      const next = await frame(wrap(s))
+      const after = canon(next.contentDocument.body)
+      const diff = firstDiff(before, after)
+      if (!diff) { cur.f.remove(); next.remove(); return { status: 'converged', steps: step, html: s, scan: scan(after) } }
+      lossKinds.push(diff.path.length)
+      cur.f.remove()
+      cur = { f: next, holder: next.contentDocument.body }
+    }
+    cur.f.remove()
+    return { status: 'limit', steps: max }
+  }
+
+  window.E9 = { adopt, semantics, filter, scan, poke, singlePass, holeRun, canon, serialize, wrap, reparse, reparseNoScript, build, firstDiff, sig, repairLoop, runCase, make_live, REPAIRS, frame }
 })()
