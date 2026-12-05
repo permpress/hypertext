@@ -100,7 +100,7 @@ The plan, section 9.2.
 ## Risks and open questions
 
 - **Closed roots written open.** The saved file has no script, so the page cannot read the root through `mode`, but the mode in the file differs from the page's. No loss is reported; the owner may want one.
-- **`DEFAULT_FRAME_DEPTH` of 8 is a proposal.** The plan lists `limits.frameDepth` without a default.
+- **`DEFAULT_FRAME_DEPTH` of 8 is decided (D25).** The owner chose one set of limits on every route for now; the Chrome step may override it per route.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Tokens inside nested `srcdoc` (E8).** Tokens at depth 3, 8 and 10 were replaced and loaded with the same tree as the verifier read, in three engines. Escaping the token again at each level changes nothing, because tokens are letters and digits. No change to this todo follows.
@@ -140,7 +140,7 @@ The plan, section 9.2.
 ### How each open question was treated
 
 - Closed roots written open: no loss is reported, as the todo says. A closed root is indistinguishable from an open one in the saved file; the owner may still want a loss.
-- Default depth of 8: kept as a proposal.
+- Default depth of 8: decided by D25 (one set of limits on every route for now).
 - Cross-origin frames: only the unreadable path is tested; the host supplies the child records.
 - Tokens inside nested `srcdoc`, nesting repair (D21): unchanged, as the todo says. Nesting inside a shadow root is written as recorded, and a parser reads a `template` in its own insertion mode, so B9g must not assume that body rules apply there.
 - B9a's flagged items: shadow content now has a kind and a depth, and `iframe` is written. `frame` and `frameset` stay dropped. Not handled and still open: the serializer accepts any lowercase alphanumeric token prefix (B9c must use `chooseTokenPrefix`), and a `meta` with `charset` drops its other attributes with no loss.
