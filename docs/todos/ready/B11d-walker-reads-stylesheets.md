@@ -101,7 +101,7 @@ Plan sections 5.7 and 9.2 (D24's replacement is complete), `docs/agents/layout.m
 
 ## Risks and open questions
 
-- **Policy losses in `fixture.json`.** The `stylesheet` fixture holds a `link`, and `state` holds a `script`. Policy drops will get non-content codes through a core change in flight. Before claiming, read `losses.ts`, and put the expected policy codes in the `page` route of each fixture's `fixture.json` (a target file here).
+- **Policy losses in `fixture.json`.** The `stylesheet` fixture holds a `link`, and `state` holds a `script`. Core now reports policy drops of `link` and `script` as `element-dropped-by-policy`, which keeps the file `complete` (D32). Put that code in the `page` route of each fixture's `fixture.json` (a target file here).
 - **Styles score and CSSOM text.** The harness reads declarations from the served text through the debugging interface; `cssText` re-serializes values (`rgb(31 78 160)` becomes `rgb(31, 78, 160)`). E11 must say whether the two agree. If they do not, the styles measure needs a normalizing step in `css.ts`, which this todo then adds.
 - **E11 may change the source.** If the CSSOM text loses rules the harness reads, the fixture will say so. Not decided.
 - **`StylesheetRecord.base`** is our proposal; the alternative is to resolve addresses in the walker, which would put the tokenizer in the synchronous copy.

@@ -101,7 +101,7 @@ Plan sections 5.4 and 5.6 (name the list), `docs/agents/layout.md`, `packages/co
 
 - **Owner:** approve the list, and decide on `code`, `key` and `state` (common names, real secrets in some flows). Our reading: leave them out.
 - **A cleaned link may stop working**, for example a signed download. The plan accepts it; the report says so by name.
-- **Owner (in flight):** policy losses will get their own codes. If the change names a code for cleaned addresses, use it instead of `address-cleaned`.
+- **Loss code.** D32's `-by-policy` codes cover dropped elements and attributes, not cleaned addresses, so `address-cleaned` is a new informational code. The owner may prefer another name.
 - **Not decided:** whether the host's source address in the Chrome step is cleaned before it is stored by an app.
 
 ## Definition of done

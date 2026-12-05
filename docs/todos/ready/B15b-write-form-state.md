@@ -20,7 +20,7 @@ Make the serializer write the `state` records it drops today. A `checked`, `sele
 
 - [B8](../done/B8-record-and-report-types.md): `ElementState` is `checked`, `value`, `selected`, `open` or `canvas`; `boundsViolation` does not check a `value` text (an open item this todo closes).
 - [B9a](../done/B9a-serializer-documents.md): `serializeFrame` takes state records as `ignored` and notes `state-dropped` for each. [B9b](../done/B9b-serializer-shadow-and-frames.md): frames carry their own `ignored` records.
-- Pending owner answer (2026-12-05): `state-dropped` counts as content, so a file is `partial`, until state is written. A core change that sets the entry to `true` is in flight; today it is `false`. A canvas record stays dropped until [B16](B16-canvas-to-image.md), so B16, not this todo, sets it back to `false`. This todo does not touch the table.
+- D33: `state-dropped` counts as content (`LOSS_DROPS_CONTENT` is `true`), so a file is `partial`, until state is written. A canvas record stays dropped until [B16](B16-canvas-to-image.md), so B16, not this todo, sets it back to `false`. This todo does not touch the table.
 - [B7](../done/B7-state-and-cost-measures.md): the harness state measure reads checkbox and radio lines, `value:` lines, selected options, `dialog:open` and canvas hashes. It reads no `details` element.
 
 ## Scope
@@ -92,7 +92,7 @@ Plan sections 5.6 and 9.2; `docs/agents/layout.md`; `packages/core/README.md`.
 ## Risks and open questions
 
 - **Owner:** with `formText` false, are markup `value` defaults "typed text"? Our reading: yes, as in [B15a](B15a-secret-fields-in-markup.md).
-- **A window of `partial`.** Once the in-flight change lands and until B16, any withheld secret or typed text makes the file `partial`, as the pending owner answer says.
+- **A window of `partial`.** Until B16, any withheld secret or typed text makes the file `partial`, as D33 says.
 
 ## Definition of done
 

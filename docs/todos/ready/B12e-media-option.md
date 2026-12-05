@@ -98,7 +98,7 @@ Plan sections 5.3 and 7.2; `docs/agents/commands.md` if the harness gains a comm
 - **Default 25 MiB** makes `embed` fail on most video. Owner: keep it, or raise it when `media` is `embed`.
 - **Captions are lost** and no todo owns them.
 - **Range requests.** A page's video loads in ranges, so a full fetch may differ from what played, and hashing it for the media score may be impossible for some servers. Unmeasured.
-- **Policy codes.** If the in-flight core change names an option-driven code, use it instead of `media-omitted`.
+- **Loss code.** Core's policy codes (`element-dropped-by-policy`, D32) cover elements the policy requires dropped; an omission that follows an option, such as `media-omitted`, is a separate informational code.
 
 ## Definition of done
 

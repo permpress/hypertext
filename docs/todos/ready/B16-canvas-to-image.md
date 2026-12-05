@@ -62,7 +62,7 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 - [ ] Write `walk-canvas.ts` and the `images` path through `snapshot`.
 - [ ] Write the serializer rule; test the merge with an existing `style`.
 - [ ] Build `canvas-kinds`; run the `state` fixture end to end.
-- [ ] Stop noting `state-dropped` for canvas records, and set `LOSS_DROPS_CONTENT['state-dropped']` to `false` in `losses.ts`. This is the flip the owner asked for (2026-12-05): state is now written, so the code names only state withheld on purpose (secrets, `formText` false, modal dialogs). Update the comment on the table entry and the D27 notes in the plan. If the in-flight change has not landed, the entry already reads `false`; then only the comment and the notes change.
+- [ ] Stop noting `state-dropped` for canvas records, and set `LOSS_DROPS_CONTENT['state-dropped']` to `false` in `losses.ts`. This is the flip the owner asked for (2026-12-05): state is now written, so the code names only state withheld on purpose (secrets, `formText` false, modal dialogs). Update the comment on the table entry and the D27 notes in the plan. The entry reads `true` today (D33).
 
 ## Edge cases (must be covered)
 
@@ -100,7 +100,7 @@ Plan sections 5.1 and 9.2 and the D27 notes on `state-dropped`; `docs/agents/lay
 
 ## Risks and open questions
 
-- **Policy losses in `state/fixture.json`.** The fixture holds a `script`; its `page` route lists the policy loss from the in-flight core change. Check its code names before claiming.
+- **Policy losses in `state/fixture.json`.** The fixture holds a `script`; its `page` route lists `element-dropped-by-policy` for the `script`.
 - **Scaling.** The browser scales the canvas bitmap and a background through different paths; pixel equality needs a fixture check in each engine. Not known.
 - **Memory.** A large canvas makes a base64 string in the page, then bytes; E12 records the cost.
 - **Owner:** whether a canvas that may be blank (WebGL) should make the file `partial`. Not decided; E12 may show that it cannot be known.

@@ -22,7 +22,7 @@ Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hi
 - [B10](B10-page-walker-and-bundle.md) (proposal): the walker never records the `value` attribute of an `input` or the text of a `textarea`, and "does not yet know password, hidden, payment and one-time-code fields". The serializer today keeps a `value` attribute it is given and writes `textarea` children.
 - Harness [B4c](../done/B4c-browser-scripts-secrets.md) plants secrets in files and checks they are gone. `packages/harness/src/state.ts` `namesSecret` already reads `cc-*` and `one-time-code` tokens of `autocomplete` (case-insensitive, space separated, as in `section-pay billing cc-number`).
 - [B7](../done/B7-state-and-cost-measures.md): the state measure leaves out password, hidden and file values.
-- Pending owner answer (2026-12-05, a core change is in flight): `state-dropped` counts as content, so the file is `partial`, until state is written. Today `losses.ts` still lists it as informational. This todo notes `state-dropped` for each removal and leaves its classification alone. After the in-flight change, a page with a password or a prefilled field is `partial` until [B16](B16-canvas-to-image.md) flips the code.
+- D33: `state-dropped` counts as content, so the file is `partial`, until state is written ([B16](B16-canvas-to-image.md) flips it). This todo notes `state-dropped` for each removal and leaves its classification alone, so a page with a password or a prefilled field is `partial` until then.
 
 ## Scope
 
@@ -100,7 +100,7 @@ Plan section 5.6 (the names, once approved) and 9.2; `docs/agents/layout.md`; `p
 ## Risks and open questions
 
 - **Owner:** approve the lists above, and say whether a hidden input is removed whole or only its value. Our reading of "removed": whole for `hidden`, the value only for the rest.
-- **Owner (in flight):** policy drops will get their own non-content loss codes. This todo uses `state-dropped` until that change lands; check its names before claiming this todo and use them.
+- **Loss code.** Removed secrets use `state-dropped`, since D32's `-by-policy` codes cover elements and attributes the policy drops, not state. The owner may prefer a policy code for removed secret fields.
 - **Other secrets** (`data-token` attributes, tokens in inline text, API keys in markup) are out; the plan's limit applies.
 - **`autocomplete` as a signal** misses fields that have none. A `type=password` never misses.
 
