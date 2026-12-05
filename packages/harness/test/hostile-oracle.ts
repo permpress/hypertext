@@ -1,0 +1,118 @@
+// What a released file must never hold, judged on the tree that the verifier's browser read from its
+// bytes. The packer's own scan and this check are written apart, so one cannot hide a gap in the other.
+import type { TreeDocument, TreeElement, TreeNode } from '@packmein/core'
+
+/** Elements that run code, load something or restyle the page. */
+const ACTIVE_ELEMENTS = new Set([
+  'script',
+  'style',
+  'object',
+  'embed',
+  'applet',
+  'base',
+  'link',
+  'frame',
+  'frameset',
+  'noscript',
+])
+/** Attributes that the serializer never writes: each names a destination, a style or a script. */
+const UNWRITTEN_ATTRIBUTES = new Set([
+  'style',
+  'action',
+  'formaction',
+  'ping',
+  'srcset',
+  'background',
+  'manifest',
+  'codebase',
+  'longdesc',
+])
+/** Attributes that may hold a resource, but only as a `data:` address of a binary media type (an SVG image is markup, so it is not one). */
+const DATA_ONLY_ATTRIBUTES = new Set(['src', 'poster', 'data'])
+const BINARY_DATA = /^data:(?:image\/(?!svg)|audio\/|video\/|font\/)/i
+const LINK_SCHEMES = /^(?:https?|mailto|tel):/i
+const POLICY = 'content-security-policy'
+/** The other `meta` that the packer writes: it stops a browser from looking up names early. */
+const NO_PREFETCH = 'x-dns-prefetch-control'
+
+const isElement = (node: TreeNode): node is TreeElement =>
+  typeof node !== 'string' && !('comment' in node)
+
+/** What a browser strips from an address before it reads the scheme. */
+const cleaned = (value: string) => value.replace(/[\t\n\r]/g, '').replace(/^[\0- ]+/, '')
+
+function attributeFault(name: string, value: string): string | undefined {
+  const lower = name.toLowerCase()
+  const address = cleaned(value)
+  if (lower.startsWith('on')) return `event handler ${name}`
+  if (UNWRITTEN_ATTRIBUTES.has(lower)) return `attribute ${name}`
+  if (DATA_ONLY_ATTRIBUTES.has(lower) && !BINARY_DATA.test(address)) return `${name}="${value}"`
+  const isLink = lower === 'href' || lower.endsWith(':href')
+  if (isLink && !address.startsWith('#') && !LINK_SCHEMES.test(address)) return `${name}="${value}"`
+  return undefined
+}
+
+/** A `meta` with no `http-equiv` only labels the page, which is why the packer may keep it; the ones with one act (refresh, cookies, styles). */
+function metaFault(element: TreeElement): string | undefined {
+  const equivalent = element.attributes
+    .find(([name]) => name.toLowerCase() === 'http-equiv')?.[1]
+    ?.toLowerCase()
+  if (equivalent === undefined || equivalent === POLICY || equivalent === NO_PREFETCH)
+    return undefined
+  return `meta http-equiv=${equivalent}`
+}
+
+/** A frame shows its `srcdoc`, which is checked as a document, and runs inside a sandbox. */
+function frameFaults(element: TreeElement): string[] {
+  const names = element.attributes.map(([name]) => name.toLowerCase())
+  const faults: string[] = []
+  if (!names.includes('sandbox')) faults.push('iframe without sandbox')
+  if (names.includes('src')) faults.push('iframe with src')
+  return faults
+}
+
+function elementFaults(element: TreeElement, where: string): string[] {
+  const faults: string[] = []
+  const name = element.name.toLowerCase()
+  if (element.namespace !== 'html') faults.push(`${element.namespace} element ${name}`)
+  if (ACTIVE_ELEMENTS.has(name)) faults.push(`element ${name}`)
+  if (name === 'meta') faults.push(metaFault(element) ?? '')
+  if (name === 'iframe') faults.push(...frameFaults(element))
+  for (const [key, value] of element.attributes) {
+    faults.push(attributeFault(key, value) ?? '')
+  }
+  return faults.filter(Boolean).map((fault) => `${where}: ${fault}`)
+}
+
+function nodeFaults(nodes: readonly TreeNode[], where: string): string[] {
+  return nodes.filter(isElement).flatMap((element) => treeFaults(element, where))
+}
+
+function hasPolicy(root: TreeElement): boolean {
+  const head = root.children.filter(isElement).find((child) => child.name === 'head')
+  return (head?.children ?? [])
+    .filter(isElement)
+    .some((meta) => meta.name === 'meta' && meta.attributes.some(([, value]) => value === POLICY))
+}
+
+function treeFaults(element: TreeElement, where: string): string[] {
+  const here = `${where}/${element.name}`
+  return [
+    ...elementFaults(element, here),
+    ...nodeFaults(element.children, here),
+    ...nodeFaults(element.content ?? [], here),
+    ...(element.srcdoc ? documentFaults(element.srcdoc, `${here}@srcdoc`) : []),
+  ]
+}
+
+/**
+ * Everything in `tree`, `srcdoc` documents and template content included, that could act: an
+ * active element, an event handler, an address outside the allowed schemes, a frame without a
+ * sandbox, a document without the policy. Empty when the file holds nothing active.
+ */
+export function documentFaults(tree: TreeDocument, where = '#document'): string[] {
+  const faults = treeFaults(tree.root, where)
+  if (!hasPolicy(tree.root)) faults.push(`${where}: no content security policy`)
+  if (tree.extra.length > 0) faults.push(`${where}: content beside the root element`)
+  return faults
+}
