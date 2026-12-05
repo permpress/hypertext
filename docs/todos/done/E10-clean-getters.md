@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `E10` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7 and 9.1 |
 | Depends on | None |
 | ADRs | None |
 | Branch | `docs/e10-clean-getters` |
 | PR title | `docs(research): record E10 clean getters results` |
 | Size | M |
-| PR | — |
+| PR | [#42](https://github.com/permpress/packmein/pull/42) |
 
 ## Goal
 
@@ -37,9 +37,9 @@ Answer one question: when a hostile page has replaced prototype getters, built-i
 
 ## Steps
 
-- [ ] Build walkers for each option and a corpus of hostile pages; compare each walk with the tree that CDP reads without running page code.
-- [ ] Run the corpus in Chrome, then Firefox and WebKit; measure detection, cost on a 10,000-node page, and what legitimate prototype patchers break.
-- [ ] Write the recommendation, what B10 must change under each option, and what was not tested; update the plan and B10.
+- [x] Build walkers for each option and a corpus of hostile pages; compare each walk with the tree that CDP reads without running page code.
+- [x] Run the corpus in Chrome, then Firefox and WebKit; measure detection, cost on a 10,000-node page, and what legitimate prototype patchers break.
+- [x] Write the recommendation, what B10 must change under each option, and what was not tested; update the plan and B10.
 
 ## Edge cases (must be covered)
 
@@ -75,9 +75,20 @@ Synthetic attacks are not a proof. The recommendation is the agent's reading and
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/` (this todo had no `ready/` file; the claim commit created it in `ongoing/`)
-- [ ] Follows the applicable guidelines
-- [ ] Both review rounds run per the task (first on Opus); findings and fixes in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [ ] `make check-docs` and `make ci` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/` (this todo had no `ready/` file; the claim commit created it in `ongoing/`)
+- [x] Follows the applicable guidelines
+- [x] Both review rounds run (first on Opus, second independent, also Opus); findings and fixes in commit messages
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] `/write-readable-code` not run: no code reached `main`
+- [x] `make check-docs` and `make ci` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-05)
+
+- **Built:** throwaway code on branch `spike/e10-clean-getters` (commit `9e16452`, pushed, never merged); [results](../../research/capture-engine/clean-getters.md).
+- **Verdict:** partly. Of 62 hostile pages, naive reads were silently wrong on 25. Getters saved before page code ran read the true tree on all 62 in Chrome 158, Firefox 159 and WebKit 27.2, in about 3 ms on 10,000 nodes. Late saving was wrong on 27 (23 flagged, 4 silent). A pristine frame was silently wrong on 2 late and 1 early-saved, and failed loudly on 10; a Proxy-based page defeated every late check.
+- **Recommended, awaiting the owner:** save getters at the early hook; run the Chrome route's walk in an isolated world; for late injection keep the late save, add checks and report `getters-tampered`; do not build the frame as a source of truth. B10 stays as drafted.
+- **Found on the way:** Playwright's `evaluate` returns nothing on a page whose `Array.prototype[Symbol.iterator]` was replaced, so Firefox and WebKit runs report through `console.log`. A first draft of the walker included the test frame in the tree it read; the frame is now removed before the walk. The first polyfill run compared against the wrong tree (script text differs per page) and was rerun.
+- **Not tested:** real libraries and pages, the packer and verifier in a poisoned realm, DOM clobbering, injection under CSP, extension worlds, an early frame at document start, closed shadow roots with an `attachShadow` hook, Safari.
+- **Reviews:** `/write-readable-code` not run, as no code reached `main`. Review rounds are listed in the PR.
+- **Still open:** the owner's decision, and the walker-side attack set for the packer.
