@@ -28,7 +28,7 @@ Make the first fixture pass end to end. The walker reads the live `text` fixture
 
 **In scope:** `walk` for documents, elements, text and attributes of the light tree; `snapshot`; the option check of the page route; the bundle and its build; the hook types that need a DOM type; the first end-to-end test.
 
-**Out of scope, one todo each in row 11 (written after this one fixes the walker's shape):** CSS rewriting and computed styles (the styles todo; until then every `style` element and attribute is dropped with the loss `style-dropped`, D24); resources and their fetching (`fetchResource` hook); open and closed shadow trees (the `closedShadowRoot` hook is only typed here); form and canvas state and secrets; frames (`captureFrame` hook is only typed here); scrolling; lazy content.
+**Out of scope, one todo each in row 11 (now written: B11a to B18 and the research todos E11 and E12, in [plan 9.4](../../plans/packmein-v1.md)):** CSS rewriting and computed styles (the styles todo; until then every `style` element and attribute is dropped with the loss `style-dropped`, D24); resources and their fetching (`fetchResource` hook); open and closed shadow trees (the `closedShadowRoot` hook is only typed here); form and canvas state and secrets; frames (`captureFrame` hook is only typed here); scrolling; lazy content.
 
 ## The owner's decisions that shape this todo
 
@@ -287,7 +287,7 @@ make ci
 
 ### Verification
 
-- RESULT_PLACEHOLDER
+- `make ci` on the final tree, 2026-12-05: script tests 57 pass; package tests on Node 1,118 pass, 0 fail; on Bun 1,118 ran, 406 skipped (the Chrome tests skip under Bun by design), 0 fail. Typecheck, Biome, knip, jscpd, check-core-references, check-package-direction, check-publishable and check-licenses pass. Two late-injection tests failed in the first full run and were fixed before the PR: one expected no `frame-unavailable` beside a replaced `createElement` (the walk reports both, which is true), and the limit test used a plain-function `appendChild` that the walker rightly flags, so it now wraps it in a Proxy that reads as native.
 
 ### Still open, for the owner
 
