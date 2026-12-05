@@ -82,7 +82,7 @@ make ci
 
 ## Docs to update
 
-`packages/cdp/README.md`, `docs/agents/commands.md` is not touched, plan section 9.4.
+`packages/cdp/README.md`, plan section 9.4.
 
 ## Risks and open questions
 

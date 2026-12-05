@@ -16,6 +16,7 @@
 
 ## Goal
 
+Make the Chrome route capture every child frame, including frames of other origins and frames inside them. This is the part of the gate that says "nested cross-origin frames" (plan section 8), and the part where the `frames` fixture expects `losses: []` on the `chrome` route.
 
 ## Context
 
@@ -66,10 +67,12 @@
 
 ## Acceptance criteria
 
+The `frames` fixture meets its `chrome` expectation with the product client. Each hostile row has a test. The report's `frame-unreadable` entries name which frame and why. No frame is evaluated in the world of its parent.
 
 ## Tests
 
 At least 8 cases in `packages/harness/test/cdp-capture-frames.test.ts`. Planted fault: read a cross-origin frame through the parent's session, and show that the nested-frame test fails.
+
 ## Verification
 
 ```sh
@@ -84,8 +87,6 @@ make ci
 ## Risks and open questions
 
 - **Dependency on unwritten todos.** Named in the banner. If the frames todo makes the walker emit `childFrame` links itself, the element-owner step above is not needed.
-- **Closed-root hand-off by object id.** Passing object references into an isolated world works in CDP, but it was not tested for roots inside out-of-process frames. The first test here is that case.
-- **Timing of the root lookup.** `DOM.getDocument` with `pierce` costs time on big pages. C13 measures it on a 100,000-node page.
 
 ## Definition of done
 

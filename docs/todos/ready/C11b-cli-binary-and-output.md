@@ -60,7 +60,7 @@ Make `packmein <url> -o out.html` work on Node and Bun: the executable, the real
 | `-o -` to a pipe | The file's bytes on standard output; nothing else; exit 0 |
 | `-o -` to a terminal | Exit 64 |
 | `-o -` and a failed verification | Standard output empty; exit 1 |
-| A partial fixture (a blocked image) | Exit 2; the file is written; the report says `partial` |
+| A partial fixture (an image over `resourceBytes`, so `oversized`) | Exit 2; the file is written; the report says `partial` |
 | `--report r.json` on success, partial and failure | Report on the first two; the failure form on the third |
 | SIGINT during navigation | Exit 1 with `ABORTED`; no Chrome process and no temporary folder is left |
 | A second SIGINT | Chrome's process group is killed; exit at once |

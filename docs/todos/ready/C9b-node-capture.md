@@ -1,5 +1,7 @@
 # C9b: `capture(url, options)`: the whole Node and Bun route, end to end
 
+> **Owner decision first.** `scripts/check-package-direction.mjs` lets `@packmein/node` import only `@packmein/cdp`. These todos assume the proposal in [C1a](C1a-cdp-client.md): `cdp` re-exports the core names that `node` and `cli` need. If the owner prefers a core line in the `node` row of plan section 6, change this todo before claiming it.
+
 | Field | Value |
 |---|---|
 | ID | `C9b` |
@@ -14,12 +16,12 @@
 
 ## Goal
 
-Join the pieces into the route of plan section 5.1. Find or connect to Chrome, open a new isolated context, attach to every frame, navigate, wait, scroll, resolve closed shadow roots, copy state, and fetch bytes from Chrome. Then pack in the host with a verifier that runs in that Chrome. `capture(url, options)` returns the report and the file, or writes the file to a sink after verification. It names every failure with a code from plan section 5.4.
+Join the pieces into the route of plan section 5.1. Find or connect to Chrome, open a new isolated context, attach to every frame, navigate, wait, scroll, resolve closed shadow roots (C5c), copy state, and fetch bytes from Chrome. Then pack in the host with a verifier that runs in that Chrome. `capture(url, options)` returns the report and the file, or writes the file to a sink after verification. It names every failure with a code from plan section 5.4.
 
 ## Context
 
 - Plan section 5.3: `@packmein/node: capture(url, options)` and the options table. Section 5.4: the report and the error names. Section 5.2: nothing is released before verification passes; a caller that streams output receives it only after verification.
-- `packages/core/src/pack.ts`: `pack(items, { verify, sink, spool, route, version, losses, url, finalUrl, options, getters, flags })`. It sets `stopReason: 'finished'` always and copies `url` as given; the route needs to set its own stop reason, which C3 produces (`settled`, `load-timeout`, `settle-timeout`, `scroll-limit`).
+- `packages/core/src/pack.ts`: `pack(items, { verify, sink, spool, route, version, losses, url, finalUrl, options, getters, flags })`. It sets `stopReason: 'finished'` always and copies `url` as given; the route needs to set its own stop reason, which C3 and C4 produce (`settled`, `load-timeout`, `settle-timeout`, `scroll-limit`). A scroll stop is the stop reason only when the wait settled; an earlier timeout wins.
 - The finished todos: C2a and C2b (browser), C3 and C4 (waiting and scroll), C5a, C5b and C5c (capture), C6a and C6b (bytes), C7a (cookies), C8d (egress), C9a (spool and sinks). `packages/harness/fixtures/`: `text`, `frames` and others have a `chrome` expectation.
 - The in-page rows of 9.2 that are done at the time of claiming (styles, resources, forms, media and fonts) decide which options this route can honour (see Steps).
 
@@ -46,8 +48,20 @@ Join the pieces into the route of plan section 5.1. Find or connect to Chrome, o
 ## Steps
 
 - [ ] Define the options (a proposal): `NodeCaptureOptions extends CaptureOptions` with `browser?: string`, `endpoint?: string`, and `output?: { file: string } | { sink: Sink }`. `capture` returns `Promise<{ report: Report; bytes?: Uint8Array }>` with `bytes` present only when `output` is absent (memory sink; refuses above `limits.totalBytes`).
-- [ ] `unsupportedOnNode(options)`: return names of options the route cannot honour yet. Check, at claim time, what the in-page rows delivered. Today's expectation (proposal): `formText: true` is unsupported until the forms todo; `media: 'embed'` and `fonts` other than `embed` until their todos; `cookies` of `off` and `{ profile }` with an endpoint (C2b); and `cookies` of `{ file }` and `{ profile }` until C7b removes them from the list. Raise `UNSUPPORTED_OPTION` with every name, not just the first. Never ignore an option.
-- [ ] Order of work: validate the URL (`http:` and `https:` only) and options; check the signal; start the egress proxy (C8d); launch or connect (C2a, C2b); create the context and apply cookies (C7a); open the page with its settings (C3) and the early script (C5a); navigate and wait; scroll if wanted (C4); capture frames and closed roots (C5b); build the `FetchResource` hook (C6a, C6b); run `pack` with the Chrome verifier into the chosen sink; return.
+- [ ] `unsupportedOnNode(options)`: return names of options the route cannot honour yet. Check, at claim time, what the in-page rows delivered. Today's expectation (proposal): `formText: true` is unsupported until the forms todo; `media: 'embed'` and `fonts` other than `embed` until their todos; `cookies` of `off` and `{ profile }` with an endpoint (C2b); and `cookies` of `{ file }` and `{ profile }` until C7b removes them from the list. With `endpoint` and `allowPrivateNetwork` not `true`, raise `UNSUPPORTED_OPTION` until C8d says how the policy applies to a supplied browser. Raise `UNSUPPORTED_OPTION` with every name, not just the first. Never ignore an option.
+- [ ] Order of work:
+  - Validate the URL (`http:` and `https:` only) and options.
+  - Check the signal.
+  - Start the egress proxy (C8d).
+  - Launch or connect (C2a, C2b).
+  - Create the context and apply cookies (C7a).
+  - Open the page with its settings (C3) and the early script (C5a).
+  - Navigate and wait.
+  - Scroll if wanted (C4).
+  - Capture frames (C5b) and closed roots (C5c).
+  - Build the `FetchResource` hook (C6a, C6b).
+  - Run `pack` with the Chrome verifier into the chosen sink.
+  - Return.
 - [ ] Cleanup in reverse order in one `finally`: discard the sink if verification did not pass, release the spool, dispose the context, close the browser (when it is ours), stop the proxy, remove the temporary folders. A failing step does not stop the others; errors join as `AggregateError`, the first one reported.
 - [ ] Error mapping: C2a and C2b failures to `NO_BROWSER`; navigation failures to `NAVIGATION`; policy refusal of the document to `BLOCKED_ADDRESS` (C8d); no committed document by the deadline to `TIMEOUT_NO_SNAPSHOT`; `pack`'s failures stay `UNSAFE_OUTPUT` or `INVALID_INPUT`; the signal to `ABORTED`. An error outside the list stays a plain `Error` (the CLI exits 1 for it, C11a).
 - [ ] The time budget: `totalMs` (C3's default) covers the whole call from launch to the sink; each phase gets what is left, and the last quarter is kept for fetching and packing (proposal, C13 measures).
@@ -60,7 +74,8 @@ Join the pieces into the route of plan section 5.1. Find or connect to Chrome, o
 | Input | Expected |
 |---|---|
 | `capture('ftp://x/')`, `file:///etc/passwd`, `javascript:...`, a URL with spaces | `INVALID_INPUT`; no browser starts |
-| `{ formText: true }` (if still unsupported) and `{ viewport: ... }` together with an unsupported one | `UNSUPPORTED_OPTION` naming every unsupported option; no browser starts |
+| One supported option (`viewport`) plus two unsupported ones | `UNSUPPORTED_OPTION` naming both unsupported options; no browser starts |
+| `endpoint` set, `allowPrivateNetwork` not `true` | `UNSUPPORTED_OPTION` until C8d decides |
 | No Chrome installed | `NO_BROWSER`; nothing left behind |
 | A refused document address | `BLOCKED_ADDRESS`; the browser is closed |
 | A page that loads past the deadline with no document | `TIMEOUT_NO_SNAPSHOT` |
@@ -79,7 +94,7 @@ Join the pieces into the route of plan section 5.1. Find or connect to Chrome, o
 
 ## Tests
 
-`packages/node/test` (options, errors, address: at least 15 cases) and `packages/harness/test/node-capture.test.ts` (at least 10 cases). Fixtures need `allowPrivateNetwork: true` because they live on loopback: the test sets it and says why. Planted fault: skip the cleanup of the proxy after an error, and show the leak test fails.
+`packages/node/test` (options, errors, address: at least 15 cases) and `packages/harness/test/node-capture.test.ts` (at least 10 cases). Fixtures need `allowPrivateNetwork: true` because they live on loopback: the test sets it and says why. Planted fault: skip the cleanup of the browser process after an error, and show the leak test fails. Proxy cleanup is tested in C8c, where the policy is on.
 
 ## Verification
 

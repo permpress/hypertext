@@ -71,7 +71,7 @@ Make two of the four `cookies` values work. `isolated` (the default) is a new br
 
 ## Acceptance criteria
 
-In the real-Chrome test, with `off`, the server logs no cookie in either direction across the full E3 page, and with `isolated` the control run logs them (so the test can fail). The report has `storage-disabled` exactly when `off` was used, and the file stays `complete`.
+In the real-Chrome test, with `off`, the server logs no cookie in either direction across the full E3 page, and with `isolated` the control run logs them (so the test can fail). The loss list holds `storage-disabled` exactly when `off` was used. C9b's tests check that the report keeps the file `complete`.
 
 ## Tests
 

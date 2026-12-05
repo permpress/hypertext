@@ -405,7 +405,7 @@ The owner settled four more choices on 2026-12-05. D22: B10 builds the early hoo
 
 The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
-Two harness todos for real pages are on hold until the Chrome and command line step has a route that captures a real page. Its todos exist (section 9.4); H1 waits for C11b and C8c, and H2 for H1: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
+Two harness todos for real pages are on hold until the Chrome and command line step has a route that captures a real page. Its todos exist (section 9.4). H1 waits for C11b and C8c, and H2 for H1: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 
 ### 9.3 The owner accepted four recommendations after the experiments
 
@@ -455,9 +455,24 @@ Written on 2026-12-05, before any of them started. Section 8 guessed 6 to 9 pull
 
 The order is a dependency order, not a calendar: C8a has no dependency and can start at once, and C1a needs only itself. [H1](../todos/ready/H1-real-page-runner.md) now depends on C11b and C8c, and [H2](../todos/ready/H2-scheduled-real-page-runs.md) on H1, C11b and C8c. C14 depends on H1.
 
-Decisions that need research or the owner before the todo that holds them: the egress mechanism (C8a, research first); whether `cdp` re-exports core's names or the package table gains a core line for `node` (C1a); the Chrome version floor and the `noSandbox` option (C2a); `IsolateSandboxedIframes` (C1b); HTTP error statuses as `NAVIGATION`, the user-agent token, and `wait-timed-out` as a `partial` loss (C3); whether a scroll stop is a loss (C4); the eager-read budget (C6a); how to flag bytes that may differ (C6b); the cookie file format and a real profile (C7b); metadata addresses, ports and whether a supplied endpoint may be captured without a proxy it can reach (C8a, C8b, C2b); error codes for `hook-missing` and `cookies-stored`, the shape of `capture()`'s result, and the spool bound (C9a, C9b); the exit code of `UNSUPPORTED_OPTION` and of an abort (C11a); the Node 26 CI job (C12); per-route limits (C13, D25); the live run on real pages and the first release (C14).
+Decisions that need research or the owner before the todo that holds them:
 
-Some todos need in-page todos of rows 11 onward that are not written yet: resources, styles, forms (secret removal, plan 5.6), media and fonts. C5b, C6a, C9b, C12, C13 and C14 name what they need from them. Until the forms todo is done, no real page may be captured with this route.
+- C1a: whether `cdp` re-exports core's names, or the package table gains a core line for `node`.
+- C1b: `IsolateSandboxedIframes`.
+- C2a: the Chrome version floor and the `noSandbox` option.
+- C3: HTTP error statuses as `NAVIGATION`, the user-agent token, and `wait-timed-out` as a `partial` loss.
+- C4: whether a scroll stop is a loss.
+- C6a: the eager-read budget.
+- C6b: how to flag bytes that may differ.
+- C7b: the cookie file format, and whether a real profile may ever be used.
+- C8a, C8b, C8d, C2b: the egress mechanism (research first), metadata addresses, ports, and whether a supplied endpoint may be captured without a proxy it can reach.
+- C9a, C9b: error codes for `hook-missing` and `cookies-stored`, the shape of `capture()`'s result, and the spool bound.
+- C11a: the exit codes for `UNSUPPORTED_OPTION` and for an abort.
+- C12: the Node 26 CI job.
+- C13: per-route limits (D25).
+- C14: the live run on real pages, and the first release.
+
+Some todos need in-page todos of rows 11 onward that are not written yet: resources, styles, forms (secret removal, plan 5.6), media and fonts. C5b, C5c, C6a, C9b, C12, C13 and C14 name what they need from them; C14 is on hold for the forms todo. Until the forms todo is done, no real page may be captured with this route.
 
 ## 10. Risks and questions
 

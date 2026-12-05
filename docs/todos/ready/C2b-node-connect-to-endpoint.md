@@ -40,7 +40,7 @@ Support `--endpoint ws://...`: the capture drives a Chrome that the caller alrea
 
 ## Steps
 
-- [ ] Accept only `wss:` URLs, and `ws:` URLs whose host is loopback. A `ws:` URL to another host is `INVALID_INPUT`: cookie values and full control of the browser must not cross a network in clear text.
+- [ ] Accept only `wss:` URLs, and `ws:` URLs whose host is loopback (any other scheme is `INVALID_INPUT`). A `ws:` URL to another host is `INVALID_INPUT`: cookie values and full control of the browser must not cross a network in clear text.
 - [ ] (kept) Accept only `ws:` and `wss:` URLs as the scheme check. Anything else is `INVALID_INPUT`. A URL with a user name or password is `INVALID_INPUT` (a secret in an address ends up in logs); error messages show the origin only.
 - [ ] `websocketConnection(socket)`: adapt the built-in `WebSocket` to `CdpConnection`. Text frames only; a binary frame is a protocol error. A close code of 1006 is reported with the note that a message may have been too large.
 - [ ] `connectEndpoint`: connect within `connectMs` (default 10,000), call `Browser.getVersion`, apply the same version floor as C2a (`NO_BROWSER` below it), and return. A refused connection, a wrong URL or a server that is not Chrome is `NO_BROWSER` naming the origin.

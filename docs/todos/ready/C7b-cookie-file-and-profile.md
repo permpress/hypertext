@@ -37,6 +37,8 @@ Make the other two `cookies` values work: `{ file }` loads cookies from a file i
 | `packages/node/src/profile.ts` | (new) `checkProfileDirectory(path)`, `defaultProfileDirectories()` |
 | `packages/node/src/launch.ts` | accept `profileDirectory`; skip the temporary profile and its removal |
 | `packages/cdp/src/cookies.ts` | (new) `setCookies(context, cookies)` through `Storage.setCookies` |
+| `packages/core/src/report.ts`, `losses.ts`, `index.ts` | the code `cookie-skipped`, classified `false` (informational) |
+| `packages/core/test/report.test.ts` | the classification test |
 | `packages/node/test/cookie-file.test.ts`, `profile.test.ts` | (new) |
 | `packages/harness/test/node-cookie-file.test.ts` | (new) real Chrome with the logging server |
 
@@ -49,6 +51,7 @@ Make the other two `cookies` values work: `{ file }` loads cookies from a file i
 - [ ] **Secrets.** Cookie values are secrets (5.6). Keep them out of error messages, the report, debug output and the process title. The report holds the count and the file's base name only. A test captures all output of a failing capture and asserts a planted value is nowhere in it.
 - [ ] **Profile.** `{ profile: dir }`: resolve to an absolute real path; refuse (`INVALID_INPUT`) when it is, or is inside, a default Chrome or Chromium data directory (`~/Library/Application Support/Google/Chrome`, `~/.config/google-chrome`, `~/.config/chromium` and their Windows and Snap counterparts; list in `defaultProfileDirectories`). Chrome 136 and later silently ignores the debugging switches there, so a pre-check gives a clear error where Chrome gives none. Refuse a directory that is a symbolic link out of its parent.
 - [ ] Create the directory with mode 0700 when missing. If it exists, it must be a directory owned by the user; if it holds a Chrome lock (`SingletonLock`), refuse with `INVALID_INPUT` "profile in use".
+- [ ] Do not overwrite a dedicated profile's `Default/Preferences`: merge the keys packmein needs into the existing file, or leave it alone when none changed. A test shows an earlier preference survives a second launch.
 - [ ] The profile is never removed by packmein. The README says the profile keeps cookies, history and cache after the run, and that the captured logins stay in it.
 - [ ] With an endpoint, `{ profile }` stays `UNSUPPORTED_OPTION` (C2b). `{ file }` works there and goes into the new context, but only over `wss:` or a loopback `ws:` URL: cookie values must not cross a network in clear text (C2b).
 - [ ] Tests, docs.

@@ -1,5 +1,7 @@
 # C9a: Spool large pages to disk and write output files only after verification
 
+> **Owner decision first.** `scripts/check-package-direction.mjs` lets `@packmein/node` import only `@packmein/cdp`. These todos assume the proposal in [C1a](C1a-cdp-client.md): `cdp` re-exports the core names that `node` and `cli` need. If the owner prefers a core line in the `node` row of plan section 6, change this todo before claiming it.
+
 | Field | Value |
 |---|---|
 | ID | `C9a` |
@@ -21,7 +23,7 @@ Give the Node and Bun route the two storage pieces core leaves to the host. One 
 - `packages/core/src/spool.ts`: the `Spool` and `Sink` interfaces and `memorySpool()`; `pack` "gets output only after verification passed" and says a failed sink leaves incomplete bytes the caller must discard. Plan section 5.2: "A caller that streams output receives it only after verification."
 - [E4](../../research/capture-engine/large-page-memory.md): the spooling packer reached 200 MiB of output, "pack in memory is the shape to avoid", chunks of 256 KiB raw in the design. Decision D26: the spool is bounded only by `resourceBytes` for each resource and the ceiling of 100,000 items (about 24 GiB of chunks), so a host that spools must bound it itself. Decision D18.
 - [C6a](C6a-cdp-bytes-at-load.md): the eager read budget of 1 GiB is a proposal that this spool must be able to enforce.
-- [C8b](C8b-egress-proxy.md) and C2a own the temporary folders of a capture; the spool lives in a folder of its own with mode 0700.
+- C2a and [C8d](C8d-egress-proxy-and-launcher.md) own the temporary folders of a capture; the spool lives in a folder of its own with mode 0700.
 
 ## Scope
 
@@ -41,11 +43,11 @@ Give the Node and Bun route the two storage pieces core leaves to the host. One 
 
 ## Steps
 
-- [ ] Read `Spool` and `Sink` in core. Implement `fileSpool(directory, { maxBytes })` with the same contract as `memorySpool` (same tests, run against both). A write past `maxBytes` throws `INVALID_INPUT` naming the limit; the host's own budget is not the same as `limits.totalBytes` (D26).
+- [ ] Read `Spool` and `Sink` in core. Implement `fileSpool(directory, { maxBytes })` with the same contract as `memorySpool`. A write past `maxBytes` throws `INVALID_INPUT` naming the limit; the host's own budget is not the same as `limits.totalBytes` (D26).
 - [ ] The spool's folder is made with `mkdtemp` under the capture's temporary root, mode 0700; files are created with mode 0600. `release()` removes everything and is safe to call twice.
 - [ ] `fileSink(path)`: refuse an existing directory; write to `<path>.<random>.partial` in the same folder; on a successful `close` rename it over `path`; on `discard` or error remove the partial file. An existing `path` is replaced only after success. Never follow a symbolic link at the final path (use `O_NOFOLLOW` semantics: check with `lstat`, then rename, which replaces the link rather than writing through it).
 - [ ] `streamSink(writable)`: respect back-pressure (wait for `drain`); `discard` cannot unsend bytes, so `pack` only calls `write` after verification (confirmed in core's tests); a closed pipe (`EPIPE`) rejects with the error and stops.
-- [ ] Run the core spool tests against `fileSpool` (import the shared cases if core exposes them; if not, copy the cases and say so).
+- [ ] Copy core's spool contract cases into node's tests and run them against `fileSpool` (node may not depend on core, even for tests).
 - [ ] Tests for limits, cleanup after errors and after an abort, and for the sinks.
 
 ## Edge cases (must be covered)

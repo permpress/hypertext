@@ -25,7 +25,7 @@ Add a runner to `packages/harness` that loads at least 100 public pages live and
 - Plan section 5.6, "Conduct": no paywall bypass, CAPTCHA solving or crawler impersonation; automated capture honours robots rules and identifies itself.
 - `packages/harness/src/thresholds.ts`: the `REAL_PAGE_*` thresholds and `pixelVerdict`, which already holds the "needs human review" band.
 - `packages/harness/src/compare.ts`, `cost.ts`, `open-live.ts`, `open-offline.ts`, `sinkhole.ts` and `chrome.ts`: the measures, the live reading and the isolated browser. The browser reaches only a sinkhole today.
-- The Chrome and command line step, which has no todos yet, supplies the route. Plan section 5.5 gives its command line and exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
+- The Chrome and command line step supplies the route (plan section 9.4: C11b is the command, C8c the egress tests). Plan section 5.5 gives its command line and exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
 
 ## Scope
 

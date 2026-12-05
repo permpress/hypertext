@@ -7,7 +7,7 @@
 | ID | `C5c` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 7.1 and 9.4 (row C5c) |
-| Depends on | C5a, C1b |
+| Depends on | C5a, C5b |
 | ADRs | None |
 | Branch | `feat/c5c-cdp-closed-shadow-roots` |
 | PR title | `feat(cdp): resolve closed shadow roots before the copy` |
@@ -20,11 +20,9 @@ Resolve shadow roots that page script cannot reach, with the protocol, before th
 
 ## Context
 
-- Plan section 5.1: "attach to every frame ... resolve closed shadow roots, copy state". Hooks the host supplies: "open a closed shadow root, capture a child frame". `packages/core/src/hooks.ts`: `CaptureFrame` yields items for one frame. `packages/core/src/records.ts`: `ElementOp.childFrame?: FrameId` ties an `iframe` element to a frame record.
-- `packages/harness/fixtures/frames/fixture.json`: the page route expects `frame-unreadable`; the `chrome` route expects all three texts and no loss. The page is on the first origin, the middle frame on the second, and the inner frame on the first again.
-- [Clean getters (E10)](../../research/capture-engine/clean-getters.md) and [B10](B10-page-walker-and-bundle.md): the shadow todo "adds a page-world hook for closed shadow roots, which must run before page code". [E2](../../research/capture-engine/hostile-round-trip.md): "the serializer cannot see a closed shadow root from page script".
-- [E3](../../research/capture-engine/byte-retrieval.md): an isolated-world script read all seven local frames, including `srcdoc`, sandboxed and two nested, with scripts on or off.
-- C1b: frames in other processes are targets with sessions; frames that share a process are not, and are read through their parent session.
+- Plan section 5.1: "resolve closed shadow roots, copy state". The host supplies the hook that opens a closed shadow root. [E2](../../research/capture-engine/hostile-round-trip.md): "the serializer cannot see a closed shadow root from page script".
+- [Clean getters (E10)](../../research/capture-engine/clean-getters.md) and [B10](B10-page-walker-and-bundle.md): the shadow todo "adds a page-world hook for closed shadow roots, which must run before page code". The walker's `closedShadowRoot` hook is only typed in B10.
+- C5b: frames and their sessions. A closed root may sit inside a cross-origin frame, and is then resolved through that frame's session.
 
 ## Scope
 
@@ -36,7 +34,6 @@ Resolve shadow roots that page script cannot reach, with the protocol, before th
 
 | File | Change |
 |---|---|
-| `packages/cdp/src/closed-roots.ts` | (new) find closed roots with CDP, hand them to the in-page registry |
 | `packages/cdp/src/closed-roots.ts` | (new) find closed roots with CDP, hand them to the in-page registry |
 | `packages/harness/fixtures/shadow-closed/` | (new) `page.html`, `saved.html`, `fixture.json`: closed roots with a slot and a nested closed root, one inside a cross-origin frame; the existing `shadow` fixture holds no closed root |
 | `packages/harness/test/cdp-capture-shadow.test.ts` | (new) the `shadow-closed` fixture and the `shadow` fixture |
@@ -51,6 +48,7 @@ Resolve shadow roots that page script cannot reach, with the protocol, before th
 
 | Input | Expected |
 |---|---|
+| A page with 10,001 shadow hosts | `INVALID_INPUT` naming the limit |
 | A closed shadow root with a slot and a nested closed root | Both resolved; the `shadow-closed` fixture's `chrome` expectation holds |
 | A page script that replaces `attachShadow` to hide roots | CDP still reports the root; the record has it |
 | `shadow` host inside a cross-origin frame | Resolved through that frame's session |
@@ -61,7 +59,7 @@ The `shadow-closed` fixture meets its `chrome` expectation with the product clie
 
 ## Tests
 
-At least 4 cases in `packages/harness/test/cdp-capture-shadow.test.ts`. Planted fault: skip closed roots, and show that the `shadow-closed` test fails.
+At least 5 cases in `packages/harness/test/cdp-capture-shadow.test.ts`. Planted fault: skip closed roots, and show that the `shadow-closed` test fails.
 
 ## Verification
 
@@ -76,7 +74,7 @@ make ci
 
 ## Risks and open questions
 
-- **Dependency on unwritten todos.** Named in the banner. If the frames todo makes the walker emit `childFrame` links itself, the element-owner step above is not needed.
+- **Dependency on an unwritten todo.** Named in the banner. If the shadow todo changes how the walker looks roots up, adapt the registry call here.
 - **Closed-root hand-off by object id.** Passing object references into an isolated world works in CDP, but it was not tested for roots inside out-of-process frames. The first test here is that case.
 - **Timing of the root lookup.** `DOM.getDocument` with `pierce` costs time on big pages. C13 measures it on a 100,000-node page.
 

@@ -44,7 +44,24 @@ This todo has no dependency: it uses the harness's Chrome, so it can start at on
 
 - [ ] Build the matrix as one local page set on two fixture origins. Add a "target" server on a loopback port that logs every connection and stands for a private address. Do not run anything against a real private network.
 - [ ] A recording proxy with an injectable resolver: it takes each destination as a name (Chrome sends names), resolves with the injected resolver, applies a block list, and either refuses or connects to the checked address. It logs the destination, the answer and the decision.
-- [ ] Cases, each run for each design on Chrome 158, headless new: top navigation to a blocked name and to a blocked IP literal; a redirect from an allowed host to a blocked one (302, 307, and `Refresh` header; meta refresh); a subresource (`img`, `script`, `link`, CSS `url()`, `@import`, font); `fetch()` and `XMLHttpRequest` from page script; a form post; a frame, a cross-origin frame, a sandboxed frame and a `srcdoc` frame that load a blocked address; a dedicated worker, a shared worker and a service worker that fetch one; `importScripts`; a WebSocket and `EventSource` to one; WebRTC (ICE to a local address); `navigator.sendBeacon`; `<a ping>`; prefetch, preconnect and DNS prefetch hints; `Network.loadNetworkResource`; `Page.navigate` to `chrome://` and `file:` (must fail); `blob:` and `data:` (must work, no network).
+- [ ] Cases, each run for each design on Chrome 158, headless new:
+  - Top navigation to a blocked name and to a blocked IP literal.
+  - A redirect from an allowed host to a blocked one (302, 307, and `Refresh` header.
+  - Meta refresh).
+  - A subresource (`img`, `script`, `link`, CSS `url()`, `@import`, font).
+  - `fetch()` and `XMLHttpRequest` from page script.
+  - A form post.
+  - A frame, a cross-origin frame, a sandboxed frame and a `srcdoc` frame that load a blocked address.
+  - A dedicated worker, a shared worker and a service worker that fetch one.
+  - `importScripts`.
+  - A WebSocket and `EventSource` to one.
+  - WebRTC (ICE to a local address).
+  - `navigator.sendBeacon`.
+  - `<a ping>`.
+  - Prefetch, preconnect and DNS prefetch hints.
+  - `Network.loadNetworkResource`.
+  - `Page.navigate` to `chrome://` and `file:` (must fail).
+  - `blob:` and `data:` (must work, no network).
 - [ ] Address forms that Chrome normalises before the proxy sees them: `127.1`, `2130706433`, `0x7f000001`, `017700000001`, `[::1]`, `[::ffff:127.0.0.1]`, `[::ffff:7f00:1]`, `169.254.169.254`, `100.64.0.1`, a name with a trailing dot, `localhost.`, `foo.localhost`, `foo.local`, a name that the stub resolver maps to `127.0.0.1`. Record what the proxy received for each, and whether any form reached it as something that the block list missed.
 - [ ] Rebinding: the stub resolver answers a public-looking address first and a private one second (and the reverse). Show that the proxy's single resolution plus connect-to-the-checked-address cannot be rebound, and that a design which resolves in Chrome (no proxy) can.
 - [ ] Per-context proxy (P2): does `Target.createBrowserContext({ proxyServer, proxyBypassList })` apply on this Chrome, to every request type above, including workers and frames in other processes? Does it cover loopback with `<-loopback>`? Can it be set on a Chrome started by someone else?

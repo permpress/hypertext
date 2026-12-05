@@ -41,10 +41,10 @@ Replace the temporary 32 MiB refusal of C5a with a verifier that handles the lar
 ## Steps
 
 - [ ] The verifier page: a new `about:blank` target in its own context with `javascript` off for the page's own scripts, closed after each verification (C5a). Never the captured page.
-- [ ] Transfer: encode the skeleton as UTF-8 bytes once on the host (the verifier receives bytes from `pack`). Send them in chunks of 4 MiB (E8's tested size; proposal for the default) as base64 strings through `Runtime.callFunctionOn` into an array in the isolated world under a random name, in order, each call carrying the chunk's index and expected total.
+- [ ] Transfer: encode the skeleton as UTF-8 bytes once on the host (the verifier receives bytes from `pack`). Send them in chunks of 3 MiB of raw bytes (about 4 MiB as base64; E8 tested 4 MiB chunks; proposed default) as base64 strings through `Runtime.callFunctionOn` into an array in the isolated world under a random name, in order, each call carrying the chunk's index and expected total.
 - [ ] Before decoding, the page compares the byte length it assembled with the length the host sent, and refuses over `MAX_SKELETON_LENGTH` and over 512 MiB of characters (V8's string limit; `TextDecoder` returns an empty string past it). A mismatch fails closed with a named error and no verdict.
 - [ ] Decode strictly as UTF-8 (`fatal: true`), parse with `parseTree`, and return the parsed tree for `matchTrees` in the host. A tree of 100,000 nodes goes back as JSON in slices of at most 4 MiB, as the walk does in C5a. E8's "tree returned by value" case took 66 s at 200 MiB of nodes, so measure it here.
-- [ ] The host never sends more than 4 MiB in one message. Test with a connection that counts message size and fails above 8 MiB.
+- [ ] The host never sends more than 4 MiB in one message (3 MiB raw as base64). Test with a connection that counts message size and fails above 8 MiB.
 - [ ] Measure and record: time, host peak memory, Chrome peak memory at 10, 32, 64 and 128 MiB of skeleton. Compare with E8's table; say where they differ and why.
 - [ ] A skeleton over the limit is `INVALID_INPUT` before any transfer starts.
 - [ ] Keep C5a's tests green; remove its 32 MiB refusal and its test, replacing both.

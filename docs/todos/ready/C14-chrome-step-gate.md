@@ -12,6 +12,8 @@
 | Size | S (planned 150 lines of documents; the work is the run, not the diff) |
 | PR | — |
 
+> **On hold until secrets are removed.** Plan section 5.6 removes passwords, hidden inputs, payment fields and one-time codes from saved files. B10's walker does not yet (it says no real page should be saved before the forms todo). When the forms todo of rows 11 onward exists and is done, add it to `Depends on`. Until then this banner overrides `Depends on`, and no real page may be run.
+
 > **Needs the owner before the run.** The real-page run loads public third-party pages from this machine or from CI. That needs the owner's typed yes in the session that makes the call, with the numbers (see the Steps). No part of this todo runs without it.
 
 ## Goal
@@ -44,6 +46,7 @@ Decide whether the step's gate is met, and write down the proof. The gate (plan 
 ## Steps
 
 - [ ] Before anything live, check the evidence that needs no live call: C12 (CI run on `main` that includes Node 24, Node 26 and the Bun result), C8c (the matrix, with its residual cases), C13 (the results page). Copy each date and commit into the evidence page. If any is missing or red, stop and report; do not run the live part.
+- [ ] Check that the user-agent token decision is made (C3, risk 2): H1 matches robots rules on its own token, and the route sends `packmein/`. If the owner has not decided, stop before the run.
 - [ ] Check the merged list: `packages/harness/real-pages/pages.json` is merged, and `listDirty` will be false. Check `gh pr list` for open changes to it.
 - [ ] **Ask the owner.** State: about 120 pages, six loads each (three references, three captures), about 720 page loads and their subresources, third-party sites, no cost in money, the user-agent token and rate limits of H1, no stored copies. Quote the owner's words in the decision log format of `stop-and-ask.md`. Without a typed yes, stop and report.
 - [ ] Run, from the clean `main` checkout of the merged list: from `packages/harness`: `node src/real-run-cli.ts --live --route '../cli/dist/main.js {url} -o {out} --report {out}.json --timeout 50s --viewport 800x600' --runtime node --gate chrome-step --out run-node.json`, and again with `--runtime bun`; use H1's exact argument form if it changed. Never through `pnpm` (exit codes). Keep the JSON out of the repository; copy only the summary into the evidence page.

@@ -28,7 +28,7 @@ The first end-to-end Chrome capture. The driver registers B10's install script i
 
 **In scope:** `captureTopFrame(page, options)` returning a record stream and the walk's `losses`, `getters` and `flags`; the install registration with a random world name and hook name; finding the world's context (`Runtime.executionContextCreated`); reading the walk result in slices; a Chrome-backed `Verifier` that runs in a separate `about:blank` page of its own context with scripts off, never in the captured page (a hostile page must not judge its own output; the harness's verifier does the same); the first end-to-end test, on the `text` fixture.
 
-**Out of scope:** child frames and closed shadow roots (C5b); resource bytes (C6a, C6b; until then the stream holds no resource items and a page with images is `partial` with `resource-unreadable` as the packer reports); cookies; scroll (C4 is wired in C9b); the options check and file output (C9a, C9b).
+**Out of scope:** child frames (C5b) and closed shadow roots (C5c); resource bytes (C6a, C6b; until then the stream holds no resource items and a page with images is `partial` with `resource-unreadable` as the packer reports); cookies; scroll (C4 is wired in C9b); the options check and file output (C9a, C9b).
 
 ## Target files
 
@@ -91,7 +91,7 @@ make ci
 - **B10's hand-off shape.** B10 returns `walk` and `run` results by value and splits output into 8 MiB base64 chunks for `run`. If the todo that lands differs, this todo adapts; the slice reader and the hook check are ours.
 - **`hook-missing` has no error code.** Plan 5.4 names no code for "the page's own policy stopped the install". Proposed: a failure code is added in C9b if the owner wants it named; until then it is a plain failure with the reason. Needs the owner.
 - **Late frames and `srcdoc`.** The early script covers frames the page creates after it ran. Frames the hook does not cover (E10: `srcdoc`, `document.write`, popups) stay a limit; C5b reports them.
-- **A page-world early hook for closed shadow roots.** B10 says the shadow todo "adds a page-world hook … which must run before page code". C5b registers it; this todo does not.
+- **A page-world early hook for closed shadow roots.** B10 says the shadow todo "adds a page-world hook … which must run before page code". C5c registers it; this todo does not.
 
 ## Definition of done
 

@@ -41,8 +41,8 @@ Build the request table that navigation (C3) and byte retrieval (C6a, C6b) both 
 
 ## Steps
 
-- [ ] Define `RequestRecord`: `sessionId`, `requestId`, `frameId`, `url`, `chain` (every URL of a redirect), `method`, `resourceType`, `status`, `mimeType`, `encodedBytes`, `fromCache`, `state` (`pending`, `finished`, `failed`), `failure` (Chrome's `errorText` and `blockedReason`), `initiator` (`parser`, `script`, `other`, as Chrome says).
-- [ ] Subscribe to `requestWillBeSent` (with `redirectResponse` to extend the chain), `responseReceived`, `loadingFinished`, `loadingFailed`, `requestServedFromCache` and `webSocketCreated`, on every session the target tree attaches.
+- [ ] Define `RequestRecord`: `sessionId`, `requestId`, `frameId`, `url`, `chain` (every URL of a redirect), `method`, `resourceType`, `status`, `mimeType`, `encodedBytes`, `decodedBytes` (the sum of `Network.dataReceived.dataLength`), `fromCache`, `state` (`pending`, `finished`, `failed`), `failure` (Chrome's `errorText` and `blockedReason`), `initiator` (`parser`, `script`, `other`, as Chrome says).
+- [ ] Subscribe to `requestWillBeSent` (with `redirectResponse` to extend the chain), `responseReceived`, `loadingFinished`, `loadingFailed`, `requestServedFromCache`, `dataReceived` and `webSocketCreated`, on every session the target tree attaches.
 - [ ] Enable `Network` with `maxTotalBufferSize` 1 GiB and `maxResourceBufferSize` 512 MiB, and `configureDurableMessages` with the same limits, as E3's recommendation says. Record in a comment that these are E3's numbers, not measured memory costs for the host.
 - [ ] `whenQuiet(quietMs)` resolves when no request is `pending` for `quietMs`. A `webSocketCreated` connection and an open `EventSource` do not count as pending (a page may hold them forever); a request pending longer than `stuckMs` (proposal 10 s) is listed as stuck and ignored for quiet, so one hung request cannot block the page.
 - [ ] Lookups: `byUrl(url, frameId?)`, `forFrame(frameId)`, `all()`. Memory bound: the table keeps no body, only counts and URLs, and stops growing at 50,000 records with a loss-style note (`truncated: true`), because a page can make requests without end.
@@ -53,7 +53,7 @@ Build the request table that navigation (C3) and byte retrieval (C6a, C6b) both 
 | Input | Expected |
 |---|---|
 | A two-hop redirect | One record, `chain` of three URLs, final status from the last response |
-| A request that starts on the page session and finishes on a worker session | One record, `state: finished`, keyed to the session that sent the finish event |
+| A request that starts on the page session and finishes on a worker session | One record keyed by its first pair, linked from the worker's pair, `state: finished` |
 | `loadingFailed` with `net::ERR_BLOCKED_BY_CLIENT` or a CSP block | `state: failed`, `blockedReason` kept; not pending |
 | A cache hit (second use of one image) | A record with `fromCache: true` |
 | A `data:` URL and a `blob:` URL | Recorded with their schemes; no body is read here |

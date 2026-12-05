@@ -42,7 +42,16 @@ Show, with numbers, that the route captures and verifies pages at the sizes the 
 
 ## Steps
 
-- [ ] Generator cases: **nodes** 100,000 and 100,001; **text** one node of 1 MiB and 1 MiB plus 1 code unit; **stylesheet** of 1 MiB (dropped by D24 until the styles todo; test it on the page walker's `style` rule as it stands); **attribute** 4 MiB and over; **one resource** 25 MiB and 25 MiB plus 1 byte; **embedded total** 200 MiB made of 8 images of 25 MiB, and 201 MiB; **frame depth** 8 and 9; **many small** 1,536 images of 100 KiB (E8's case).
+- [ ] Generator cases:
+  - **nodes** 100,000 and 100,001.
+  - **text** one node of 1 MiB and 1 MiB plus 1 code unit.
+  - **stylesheet** of 1 MiB (dropped by D24 until the styles todo.
+  - Test it on the page walker's `style` rule as it stands).
+  - **attribute** 4 MiB and over.
+  - **one resource** 25 MiB and 25 MiB plus 1 byte.
+  - **embedded total** 200 MiB made of 8 images of 25 MiB, and 201 MiB.
+  - **frame depth** 8 and 9.
+  - **many small** 1,536 images of 100 KiB (E8's case).
 - [ ] For each case: capture, then check the file with the offline check, and with the harness's size comparison; refused cases must give `INVALID_INPUT` naming the limit (or a `oversized` resource entry for a resource over `resourceBytes`, as D26 says) and release nothing.
 - [ ] Measure in a fresh process per case with `measured`: time; host peak resident size on Node 24 and Bun; Chrome's peak (sum of its processes, sampled every 150 ms as E8 did); the largest message sent; the skeleton size.
 - [ ] CI scale: one tenth of each size, so a laptop and CI finish in a few minutes. Full scale runs with `PACKMEIN_FULL_SIZES=1` (a test-only switch the test file reads; not a product option) and its numbers go in the results page with the machine's description and load.

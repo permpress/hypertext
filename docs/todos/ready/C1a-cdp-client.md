@@ -1,5 +1,7 @@
 # C1a: Create `@packmein/cdp` with a protocol client over a supplied connection
 
+> **Owner decision first.** `scripts/check-package-direction.mjs` lets `@packmein/node` import only `@packmein/cdp`. This todo proposes that `cdp` re-exports the core names that `node` and `cli` need. If the owner prefers a core line in the `node` row of plan section 6, change this todo before claiming it.
+
 | Field | Value |
 |---|---|
 | ID | `C1a` |
@@ -21,7 +23,7 @@ This todo has no dependency: the client reads no page, so it needs neither the w
 - Plan section 6: "Our own small client for the Chrome DevTools Protocol; Chromium only; no bundled browser." Package table: `@packmein/cdp` holds the client and the capture driver "over a supplied connection", so the same code can later run on Workers over a Browser Run socket.
 - `packages/harness/src/chrome.ts`, `connect`: the working client for the harness. It speaks over two pipes, passes a session id per command but has no timeouts, no abort and no limit on message size, and is test-only. This todo does not import it or change it. Whether the harness later adopts this client is open (see the risks).
 - [E3](../../research/capture-engine/byte-retrieval.md): a message of 127 MiB arrived and 129 MiB dropped the connection in Node's `WebSocket`; Chrome closed with code 1006 on a 97 MiB body. The client must name a message limit.
-- `scripts/check-package-direction.mjs` lists `cdp: core, browser`, `node: cdp` and `cli: node`. So `@packmein/node` cannot import core, and `@packmein/cli` cannot import core or cdp. Proposed: this todo declares `@packmein/core` and re-exports from `@packmein/cdp` the names that node and cli need (`PackmeinError`, `ErrorCode`, `CaptureOptions`, `Report`, `Spool`, `Sink`, `Verifier`). The alternative is for the owner to add core to the `node` row of plan section 6 and the script. Owner decision.
+- `scripts/check-package-direction.mjs` lists `cdp: core, browser`, `node: cdp` and `cli: node`. So `@packmein/node` cannot import core, and `@packmein/cli` cannot import core or cdp. Proposed: this todo declares `@packmein/core` and re-exports from `@packmein/cdp` the names that node and cli need (`PackmeinError`, `ErrorCode`, `CaptureOptions`, `Report`, `Loss`, `CaptureItem`, `FetchResource`, `Spool`, `Sink`, `memorySpool`, `Verifier`, `pack`). The alternative is for the owner to add core to the `node` row of plan section 6 and the script. Owner decision.
 
 ## Scope
 
@@ -109,6 +111,7 @@ make ci
 - **The harness has its own client.** Two clients is duplicate code with different jobs. Proposed: leave the harness alone until C9b, then decide in that PR whether the harness's `connect` becomes an adapter over this client. jscpd may not flag it, because the code differs. Owner's call if it is more than a small change.
 - **Default timeout, message limit.** Both are proposals taken from E3. The 96 MiB limit sits below the 100 MiB message that hung Chrome's driver in E8.
 - **Bun.** The fake-connection tests run on Bun. Whether Bun's `WebSocket` and child-process pipes behave is C2a's and C2b's question.
+
 ## Definition of done
 
 - [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
