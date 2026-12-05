@@ -12,24 +12,18 @@
 | Size | M (planned 350 to 400 lines, tests included) |
 | PR | — |
 
-## Decision needed before B9a starts: recommended A (hardened), awaiting owner
+## Decided: design A, verify a skeleton, with E8's four hardening changes
 
-Plan 5.2 says the packer "verifies the bytes it will write", and E2 verifier rule 1 says to verify the encoded bytes. This todo, as drafted, verifies a **skeleton** whose binary data is replaced by tokens, because E4 showed that parsing whole large outputs does not fit memory. The owner must choose before B9a starts, because B9a and B9b write tokens into the tree, and the answer goes into this file in the owner's words. Experiment E8 ([results](../../research/capture-engine/skeleton-verification.md)) tested both choices on 2026-12-04.
+On 2026-12-05 the owner chose design A for E8: "go with A for E8" (plan decision D20). The packer verifies a **skeleton** whose binary data is replaced by tokens, then replaces the tokens by base64. It does not verify the final bytes. Design B (verify the whole bytes with a cap) is not built, and the mix is not chosen. Experiment E8 ([results](../../research/capture-engine/skeleton-verification.md)) tested both designs on 2026-12-04.
 
-- **A:** verify the skeleton, then replace tokens by base64. E8 found no bypass of it once hardened, in 131 hand-built attacks and the generated runs; as drafted, it released serializer-written holes. The four hardening changes are below.
-- **B:** verify the full encoded bytes, with a size cap. E8 verified 500 MiB of output in Chrome 158, so memory is not the limit it was feared to be; the limits are transfer, the cap of one string, and cost.
-- **Mix:** A as the rule, plus a whole-bytes check on routes that drive Chrome, up to a cap, as a second line.
+Why A: E4 showed that parsing whole large outputs does not fit memory, and A keeps the verified text small, so it never meets the 100 MiB message limit or the 512 MiB string limit. Every E8 attack that released something active needed a hole in the serializer or the scan. The in-page route and Workers are untested.
 
-**Recommendation (E8; the owner decides): A with the four changes.** Reasons (reasoning, untested on the in-page route and Workers): it should suit every route, including those, where B needs the whole output in the verifier's memory (about 7 times its size in Chrome at 200 MiB in the E8 run, untested in a page or a Worker); the skeleton stays small, so it never meets the 100 MiB message limit or the 512 MiB string limit; and every attack that released something active needed a hole in the serializer, which B has too. Status: **recommended, awaiting owner.** The owner's words, when given, go here with a reading marked as an agent's.
+The four hardening changes are part of the decision:
 
-What E8 changed in this todo, if the owner picks A:
-
-1. The token prefix is a random nonce the page cannot guess (B9a), because a prefix of `pmtoken` plus a counter could be forged from text split by a dropped element, which only step 4 below caught.
-2. Step 4 gains an anchored check: each token sits directly after `data:<its media type>;base64,` and before a double quote or `&`. Step 4 alone caught 11 of 28 token attacks; with the anchor, 27 of 28; the verifier caught the last.
-3. The verifier's scan of loading addresses becomes an allowlist (B9d), because a serializer that wrote `iframe src="data:text/html;base64,<token>"` was released and ran code in all three engines.
-4. The attack list of E8 joins the cases of [B9e](B9e-hostile-cases.md).
-
-Under B instead, see "If the owner picks B or the mix" in the risks below.
+1. The token prefix is a random nonce the page cannot guess (B9a). A prefix of `pmtoken` plus a counter could be forged from text split by a dropped element, which only step 4 below caught.
+2. Step 4 gains an anchored check: each token sits directly after `data:<its media type>;base64,` and before a double quote or `&`. Step 4 without the anchor caught 11 of 28 token attacks; with it, 27 of 28; the verifier caught the last.
+3. The verifier's scan of loading addresses is an allowlist (B9d), because a serializer that wrote `iframe src="data:text/html;base64,<token>"` was released and ran code in all three engines.
+4. E8's attacks join the cases of [B9e](B9e-hostile-cases.md).
 
 ## Goal
 
@@ -96,9 +90,9 @@ export function pack(items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>, 
 
 1. **Read the stream.** Each item goes through `boundsViolation` (B8); a violation throws `INVALID_INPUT` naming it. Order is enforced: a second `frame` record with the same id, a `nodes` record for an unknown frame, a chunk without its `resource` record, a gap in chunk indexes, a chunk after `last`, or a stream that ends inside a resource are `INVALID_INPUT`. Chunks go straight to the spool; the packer keeps counts, not bytes.
 2. **Limits.** More than `options.limits.nodes ?? RECORD_LIMITS.nodes` element and text operations: `INVALID_INPUT` naming the limit (proposal; no error code fits better, see B8). A stylesheet record whose segments add up to more than `RECORD_LIMITS.textLength` is `INVALID_INPUT`. A resource over `limits.resourceBytes`, or one that would pass `limits.totalBytes`, is marked `oversized`: `spool.discard(handle)` runs, its attribute is dropped and the `Report` says `oversized`. A header whose `bytes` differs from the count of chunk bytes marks the resource `failed` with loss `resource-unreadable`. Neither limit has a default (open question).
-3. **Serialize** the top frame (the first `frame` record, id 0) with `serializeFrame`, using one `chooseTokenPrefix` over all strings of the capture. Under the recommendation the prefix is a random nonce, as B9a says.
-4. **Check the skeleton against its uses.** Each `ResourceUse` token must occur exactly once in the skeleton bytes, and no other occurrence of the prefix may exist. **Anchor each token** (recommended after E8): the text right before it is `data:<the use's media type>;base64,` and the character right after it is a double quote or `&` (the rule E8 tested; CSS and other contexts need their own end characters). If any check fails, throw `UNSAFE_OUTPUT`.
-5. **Verify.** `encodeUtf8(skeleton.html)` and `skeleton.tree` go to `setup.verify`, whose scan of loading addresses is the allowlist of B9d. A result with `ok: false` throws `UNSAFE_OUTPUT`, with `reason`, `path` and `detail` in the message. Nothing has been written to the sink. The spool is released.
+3. **Serialize** the top frame (the first `frame` record, id 0) with `serializeFrame`, using one `chooseTokenPrefix` over all strings of the capture. The prefix is a random nonce (D20), as B9a says.
+4. **Check the skeleton against its uses.** Each `ResourceUse` token must occur exactly once in the skeleton bytes, and no other occurrence of the prefix may exist. **Anchor each token** (hardening change 2 of D20): the text right before it is `data:<the use's media type>;base64,` and the character right after it is a double quote or `&` (the rule E8 tested; CSS and other contexts need their own end characters). If any check fails, throw `UNSAFE_OUTPUT`.
+5. **Verify.** (With nesting repair, [B9g](B9g-nesting-repair.md) repeats steps 4 and 5 on the repaired tree; step 3 runs once.) `encodeUtf8(skeleton.html)` and `skeleton.tree` go to `setup.verify`, whose scan of loading addresses is the allowlist of B9d (hardening change 3). A result with `ok: false` throws `UNSAFE_OUTPUT`, with `reason`, `path` and `detail` in the message. Nothing has been written to the sink. The spool is released.
 6. **Write.** Walk the skeleton bytes, find each token, and write the bytes before it to the sink, then the base64 of that resource's spool chunks (`base64Chunks(spool.read(handle))`), then continue. A signal that has aborted stops the loop with `ABORTED`; a sink error ends the run, and the bytes already written are the caller's to discard.
 7. **Report.** `status` is `complete` when no loss was recorded and every resource is `embedded`, else `partial` (proposal). `stopReason` is `finished` (proposal). `capturedAt` is `now().toISOString()`. Each resource that some attribute used appears once in `resources`, with `outcome`, and `bytes`, `sha256` and `via` from its header when present. A resource that nothing used (its only user was dropped) is left out of `resources` and its chunks are discarded (proposal). `setup.losses` and the serializer's losses make up `Report.losses`.
 
@@ -126,7 +120,7 @@ E8 tested these claims and found no counterexample, which is not a proof (see th
 | One image of 700,000 bytes in 3 chunks used by one `img` | Sink bytes equal skeleton with the token replaced by standard base64 of the bytes (checked against an independent encoding in the test); report lists it `embedded` |
 | Chunk sizes 1, 2, 3, 4, 5 and 262,144 | Same base64 as encoding the whole at once |
 | Verifier returns `ok: false` | `UNSAFE_OUTPUT`; sink never written; `spool.release` called once |
-| A token deleted, doubled, or an unknown token with the same prefix (E8) | `UNSAFE_OUTPUT` at step 4; sink never written |
+| A token deleted, doubled, or an unknown token with the same prefix (E8 attacks) | `UNSAFE_OUTPUT` at step 4; sink never written |
 | A token moved into `alt`, text, an attribute name or a `style` element; two tokens swapped; the media type in the address changed; a character after the token (E8) | `UNSAFE_OUTPUT` at the anchor or at the verifier; sink never written |
 | A page whose text is split by a dropped element so that the pieces join into the prefix, with the default prefix (E8) | Under the random nonce, no collision and output released; with a fixed prefix, step 4 fails closed |
 | Verifier throws | Same as failing: `UNSAFE_OUTPUT` with the cause kept |
@@ -165,9 +159,9 @@ The plan, section 9.2; `packages/core/README.md`.
 
 ## Risks and open questions
 
-- **Owner decision A or B** (top of this file): recommended A, awaiting owner. E8 has run, so no further research is needed to decide.
-- **Verifying very large output in Chrome** (transfer to Chrome included) is now measured for the Chrome-driven route (E8): the skeleton is small because resource bytes never enter it, so under A no transfer limit applies. The in-page route and Workers are still untested.
-- **If the owner picks B or the mix.** B drops tokens, step 4, the anchor and the replacement walk of step 6; `pack` writes the whole output to the spool, then hands it to the verifier, then to the sink, and the spool must hold the output (up to 500 MiB, which E8 verified). B needs a cap on output bytes (`INVALID_INPUT`; a value of 400 MiB is within what E8 verified; above 512 MiB the browser cannot hold the text), and a `Verifier` that takes a stream of chunks (one 100 MiB message hangs Chrome's driver). The intended tree needs a way to name a large value (length and SHA-256) so that the packer need not hold two copies. The mix keeps A and adds the whole-bytes check on Chrome routes, up to a cap, by writing to the spool first, verifying it, and only then copying to the sink; its cost is the second verification and its transfer.
+- **Design A is decided (D20), and its limits stay.** E8 has run, and no further research is needed. The in-page route and Workers are untested, and the claims of "Why design A is safe" are tested but not proved.
+- **Verifying very large output in Chrome** (transfer to Chrome included) is measured for the Chrome-driven route (E8): the skeleton is small because resource bytes never enter it, so under design A no transfer limit applies. The in-page route and Workers are still untested.
+- **Design B and the mix are not built.** A later decision that adds a whole-bytes check would need a new todo. It would also need a cap on output bytes (E8 verified 500 MiB; the browser cannot hold text over 512 MiB) and a `Verifier` that takes chunks, because one 100 MiB message hangs the Chrome driver. The intended tree would name a large value by length and SHA-256.
 - **No default for `limits.resourceBytes` and `limits.totalBytes`.** E4 found 200 MiB of output workable for memory only; CPU, time and request limits are unmeasured. Without a default a page can ask for unbounded spool.
 - **`status: 'partial'` for any loss** is our reading of plan 5.4 ("A timeout with a usable page gives a partial file"). With every style dropped (B9a), any styled page is `partial`. The owner may prefer losses that are only informational.
 - **Where `version` and `sha256` come from.** The caller passes `version`; the host supplies `sha256` in the header (see B8).
