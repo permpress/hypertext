@@ -24,6 +24,7 @@ import {
   PAGE_HEADS,
   RESOURCES,
 } from './hostile-cases-resources.ts'
+import { OTHERS, STYLES } from './hostile-cases-style.ts'
 import { type Outcome, readTree, runPack, type Skeleton, skeletonOf } from './hostile-run.ts'
 import {
   E4_SKELETONS,
@@ -35,7 +36,15 @@ import {
 } from './hostile-tamper.ts'
 import { BROWSER_TEST, isBrowserFinding, scratchPages } from './offline-helpers.ts'
 
-const ALL_CASES: HostileCase[] = [...CASES, ...BYPASSES, ...FORGERIES, ...RESOURCES, ...PAGE_HEADS]
+const ALL_CASES: HostileCase[] = [
+  ...CASES,
+  ...STYLES,
+  ...OTHERS,
+  ...BYPASSES,
+  ...FORGERIES,
+  ...RESOURCES,
+  ...PAGE_HEADS,
+]
 
 /** E2 and E8 count their cases by topic; a topic may hold more, never fewer. */
 const MINIMUM_PER_TOPIC: Record<string, number> = {
@@ -49,6 +58,7 @@ const MINIMUM_PER_TOPIC: Record<string, number> = {
   'nested srcdoc frames': 4,
   'declarative shadow roots': 3,
   'form clobbering': 2,
+  style: 8,
   'forged tokens': 13,
   'E4 bypass inputs as page content': 2,
 }
