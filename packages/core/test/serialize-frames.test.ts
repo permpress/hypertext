@@ -6,6 +6,7 @@ import {
   type FrameInput,
   MAX_FRAME_DEPTH,
   RECORD_LIMITS,
+  type SerializeContext,
   serializeFrame,
   type TreeElement,
 } from '../src/index.ts'
@@ -379,16 +380,51 @@ test('elements nested across frames share one limit, so the call stack stays bou
   const inputs = Array.from({ length: 9 }, (_, id) =>
     frameInput(id + 1, [nestedDivs(500, id < 8 ? iframeOf(id + 2) : 'x')]),
   )
-  assert.throws(() => serializeWithFrames([iframeOf(1)], inputs), { code: 'INVALID_INPUT' })
-  const few = inputs.slice(0, 1).map((input) => ({ ...input }))
+  const result = serializeWithFrames([iframeOf(1)], inputs)
+  assert.ok(result.losses.some((loss) => loss.detail.startsWith('nesting across frames over 512')))
   const single = frameInput(1, [nestedDivs(200, iframeOf(2))])
-  assert.doesNotThrow(() =>
-    serializeWithFrames(
-      [nestedDivs(200, iframeOf(1))],
-      [single, frameInput(2, [nestedDivs(100, 'x')])],
-    ),
-  )
-  assert.equal(few.length, 1)
+  const inner = frameInput(2, [nestedDivs(100, 'x')])
+  const fits = serializeWithFrames([nestedDivs(200, iframeOf(1))], [single, inner])
+  assert.deepEqual(fits.losses, [])
+})
+
+test('the top document alone may nest to the limit, and no further', () => {
+  const top = frameInput(0, [nestedDivs(520, 'x')])
+  assert.throws(() => serializeFrame(top.frame, top.ops, withFrames(contextFor(), [top])), {
+    code: 'INVALID_INPUT',
+  })
+})
+
+test('a shadow root at the depth limit is refused, even with no element inside', () => {
+  const page = frameInput(0, [nestedDivs(509, withShadow(h('div'), ['t']))])
+  assert.throws(() => serializeFrame(page.frame, page.ops, withFrames(contextFor(), [page])), {
+    code: 'INVALID_INPUT',
+  })
+})
+
+test('ignored records of all frames count against one budget', () => {
+  const sheet = { kind: 'stylesheet' as const, frame: 1, scope: 0, segments: [] }
+  const ignored = Array.from({ length: RECORD_LIMITS.nodes / 2 }, () => sheet)
+  const children = [1, 2, 3].map((id) => ({ ...frameInput(id, []), ignored }))
+  const top = frameInput(0, [iframeOf(1), iframeOf(2), iframeOf(3)])
+  const context = withFrames(contextFor(), [top, ...children])
+  assert.throws(() => serializeFrame(top.frame, top.ops, context), { code: 'INVALID_INPUT' })
+})
+
+test('a throwing getter in a child operation is INVALID_INPUT, and a missing frame map is refused', () => {
+  const trap = {
+    get op(): never {
+      throw new Error('boom')
+    },
+    id: 1,
+  }
+  const bad = { frame: { ...frameRecord(), frame: 1 }, ops: [trap] } as unknown as FrameInput
+  const top = frameInput(0, [iframeOf(1)])
+  assert.throws(() => serializeFrame(top.frame, top.ops, withFrames(contextFor(), [top, bad])), {
+    code: 'INVALID_INPUT',
+  })
+  const noFrames = { ...contextFor(), frames: undefined } as unknown as SerializeContext
+  assert.throws(() => serializeFrame(top.frame, top.ops, noFrames), { code: 'INVALID_INPUT' })
 })
 
 test('the length limit counts every nested copy of a document', () => {

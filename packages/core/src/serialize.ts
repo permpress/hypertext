@@ -27,6 +27,7 @@ import {
   LEADING_NEWLINE_ELEMENTS,
   LINK_ELEMENTS,
   MAX_DIR_LENGTH,
+  MAX_ELEMENT_DEPTH,
   MAX_LANG_LENGTH,
   POLICY,
   RENAMED_TO_PRE,
@@ -40,6 +41,7 @@ import {
   invalidInput,
   isElement,
   isRecordObject,
+  NestingTooDeepError,
   type SourceChild,
   type SourceElement,
   type SourceShadow,
@@ -457,11 +459,33 @@ function readFrameInput(
   }
 }
 
-/** A frame holds at most `RECORD_LIMITS.nodes` operations, and all frames of a call together as many. */
-function chargeNodeBudget(writer: Shared, frame: FrameId, ops: unknown): void {
-  writer.used.nodes += Array.isArray(ops) ? ops.length : 0
+/**
+ * A frame holds at most `RECORD_LIMITS.nodes` operations, and all frames of a call together as
+ * many. Records that are not written count too, because noting each one costs time.
+ */
+function chargeNodeBudget(
+  writer: Shared,
+  frame: FrameId,
+  ops: unknown,
+  ignored: IgnoredCounts,
+): void {
+  writer.used.nodes += (Array.isArray(ops) ? ops.length : 0) + ignored.stylesheets + ignored.others
   if (writer.used.nodes > RECORD_LIMITS.nodes) {
     throw invalidInput(frame, `the frames hold more than ${RECORD_LIMITS.nodes} operations`)
+  }
+}
+
+/** Elements nest across frames up to one limit, so a frame that goes past it is left empty, not fatal. */
+function buildChildSource(
+  frame: FrameId,
+  ops: unknown,
+  openElements: number,
+): SourceElement | undefined | 'too deep' {
+  try {
+    return buildSource(frame, ops, openElements)
+  } catch (error) {
+    if (error instanceof NestingTooDeepError) return 'too deep'
+    throw error
   }
 }
 
@@ -478,8 +502,9 @@ function resolveChildFrame(writer: Writer, source: SourceElement): ChildFrame {
   const records = input ? readFrameInput(childFrame, input) : undefined
   if (!records) return { unreadable: 'no records for the frame' }
   const { ops, document } = records
-  chargeNodeBudget(writer, childFrame, ops)
-  const root = buildSource(childFrame, ops, source.depth)
+  chargeNodeBudget(writer, childFrame, ops, document.ignored)
+  const root = buildChildSource(childFrame, ops, source.depth)
+  if (root === 'too deep') return { unreadable: `nesting across frames over ${MAX_ELEMENT_DEPTH}` }
   if (root?.op.namespace !== 'html' || root.op.name !== 'html') {
     return { unreadable: 'root is not html' }
   }
@@ -702,6 +727,9 @@ export function serializeFrame(
     throw new PackmeinError('INVALID_INPUT', 'the token prefix must be letters and digits')
   }
   checkFrameDepth(context.frameDepth)
+  if (typeof context.frames?.get !== 'function') {
+    throw new PackmeinError('INVALID_INPUT', 'the context needs a map of frames')
+  }
   const maxLength = checkedMaxLength(context.maxSkeletonLength)
   const frameId = frame.frame
   const compatMode = frame.compatMode
@@ -720,7 +748,7 @@ export function serializeFrame(
     uses: [],
     context,
   }
-  chargeNodeBudget(shared, frameId, ops)
+  chargeNodeBudget(shared, frameId, ops, ignoredCounts)
   const { html, tree } = writeDocument(shared, { compatMode, ignored: ignoredCounts, source }, 0)
   return { html, tree, losses: log.losses(), uses: shared.uses }
 }

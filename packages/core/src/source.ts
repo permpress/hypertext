@@ -3,6 +3,13 @@ import { boundsViolation, RECORD_LIMITS } from './limits.ts'
 import type { Attribute, ElementOp, FrameId, NodeId, NodeOp, TextOp } from './records.ts'
 import { MAX_ELEMENT_DEPTH } from './rules.ts'
 
+/** Thrown when elements nest past the parser's limit; a frame inside a frame may be written without its content instead. */
+export class NestingTooDeepError extends PackmeinError {
+  constructor(frame: FrameId) {
+    super('INVALID_INPUT', `frame ${frame}: nesting deeper than ${MAX_ELEMENT_DEPTH}`)
+  }
+}
+
 export function invalidInput(frame: FrameId, message: string): PackmeinError {
   return new PackmeinError('INVALID_INPUT', `frame ${frame}: ${message}`)
 }
@@ -103,6 +110,17 @@ function copyOperation(op: unknown): NodeOp | undefined {
   }
 }
 
+/** A page can hand over getters that throw, so a failure to read an operation is a refusal. */
+function copyOperationOrRefuse(frame: FrameId, op: unknown): NodeOp | undefined {
+  try {
+    return copyOperation(op)
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', `frame ${frame}: an operation cannot be read`, {
+      cause,
+    })
+  }
+}
+
 /** Refuses what no document has, and what is over the limits, before anything is read deeply. */
 function copyAndCheckBounds(frame: FrameId, ops: unknown): NodeOp[] {
   if (!Array.isArray(ops)) throw invalidInput(frame, 'the operations are not a list')
@@ -111,7 +129,7 @@ function copyAndCheckBounds(frame: FrameId, ops: unknown): NodeOp[] {
   }
   const copies: NodeOp[] = []
   for (let index = 0; index < ops.length; index += 1) {
-    const copy = copyOperation(ops[index])
+    const copy = copyOperationOrRefuse(frame, ops[index])
     if (!copy) throw invalidInput(frame, `operation ${index} has a shape no record has`)
     copies.push(copy)
   }
@@ -163,6 +181,7 @@ export function buildSource(
         throw invalidInput(frame, `element ${op.host} has a second shadow root, node ${op.id}`)
       }
       const shadow: SourceShadow = { children: [], depth: host.source.depth + 1 }
+      if (shadow.depth > MAX_ELEMENT_DEPTH) throw new NestingTooDeepError(frame)
       host.source.shadow = shadow
       placed.set(op.id, { kind: 'shadow', shadow })
       continue
@@ -183,7 +202,7 @@ export function buildSource(
     const depth = container ? container.depth + 1 : openElements + 1
     const source: SourceElement = { op, children: [], depth }
     if (depth > MAX_ELEMENT_DEPTH) {
-      throw invalidInput(frame, `nesting deeper than ${MAX_ELEMENT_DEPTH}`)
+      throw new NestingTooDeepError(frame)
     }
     if (container) {
       container.children.push(source)

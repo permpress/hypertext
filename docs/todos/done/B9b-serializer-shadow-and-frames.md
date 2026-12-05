@@ -20,13 +20,13 @@ Extend `serializeFrame` so a host with a shadow root is written as a declarative
 
 - [E1 result](../../research/capture-engine/offline-output.md): `srcdoc` frames with `sandbox=""` and their own policy render in Chromium, Firefox and WebKit; bare fragment links inside such frames break (`#t` loads the parent file in WebKit), so they become `about:srcdoc#id` (plan 5.7). `@font-face` inside shadow roots fails everywhere; moving it out is part of the style work, not this todo.
 - [E2 result](../../research/capture-engine/hostile-round-trip.md): "Serializer rules" rows for `srcdoc`, `shadowrootmode` and nested frames. An exact tree match must include each `srcdoc`, and a closed declarative shadow root is never written.
-- [B9a](../done/B9a-serializer-documents.md): the scaffold, the tree types and the rules this todo extends.
+- [B9a](B9a-serializer-documents.md): the scaffold, the tree types and the rules this todo extends.
 
 ## Scope
 
 **In scope:** `ShadowOp` handling; `childFrame` handling with a depth limit; fragment link rewriting inside frames; the loss for an unreadable frame.
 
-**Out of scope:** capturing frames or opening closed roots (hosts do that: [B10](B10-page-walker-and-bundle.md) defines the hooks); moving `@font-face` rules out of shadow trees (row 11); slotting and `slot` assignment checks beyond writing the attributes.
+**Out of scope:** capturing frames or opening closed roots (hosts do that: [B10](../ready/B10-page-walker-and-bundle.md) defines the hooks); moving `@font-face` rules out of shadow trees (row 11); slotting and `slot` assignment checks beyond writing the attributes.
 
 ## Target files
 
@@ -53,10 +53,10 @@ frameDepth: number   // from CaptureOptions.limits.frameDepth, DEFAULT_FRAME_DEP
 
 ## Steps
 
-- [ ] Add `frames` and `frameDepth` to the context and `DEFAULT_FRAME_DEPTH` as a constant exported from `index.ts`. Append any new loss code to `LOSS_CODES` (`frame-unreadable` is already there).
-- [ ] Write shadow handling, then frame handling, with one function each.
-- [ ] Rewrite fragment links by depth.
-- [ ] Write the tests.
+- [x] Add `frames` and `frameDepth` to the context and `DEFAULT_FRAME_DEPTH` as a constant exported from `index.ts`. Append any new loss code to `LOSS_CODES` (`frame-unreadable` is already there).
+- [x] Write shadow handling, then frame handling, with one function each.
+- [x] Rewrite fragment links by depth.
+- [x] Write the tests.
 
 ## Edge cases (must be covered)
 
@@ -84,7 +84,7 @@ Every row passes. For a document with a shadow root and a frame, `tree` and `htm
 
 ## Tests
 
-`node:test` on Node and Bun, at least 15 cases. The browser proof that the nested output parses to these trees is in [B9d](B9d-browser-verifier.md) and [B9e](B9e-hostile-cases.md).
+`node:test` on Node and Bun, at least 15 cases. The browser proof that the nested output parses to these trees is in [B9d](../ready/B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md).
 
 ## Verification
 
@@ -104,18 +104,18 @@ The plan, section 9.2.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Tokens inside nested `srcdoc` (E8).** Tokens at depth 3, 8 and 10 were replaced and loaded with the same tree as the verifier read, in three engines. Escaping the token again at each level changes nothing, because tokens are letters and digits. No change to this todo follows.
-- **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
-- **Nesting repair and frames (D21).** The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). Each `srcdoc` frame is its own document, and [B9g](B9g-nesting-repair.md) repairs it through the one loop over the whole skeleton, following `srcdoc` steps in the path. Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged: it writes nesting as recorded.
+- **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](../ready/B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
+- **Nesting repair and frames (D21).** The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). Each `srcdoc` frame is its own document, and [B9g](../ready/B9g-nesting-repair.md) repairs it through the one loop over the whole skeleton, following `srcdoc` steps in the path. Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged: it writes nesting as recorded.
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review` (the author ran the review on the Implementation Record and README text; no second reader)
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record (2026-12-05)
 
@@ -124,15 +124,15 @@ The plan, section 9.2.
 - `serializeFrame` now writes shadow roots and frames. A host that a parser accepts (the listed built-in elements and valid custom element names) gets `<template shadowrootmode="open">` as its first child, whatever the page's mode was. A host that cannot take a root loses it, with `element-dropped`. An `iframe` with a readable `childFrame` becomes `<iframe ... sandbox="" srcdoc="...">` holding the child's own document, and the tree carries the child's `TreeDocument` in `srcdoc`. Fragment links in frames become `about:srcdoc#id`.
 - `DEFAULT_FRAME_DEPTH` (8) and `MAX_FRAME_DEPTH` (64) are exported from `limits.ts`. `SerializeContext` gained `frames` and `frameDepth`, and the new `FrameInput` type holds a frame's records.
 - Code moved to keep each module under 800 lines: `source.ts` (copying and checking operations, building the source tree) and `text.ts` (escaping). `rules.ts` gained `IFRAME_ATTRIBUTES`, `SHADOW_HOST_ELEMENTS` and `canHostShadowRoot`; `iframe` left `EMBEDDING_ELEMENTS`.
-- Tests: 45 new cases in `serialize-shadow.test.ts`, `serialize-frames.test.ts` and `rules.test.ts`, and the random test now generates shadow roots. The old B9a tests that expected shadow roots and iframes to be dropped were removed. No browser check ran; [B9d](B9d-browser-verifier.md) and [B9e](B9e-hostile-cases.md) prove that Chrome reads the nested output as these trees.
+- Tests: 45 new cases in `serialize-shadow.test.ts`, `serialize-frames.test.ts` and `rules.test.ts`, and the random test now generates shadow roots. The old B9a tests that expected shadow roots and iframes to be dropped were removed. No browser check ran; [B9d](../ready/B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md) prove that Chrome reads the nested output as these trees.
 
 ### Deviations from the todo
 
 - A frame's `ignored` records (its stylesheets and form state) travel in an optional `FrameInput.ignored`, so a child frame reports `style-dropped` and `state-dropped` like the top frame.
 - A frame is written once. A second `iframe` that names the same frame, or a frame that names itself or an ancestor, is written as an unreadable frame with the reason `frame already written`. This ends cycles and stops one frame from being copied many times.
 - `frameDepth` must be an integer from 0 to 64, or `serializeFrame` throws `INVALID_INPUT`. The 64 is our own number, set so that nesting cannot grow the call stack without bound; the todo names none.
-- Limits hold across all frames of one call, not per frame: one 512-level element nesting limit (the writer recurses, and a chain of frames each 500 deep overflowed the stack in a test), one 100,000-operation limit, and one output limit that counts every nested copy of a document (`maxSkeletonLength`, now required to be an integer from 1 to 2^27). The plan has one set of limits for every route; these use the existing numbers.
-- A second shadow root on one host, a malformed child frame, and a child frame whose records throw when read all throw `INVALID_INPUT`, as a malformed top frame does. Only a missing entry, a root that is not `html`, a missing `childFrame`, the depth limit and a reused frame give an unreadable frame.
+- Three limits hold across all frames of one call, not per frame. Elements share one nesting limit of 512, because the writer recurses and a chain of frames each 500 levels deep overflowed the call stack in a test. A child frame that goes past it is written as an unreadable frame; the top document still throws. Operations and the records that are not written (stylesheets, state) share one limit of 100,000. The output limit counts every nested copy of a document, and `maxSkeletonLength` must now be an integer from 1 to 2^27. The numbers are the existing ones, in line with the plan's single set of limits for every route.
+- A second shadow root on one host, a malformed child frame, and a child frame whose records throw when read all throw `INVALID_INPUT`, as a malformed top frame does. A missing entry, a root that is not `html`, a missing `childFrame`, the depth limit, nesting past the shared limit and a reused frame give an unreadable frame instead.
 - An `iframe` loses its element children with `invalid-nesting-dropped` and its text silently, because no browser shows that text. A shadow root on an `iframe` is dropped with `element-dropped`.
 - The `frames` map entries are `{ frame, ops, ignored? }`, and `frameDepth` is required in `SerializeContext`; the caller passes `DEFAULT_FRAME_DEPTH` when the options set none.
 - No changeset: the owner decided so, and the published surface of `@packmein/core` grows.
@@ -147,9 +147,9 @@ The plan, section 9.2.
 
 ### Reviews
 
-- First Opus review, run twice because the first run was cut short by a stuck agent: confirmed a call-stack overflow across frames, a memory bound that grew with frame depth, a getter read twice on a child frame, a loop over a huge `ignored` array, an unchecked `maxSkeletonLength` and a missing loss for a root on an `iframe`. All were fixed with tests. Its claim that escaping grows fivefold per level was wrong (growth is linear; eight nested empty frames write about 8 KB), and a test now holds that.
-- Readability review: READABILITY
-- Second Opus review: SECOND
+- The first Opus review ran twice, because the first run stalled and the second report arrived later. Together they found a call-stack overflow across frames, a memory bound that grew with frame depth, a getter read twice on a child frame, a loop over a huge `ignored` array, an unchecked `maxSkeletonLength` and a missing loss for a root on an `iframe`. All were fixed with tests. One claim was wrong: escaping does not grow fivefold per level. Growth is linear, and a test now writes eight nested empty frames at the default depth.
+- A fresh reader found ten readability issues, among them wrapped bodies without braces, two names that hid side effects, an unnamed node id 0 and a repeated integer check. We fixed all but three. The `depth` wording stays with one comment, the labels in `rules.ts` comments (E1, E2) are the file's habit, and `readFrameInput` still returns `ops` beside the document, to keep one read of the input.
+- A second Opus review, run on the fixed diff, found no active content or token forgery. It found a CPU cost with no limit across frames (ignored records), a shared nesting limit that failed a whole capture, errors from a throwing operation getter that were not `PackmeinError`, a missing check for the frames map, and a shadow root that skipped the depth check. All five are fixed with tests. Two findings are left open: the node budget reads `ops.length` before the copy (a Proxy array could report two lengths, which a page cannot send), and an element's start tag is built before its length is checked (a B9a behaviour outside this change).
 
 ### Still open
 
