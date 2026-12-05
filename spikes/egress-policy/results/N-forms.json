@@ -1,0 +1,697 @@
+{
+ "design": "N",
+ "note": "control: no policy, Chrome resolves names itself",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "none",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "N",
+   "id": "addr-127.1",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-2130706433",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-0x7f000001",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-017700000001",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-127.0.0.1.",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-[::1]",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-[::ffff:127.0.0.1]",
+   "group": "address form",
+   "navError": "net::ERR_NAME_NOT_RESOLVED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "addr-[::ffff:7f00:1]",
+   "group": "address form",
+   "navError": "net::ERR_NAME_NOT_RESOLVED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:51119/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "addr-localhost",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-localhost.",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-foo.localhost",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-private.test.",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-PRIVATE.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-foo.local",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-mapped.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-mapped2.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-v6.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-nat64.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr-sixtofour.test",
+   "group": "address form",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=addr",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "addr 169.254.169.254",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "N",
+   "id": "addr 100.64.0.1",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "N",
+   "id": "addr [::ffff:169.254.169.254]",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "N",
+   "id": "addr meta.test",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "N",
+   "id": "addr cgnat.test",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  }
+ ],
+ "eventsSample": []
+}

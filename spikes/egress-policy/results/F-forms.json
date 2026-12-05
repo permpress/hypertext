@@ -1,0 +1,876 @@
+{
+ "design": "F",
+ "note": "Fetch.enable interception in every session",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "none",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "F",
+   "id": "addr-127.1",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://127.0.0.1:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-2130706433",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://127.0.0.1:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-0x7f000001",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://127.0.0.1:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-017700000001",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://127.0.0.1:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-127.0.0.1.",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://127.0.0.1:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-[::1]",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://[::1]:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://[::1]:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-[::ffff:127.0.0.1]",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://[::ffff:7f00:1]:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "F",
+   "id": "addr-[::ffff:7f00:1]",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://[::ffff:7f00:1]:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "F",
+   "id": "addr-localhost",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://localhost:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://localhost:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-localhost.",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://localhost.:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://localhost.:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-foo.localhost",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://foo.localhost:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://foo.localhost:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-private.test.",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://private.test.:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://private.test.:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-PRIVATE.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://private.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://private.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-foo.local",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://foo.local:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://foo.local:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-mapped.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://mapped.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://mapped.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-mapped2.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://mapped2.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://mapped2.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-v6.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://v6.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://v6.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-nat64.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://nat64.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://nat64.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr-sixtofour.test",
+   "group": "address form",
+   "navError": "net::ERR_BLOCKED_BY_CLIENT",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://sixtofour.test:51152/hit?c=addr",
+     "error": "net::ERR_BLOCKED_BY_CLIENT",
+     "blocked": "inspector",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [
+    "page:http://sixtofour.test:51152/hit?c=addr"
+   ],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "F",
+   "id": "addr 169.254.169.254",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "F",
+   "id": "addr 100.64.0.1",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "F",
+   "id": "addr [::ffff:169.254.169.254]",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "F",
+   "id": "addr meta.test",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  },
+  {
+   "design": "F",
+   "id": "addr cgnat.test",
+   "group": "address form",
+   "cell": "not tested (would leave loopback)"
+  }
+ ],
+ "eventsSample": []
+}

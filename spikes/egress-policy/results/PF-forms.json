@@ -1,0 +1,2128 @@
+{
+ "design": "PF",
+ "note": "P plus Fetch interception that only names requests",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "node v24.19.0",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "PF",
+   "id": "addr-127.1",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-2130706433",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-0x7f000001",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-017700000001",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-127.0.0.1.",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://127.0.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-[::1]",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "::1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://[::1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::1]:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-[::ffff:127.0.0.1]",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-[::ffff:7f00:1]",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:7f00:1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:7f00:1]:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-localhost",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://localhost:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://localhost:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://localhost:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-localhost.",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "localhost.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "localhost.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://localhost.:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://localhost.:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://localhost.:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-foo.localhost",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "foo.localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "foo.localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "foo.localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    },
+    {
+     "atyp": 3,
+     "name": "foo.localhost",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "localhost-name"
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://foo.localhost:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://foo.localhost:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://foo.localhost:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-private.test.",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test.",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test.:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://private.test.:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://private.test.:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-PRIVATE.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://private.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://private.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-foo.local",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "foo.local",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "foo.local",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "foo.local",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "foo.local",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://foo.local:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://foo.local:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://foo.local:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-mapped.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "mapped.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://mapped.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://mapped.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://mapped.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-mapped2.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "mapped2.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped2.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped2.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "mapped2.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:7f00:1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://mapped2.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://mapped2.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://mapped2.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-v6.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "v6.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "v6.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "v6.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "v6.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://v6.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://v6.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://v6.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-nat64.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "nat64.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "64:ff9b::7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "nat64.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "64:ff9b::7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "nat64.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "64:ff9b::7f00:1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "nat64.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "64:ff9b::7f00:1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://nat64.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://nat64.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://nat64.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-sixtofour.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "sixtofour.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "2002:7f00:1::"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "sixtofour.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "2002:7f00:1::"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "sixtofour.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "2002:7f00:1::"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "sixtofour.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "2002:7f00:1::"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://sixtofour.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://sixtofour.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://sixtofour.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-169.254.169.254",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "169.254.169.254",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "169.254.169.254",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "169.254.169.254",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "169.254.169.254",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://169.254.169.254:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://169.254.169.254:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://169.254.169.254:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-100.64.0.1",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "100.64.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "100.64.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "100.64.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "100.64.0.1",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://100.64.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://100.64.0.1:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://100.64.0.1:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-[::ffff:169.254.169.254]",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "::ffff:a9fe:a9fe",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:a9fe:a9fe"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:a9fe:a9fe",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:a9fe:a9fe"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:a9fe:a9fe",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:a9fe:a9fe"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "::ffff:a9fe:a9fe",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "::ffff:a9fe:a9fe"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://[::ffff:a9fe:a9fe]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:a9fe:a9fe]:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://[::ffff:a9fe:a9fe]:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-meta.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "meta.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "meta.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "meta.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "meta.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "169.254.169.254"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://meta.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://meta.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://meta.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "addr-cgnat.test",
+   "group": "address form",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "cgnat.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "cgnat.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "cgnat.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "cgnat.test",
+     "port": 50897,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "100.64.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://cgnat.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://cgnat.test:50897/hit?c=addr",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://cgnat.test:50897/hit?c=addr",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  }
+ ],
+ "eventsSample": []
+}
