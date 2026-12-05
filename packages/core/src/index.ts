@@ -5,9 +5,12 @@ export {
   boundsViolation,
   DEFAULT_FRAME_DEPTH,
   DEFAULT_REPAIR_STEPS,
+  DEFAULT_RESOURCE_BYTES,
+  DEFAULT_TOTAL_BYTES,
   MAX_FRAME_DEPTH,
   RECORD_LIMITS,
 } from './limits.ts'
+export { LOSS_DROPS_CONTENT } from './losses.ts'
 export { matchTrees } from './match.ts'
 export {
   type AbortSignalLike,

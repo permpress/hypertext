@@ -28,7 +28,18 @@ export const RECORD_LIMITS = {
   nodes: 100_000,
 } as const
 
-/** The deepest frame whose own document is written, when the options set no `limits.frameDepth`. A proposal; the plan names no default. */
+/**
+ * The bytes of one resource when the options set no `limits.resourceBytes`. Provisional, until
+ * the Chrome step measures real pages; a route may override it later.
+ */
+export const DEFAULT_RESOURCE_BYTES = 25 * 1_048_576
+/**
+ * The raw bytes a file may embed when the options set no `limits.totalBytes`, a resource used
+ * twice counted twice. It does not bound what is spooled. Provisional, like the limit above.
+ */
+export const DEFAULT_TOTAL_BYTES = 200 * 1_048_576
+
+/** The deepest frame whose own document is written, when the options set no `limits.frameDepth`. From D25. */
 export const DEFAULT_FRAME_DEPTH = 8
 /** The most `limits.frameDepth` may ask for, so that nesting cannot grow the call stack without bound. */
 export const MAX_FRAME_DEPTH = 64

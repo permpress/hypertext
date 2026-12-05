@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   type CaptureItem,
+  DEFAULT_RESOURCE_BYTES,
+  DEFAULT_TOTAL_BYTES,
   type NodeOp,
   PackmeinError,
   pack,
@@ -10,10 +12,11 @@ import {
   type Spool,
   type Verifier,
 } from '../src/index.ts'
-import { build, h } from './helpers.ts'
+import { build, h, iframeOf } from './helpers.ts'
 import {
   collectingSink,
   countingSpool,
+  nodesItems,
   pageItems,
   pageOf,
   resourceItems,
@@ -312,4 +315,152 @@ test('a stream that is not iterable, or whose steps are not objects, is INVALID_
     const result = await rejectionOf(items as unknown as Iterable<unknown>)
     assert.equal(result.code, 'INVALID_INPUT')
   }
+})
+
+const IMAGE_PAGE = pageOf(h('img', { src: { resource: 'a' } }))
+
+/** A resource of `bytes` zero bytes, with a spool that keeps only its length so that a large one costs no memory. */
+function sizedResource(bytes: number): { items: () => AsyncIterable<CaptureItem>; spool: Spool } {
+  const full = Math.floor(bytes / RECORD_LIMITS.chunkBytes)
+  const chunkLengths: number[] = Array.from({ length: full }, () => RECORD_LIMITS.chunkBytes)
+  if (bytes % RECORD_LIMITS.chunkBytes > 0) chunkLengths.push(bytes % RECORD_LIMITS.chunkBytes)
+  async function* items(): AsyncIterable<CaptureItem> {
+    yield* pageItems(IMAGE_PAGE)
+    yield {
+      kind: 'resource',
+      handle: 'a',
+      url: 'https://example.test/a',
+      status: 'loaded',
+      mediaType: 'image/png',
+    }
+    for (const [index, length] of chunkLengths.entries()) {
+      yield {
+        kind: 'chunk',
+        handle: 'a',
+        index,
+        data: new Uint8Array(length),
+        last: index === chunkLengths.length - 1,
+      }
+    }
+  }
+  const spool: Spool = {
+    async write() {},
+    async *read() {
+      for (const length of chunkLengths) yield new Uint8Array(length)
+    },
+    async discard() {},
+    async release() {},
+  }
+  return { items, spool }
+}
+
+/** A sink that keeps nothing, so a test of a large file does not hold it in memory. */
+function discardingSink(): Sink {
+  return { async write() {} }
+}
+
+test('the defaults are 25 MiB for a resource and 200 MiB in all', () => {
+  assert.equal(DEFAULT_RESOURCE_BYTES, 25 * 1_048_576)
+  assert.equal(DEFAULT_TOTAL_BYTES, 200 * 1_048_576)
+})
+
+test('a resource over the default limit is oversized when the options set no limits', async () => {
+  const { items, spool } = sizedResource(DEFAULT_RESOURCE_BYTES + 1)
+  const report = await pack(items(), setupFor(collectingSink().sink, { spool }))
+  assert.deepEqual(
+    report.resources.map((resource) => resource.outcome),
+    ['oversized'],
+  )
+  assert.equal(report.status, 'partial')
+})
+
+test('a resource of exactly the default limit is embedded', async () => {
+  const { items, spool } = sizedResource(DEFAULT_RESOURCE_BYTES)
+  const report = await pack(items(), setupFor(collectingSink().sink, { spool }))
+  assert.deepEqual(
+    report.resources.map((resource) => resource.outcome),
+    ['embedded'],
+  )
+})
+
+test('a caller can raise limits.resourceBytes above the default', async () => {
+  const { items, spool } = sizedResource(DEFAULT_RESOURCE_BYTES + 1)
+  const report = await pack(
+    items(),
+    setupFor(collectingSink().sink, {
+      spool,
+      options: { limits: { resourceBytes: DEFAULT_RESOURCE_BYTES + 1 } },
+    }),
+  )
+  assert.deepEqual(
+    report.resources.map((resource) => resource.outcome),
+    ['embedded'],
+  )
+})
+
+test('a caller who sets only limits.resourceBytes still gets the default for totalBytes', async () => {
+  const { items, spool } = sizedResource(DEFAULT_TOTAL_BYTES + 1)
+  const limits = { resourceBytes: DEFAULT_TOTAL_BYTES + 1 }
+  const result = await rejectionOf(items(), { spool, options: { limits } })
+  assert.equal(result.code, 'INVALID_INPUT')
+  assert.ok(result.message.includes(`over limits.totalBytes (${DEFAULT_TOTAL_BYTES})`))
+})
+
+test('a caller can raise limits.totalBytes above the default', async () => {
+  const { items, spool } = sizedResource(DEFAULT_TOTAL_BYTES + 1)
+  const limits = { resourceBytes: DEFAULT_TOTAL_BYTES + 1, totalBytes: DEFAULT_TOTAL_BYTES + 1 }
+  const report = await pack(items(), setupFor(discardingSink(), { spool, options: { limits } }))
+  assert.equal(report.status, 'complete')
+})
+
+test('a caller who sets only limits.totalBytes still gets the default for resourceBytes', async () => {
+  const { items, spool } = sizedResource(DEFAULT_RESOURCE_BYTES + 1)
+  const limits = { totalBytes: DEFAULT_TOTAL_BYTES * 2 }
+  const report = await pack(
+    items(),
+    setupFor(collectingSink().sink, { spool, options: { limits } }),
+  )
+  assert.deepEqual(
+    report.resources.map((resource) => resource.outcome),
+    ['oversized'],
+  )
+})
+
+function frameItems(top: ReturnType<typeof pageOf>, child: ReturnType<typeof pageOf>) {
+  return [TOP, { ...TOP, frame: 1 }, ...nodesItems(build(top), 0), ...nodesItems(build(child), 1)]
+}
+
+test('limits.totalBytes counts a resource used in a frame and again in the top document', async () => {
+  const image = h('img', { src: { resource: 'a' } })
+  const items = [
+    ...frameItems(pageOf(iframeOf(1), image), pageOf(image)),
+    ...resourceItems('a', sampleBytes(100)),
+  ]
+  const tooSmall = await rejectionOf(items, { options: { limits: { totalBytes: 199 } } })
+  assert.match(tooSmall.message, /200 bytes, over limits.totalBytes \(199\)/)
+  const report = await pack(
+    items,
+    setupFor(collectingSink().sink, { options: { limits: { totalBytes: 200 } } }),
+  )
+  assert.equal(report.status, 'complete')
+})
+
+test('limits.totalBytes does not count a resource that failed or is oversized, though a page uses it', async () => {
+  const page = pageOf(
+    h('img', { src: { resource: 'a' } }),
+    h('img', { src: { resource: 'b' } }),
+    h('img', { src: { resource: 'c' } }),
+  )
+  const items = [
+    ...pageItems(page),
+    ...resourceItems('a', sampleBytes(9), 9, { bytes: 10 }),
+    ...resourceItems('b', sampleBytes(500)),
+    ...resourceItems('c', sampleBytes(20)),
+  ]
+  const limits = { resourceBytes: 100, totalBytes: 20 }
+  const report = await pack(items, setupFor(collectingSink().sink, { options: { limits } }))
+  assert.deepEqual(
+    report.resources.map((resource) => resource.outcome),
+    ['failed', 'oversized', 'embedded'],
+  )
 })

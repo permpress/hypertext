@@ -19,7 +19,7 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 const REPAIRED = { code: 'nesting-repaired', detail: 'top document: split p (1)' }
 
-test('a p closed by a block is repaired, written once verified, and reported as one loss with status partial', async () => {
+test('a p closed by a block is repaired, written once verified, and reported as one loss that leaves the status complete', async () => {
   const verify = ruleVerifier()
   const out = collectingSink()
   const report = await pack(
@@ -29,7 +29,7 @@ test('a p closed by a block is repaired, written once verified, and reported as 
   assert.match(text(out.bytes()), /<body><p>before<\/p><div>in<\/div><p>after<\/p><\/body>/)
   assert.equal(text(out.bytes()), verify.calls.at(-1))
   assert.equal(verify.calls.length, 2)
-  assert.equal(report.status, 'partial')
+  assert.equal(report.status, 'complete')
   assert.deepEqual(report.losses, [REPAIRED])
 })
 
