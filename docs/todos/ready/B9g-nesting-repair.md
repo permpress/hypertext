@@ -21,7 +21,7 @@ When the browser reads a tree that differs from the one the serializer intended,
 On 2026-12-04 the owner answered "yes" to "Do you accept repairing those three classes and refusing the rest?" (plan decision D21). The classes:
 
 1. **A `p` closed by a block.** Split the `p`.
-2. **Table parts.** Wrap a missing or misplaced part in the `tbody`, `tr` or `td` the parser expects.
+2. **Table parts.** Wrap a missing or misplaced part in the element the parser expects. E9 names `tbody`, `tr` and `td`; this todo starts with `tbody` and `tr` (see the open questions).
 3. **An element inside itself, or closing its own kind.** This covers `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option` and `rt`. Split the parent around the inner node, or retag the inner node to `span`.
 
 Everything else stays refused. The exact tree match is the only gate. The loss codes are `nesting-repaired` (new here) and the existing `invalid-nesting-dropped` (B9a; this todo does not add to it).
@@ -48,7 +48,7 @@ Everything else stays refused. The exact tree match is the only gate. The loss c
 | `packages/core/src/serialize.ts` | derive `html` from the tree with `writeTree` (first commit, behaviour unchanged) |
 | `packages/core/src/path.ts` | (new) `parsePath` |
 | `packages/core/src/repair.ts` | (new) `classifyDifference`, `repairOnce`, `settleNesting` |
-| `packages/core/src/pack.ts` | run steps 3 to 5 of B9c inside `settleNesting`, passing its token checks |
+| `packages/core/src/pack.ts` | run steps 4 and 5 of B9c inside `settleNesting`, passing its token check |
 | `packages/core/src/report.ts` | add `nesting-repaired` to `LOSS_CODES` |
 | `packages/core/src/index.ts` | re-export |
 | `packages/core/test/write-tree.test.ts`, `path.test.ts`, `repair.test.ts`, `pack.test.ts` | (new, and extended) |
@@ -60,7 +60,7 @@ Shapes are proposals.
 
 ```ts
 // tree.ts
-/** Writes a document from its tree, a `srcdoc` attribute from the nested document. serializeFrame calls it, so string and tree cannot disagree. */
+/** Writes a document from its tree. serializeFrame calls it, so string and tree cannot disagree. */
 export function writeTree(doc: TreeDocument): string
 
 // path.ts
@@ -71,8 +71,9 @@ export function parsePath(path: string): PathStep[]          // the grammar of B
 export type RepairClass = 'p-closed-by-block' | 'table-part' | 'element-in-itself'
 export type RepairKind = 'split' | 'wrap' | 'retag'
 export interface RepairStep { class: RepairClass; kind: RepairKind; names: string[]; path: string }
-/** Null when the difference is outside the three classes. `attempt` picks the next recipe entry. */
+/** Null when the difference is outside the three classes. Looks at the node at `path`, its parent and its next sibling. */
 export function classifyDifference(doc: TreeDocument, path: string): RepairClass | null
+/** `attempt` counts earlier tries at this path and picks the recipe entry; each try starts from the tree before the failed one. */
 export function repairOnce(doc: TreeDocument, path: string, attempt: number): { doc: TreeDocument; step: RepairStep } | null
 
 export interface SettleOptions {
@@ -87,18 +88,18 @@ export function settleNesting(first: { html: string; tree: TreeDocument }, verif
 
 ## How the loop works
 
-1. **Filter first.** The serializer's drop rules (B9a) have already run, so a repair works on a tree without handlers, scripts or remote addresses. Repair adds no attribute and no element name beyond `span`, `tbody`, `tr` and a copy of the parent it splits. Other wrappers (`table`, `colgroup`, `td`) are an open question.
+1. **Filter first.** The serializer's drop rules (B9a) have already run, so a repair works on a tree without handlers, scripts or remote addresses. Repair adds no attribute and no element name beyond `span`, `tbody`, `tr` and a copy of the parent it splits. A copy drops `id`. A retag keeps the node's attributes, which the filter already passed for that element name. Other wrappers (`table`, `colgroup`, `td`) are an open question.
 2. **Check and verify the skeleton.** `settleNesting` runs `checkSkeleton` (B9c step 4: token count, anchor), then encodes the HTML and calls the `Verifier` (B9d). An `ok` result ends the loop. Any reason other than `mismatch` (`violation`, `closed-shadow-root`, `encoding`, `depth`) ends it as a refusal.
-3. **Classify the first difference.** Read `path` with `parsePath`, find that node and its parent in the intended tree, and ask `classifyDifference`. No class means refusal with the verifier's own `mismatch` and `path`.
+3. **Classify the first difference.** Read `path` with `parsePath`, find that node, its parent and its next sibling in the intended tree, and ask `classifyDifference`. The parser merges text around an ignored tag, so the path may name a text node next to the real defect (`<form>x<form>y</form></form>` differs at the text); the next sibling lets the classifier see the inner `form`. A `#missing` step names the parent's child list, and the classifier looks at the parent's last child. No class means refusal with the verifier's own `mismatch` and `path`.
 4. **Repair one node.** `repairOnce` applies the recipe for the class, in this order, and returns a new tree:
    - `p` closed by a block: split the `p` around the block. The copy holds the siblings that followed, without the `id`; omit it when empty.
-   - Table part: wrap a `tr` that sits directly in a `table` in a `tbody`, and a `td` or `th` that sits outside a `tr` in a `tr`, only when a `table` is an ancestor. A part inside the same part needs a wrapper that this list may lack; see the edge cases.
+   - Table part: wrap a `tr` that sits directly in a `table` in a `tbody`. Wrap a `td` or `th` that sits outside a `tr` in a `tr`. Both apply only when a `table` is an ancestor. A part inside the same part needs a wrapper that this list may lack; see the edge cases.
    - Element inside itself: split the parent around the inner node; if the next verify names the same path, retag the inner node to `span`.
-5. **Write again and loop.** `writeTree` writes the repaired tree and the loop returns to step 2. A repair that leaves the same difference at the same path moves to the next recipe entry; when none remain, refuse.
+5. **Write again and loop.** `repairOnce` also refreshes each iframe's `srcdoc` attribute in the tree from its nested document, because `matchTrees` compares that attribute (B9b). `writeTree` writes the repaired tree and the loop returns to step 2. A repair that leaves the same difference at the same path is undone, and the next recipe entry runs on the tree from before it; when none remain, refuse.
 6. **Stop at the cap.** After `maxSteps` repairs, refuse with the last failure. E9 used 120 and saw at most 9 steps for recipes on the catalogue and 30 on random trees; the release limit itself was not tested.
 7. **Report.** One `nesting-repaired` loss per frame, with `detail` giving each kind, the element names and counts. `status` is `partial`, as for any loss (B9c).
 
-`pack` runs one loop over the whole skeleton. A first difference inside a frame has a path with `srcdoc` steps; the repair edits the nested `TreeDocument`, and `writeTree` rewrites the parent's `srcdoc` attribute from it. The loop's last `ok` result is B9c's step 5, so the packer does not verify again. `checkSkeleton` has run on every skeleton the loop wrote, the final one included.
+`pack` runs one loop over the whole skeleton. A first difference inside a frame has a path with `srcdoc` steps; the repair edits the nested `TreeDocument`, and the parent's `srcdoc` attribute is refreshed from it (step 5). The loop's last `ok` result is B9c's step 5, so the packer does not verify again. `checkSkeleton` has run on every skeleton the loop wrote, the final one included.
 
 ## Steps
 
@@ -131,7 +132,10 @@ export function settleNesting(first: { html: string; tree: TreeDocument }, verif
 | A tree where each repair exposes another defect and the cap is reached | Refused with the last `mismatch` and its path; nothing written |
 | A repair that leaves the same path twice with no recipe left | Refused with that `mismatch` |
 | A tree with an `img onerror` inside a `p` closed by a block, built without the serializer | `violation`, refused; the parse ran no script, made no request and opened no dialog |
-| A split `p` that carried an `id` | The copy has no `id`; every other attribute stays |
+| A split of any parent (`p`, `a`, `form`, `li`) that carried an `id` | The copy has no `id`; every other attribute stays |
+| `<form>x<form>y</form>z</form>` and the same with `a` | The first difference is text; the classifier finds the inner node by its next sibling; settles |
+| A repair inside a frame | The parent's tree holds the refreshed `srcdoc` attribute, so the next verify finds no attribute mismatch |
+| An `a` retagged to `span` with an `href` | The `span` keeps `href`; the verifier's scan accepts it as it did on `a` |
 | Visible text of the output against the tree before repair | Same text nodes in the same order, for every repaired case |
 | Repair never adds an attribute, and never adds a name outside `span`, `tbody`, `tr` and the split parent | Checked over the whole case table |
 | `maxSteps: 0` | Every repairable tree is refused |
@@ -166,11 +170,13 @@ E9 left these untested. Each stays open until a case here or a later experiment 
 - **Retagging and CSS.** B9a drops all CSS, so a retag to `span` changes no selector yet. Once row 11 keeps styles, retagging a `p` or an `a` can change which rules match; the harness cannot see that. Revisit then.
 - **Meaning changes.** Text can leave a link (`p>a>div` split), controls can lose their form (`p>form` retagged), and a split adds copies of the parent. The loss `detail` names these changes. E9's form-owner check keyed forms by `id`, so it could not see a control moved into an id-less clone.
 - **Which table cases.** E9 counted table content the parser moves out (13 trees) apart from table parts, and wrap fixed only the parts. This todo refuses the former, and refuses a part with no `table` ancestor. The owner's "table parts (wrap)" may be meant to cover more.
-- **`nobr` and `select`.** E9's per-class rows include them, and the owner's list does not. They stay refused.
+- **The class lists are ours to read.** The owner's list is "such as `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option`, `rt`". This todo treats it as closed. E9's per-class rows also include `nobr` and `select` closing, and they stay refused until the owner or a later todo adds them.
+- **No drop, so `invalid-nesting-dropped` does not appear here.** E9's recommendation 3 drops void elements with children, raw-text children, and `html`, `body` or `head` inside the page. This todo refuses those instead. The code stays B9a's, for `title` and `textarea` children.
+- **`td` as a wrapper.** E9 lists `tbody`, `tr` and `td`, but the only thing a `td` could wrap is table content the parser moves out, which is refused. `table` and `colgroup` wrappers are untested.
 - **`name` on the split copy.** E9's copy dropped `id` and kept `name`. A duplicated `name` could matter for forms and anchors; untested.
 - **Frames and shadow roots.** E9's serializer wrote neither, so no repair inside an `srcdoc` frame was run, and the per-frame loop here is new. Shadow roots stay refused.
 - **Scale and time.** One parse of the skeleton per step; a million nodes was not tried. A packer that renders pages for fidelity checks needs a time limit, because Chrome hung on a 300-deep `span` and `p` chain.
-- **Parser state, depth and other builds.** A form left open after `</div>` is refused because no class fits it, and so is a chain over 510 levels, with no depth check of its own. One build of each engine was used, and Playwright's WebKit is not Safari. Firefox and WebKit loaded only five of E9's repairs.
+- **Parser state, depth and other builds.** A form left open after `</div>` is refused because no class fits it, and so is a chain over 510 levels, with no depth check of its own. One build of each engine was used, and Playwright's WebKit is not Safari. Firefox and WebKit loaded only five of E9's repair strategies.
 - **Adopt, as an alternative.** E9 found that writing what the parser read (80% text intact) is a fair alternative. The owner accepted split, wrap and retag; this todo does not build adopt or drop.
 - **Corpus gaps.** Not covered: script-made `head` children, nodes after `body`, quirks mode, `selectedcontent`, NUL and CR in raw text, the rarer `p`-closing blocks (`xmp`, `listing`, `hgroup`, `search`) and `table>svg`.
 - **Order against B10.** B10 does not need this todo: its first fixture holds no such nesting. Until B9g is done, a page with these classes is refused.

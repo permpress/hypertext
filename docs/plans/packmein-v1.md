@@ -71,7 +71,7 @@ D15 to D18 answer four questions asked after the experiments; section 9.3 record
 
 Our reading of D20: the choice includes E8's four hardening changes (section 5.2). Design B (verify the whole bytes) is not built, and the mix of A and B is not chosen. A later owner decision could add a whole-bytes check as a second line.
 
-Our reading of D21: the three classes are a `p` closed by a block (split), table parts (wrap), and an element inside itself or closing its own kind, such as `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option` and `rt` (split, or retag the node to `span`). The exact tree match is the only gate. The loss codes are `nesting-repaired` and the existing `invalid-nesting-dropped`.
+Our reading of D21: the three classes are a `p` closed by a block (split) and table parts (wrap). The third is an element inside itself or closing its own kind, such as `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option` and `rt` (split, or retag the node to `span`). The exact tree match is the only gate. The loss codes are `nesting-repaired` and the existing `invalid-nesting-dropped`.
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -196,7 +196,7 @@ These apply to the core (D16). The result pages for [E1](../research/capture-eng
 - Move every `@font-face` out of shadow trees, and rewrite fragment links inside frames to `about:srcdoc#id`.
 - Follow E2's serializer table, which includes dropping `noscript` and never writing a closed declarative shadow root. One exception: fragment links inside frames become `about:srcdoc#id`.
 - Where a page holds nesting that HTML cannot express, repair the node and report a loss, then verify again, for three classes only (D21). Repair was untested before E9.
-  - E9 result, accepted by the owner (D21): [repair was tested](../research/capture-engine/nesting-repair.md). It is safe when an exact tree match follows each repair, and it keeps the page for three classes: a `p` closed by a block, table parts, and an element inside itself or `li`, `dd`, `dt`, `option`, `rt` closing each other. The rest stay refused. The repair loop is todo [B9g](../todos/ready/B9g-nesting-repair.md); until it is done, every such page is refused.
+  - E9 result, accepted by the owner (D21): [repair was tested](../research/capture-engine/nesting-repair.md). It is safe when an exact tree match follows each repair. It keeps the page for three classes: a `p` closed by a block, table parts, and an element inside itself or closing its own kind (`li`, `dd`, `dt`, `option`, `rt`). The rest stay refused. The repair loop is todo [B9g](../todos/ready/B9g-nesting-repair.md); until it is done, every such page is refused.
 - Proposed: rerun the comparison between parsers on each Chrome or `parse5` upgrade.
 
 The combined rules have not been tested together in one file.

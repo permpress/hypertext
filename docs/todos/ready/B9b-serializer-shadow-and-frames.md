@@ -105,7 +105,7 @@ The plan, section 9.2.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Tokens inside nested `srcdoc` (E8).** Tokens at depth 3, 8 and 10 were replaced and loaded with the same tree as the verifier read, in three engines. Escaping the token again at each level changes nothing, because tokens are letters and digits. No change to this todo follows.
 - **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
-- **Nesting repair and frames (D21).** The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). Each `srcdoc` frame is its own document and gets its own serialize, parse and match loop, built in [B9g](B9g-nesting-repair.md). Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged: it writes nesting as recorded.
+- **Nesting repair and frames (D21).** The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). Each `srcdoc` frame is its own document, and [B9g](B9g-nesting-repair.md) repairs it through the one loop over the whole skeleton, following `srcdoc` steps in the path. Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged: it writes nesting as recorded.
 
 ## Definition of done
 
