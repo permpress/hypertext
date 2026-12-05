@@ -17,13 +17,14 @@ import {
   ADDRESS_ATTRIBUTES,
   ATTRIBUTE_NAME,
   canHostShadowRoot,
-  DROPPED_ATTRIBUTE_PREFIXES,
   ELEMENT_NAME,
   EMBEDDING_ELEMENTS,
   FOREIGN_LOOKALIKE_ELEMENTS,
   HEAD_HAZARD_ELEMENTS,
   IFRAME_ATTRIBUTES,
+  IFRAME_POLICY_ATTRIBUTES,
   isKeptLinkAddress,
+  isPolicyAttribute,
   LINK_ELEMENTS,
   MAX_DIR_LENGTH,
   MAX_ELEMENT_DEPTH,
@@ -279,13 +280,6 @@ function claimResourceAddress(
   return `data:${mediaType};base64,${token}`
 }
 
-function isDroppedAttributeName(name: string): boolean {
-  return (
-    !ATTRIBUTE_NAME.test(name) ||
-    DROPPED_ATTRIBUTE_PREFIXES.some((prefix) => name.startsWith(prefix))
-  )
-}
-
 /**
  * The value to write, or `undefined` after noting why the attribute goes. It can take a token
  * (through `claimResourceAddress`), so call it once per attribute, and only for one to keep.
@@ -296,7 +290,16 @@ function keptAttributeValue(
   attribute: Attribute,
 ): string | undefined {
   const { name, value } = attribute
-  if (attribute.namespace !== undefined || isDroppedAttributeName(name)) {
+  if (attribute.namespace !== undefined) {
+    writer.log.note('attribute-dropped', name)
+    return undefined
+  }
+  // A policy name wins over a malformed one: `onload ` is a handler, however it is spelled.
+  if (isPolicyAttribute(name)) {
+    writer.log.note('attribute-dropped-by-policy', name)
+    return undefined
+  }
+  if (!ATTRIBUTE_NAME.test(name)) {
     writer.log.note('attribute-dropped', name)
     return undefined
   }
@@ -357,7 +360,7 @@ type ElementFate =
 function metaFate(op: ElementOp): ElementFate {
   const names = op.attributes.map((attribute) => attribute.name.toLowerCase())
   if (names.includes('http-equiv'))
-    return { action: 'drop', lossCode: 'element-dropped', lossName: 'meta' }
+    return { action: 'drop', lossCode: 'element-dropped-by-policy', lossName: 'meta' }
   // The scaffold declares the charset, so a page's own declaration needs no loss.
   if (names.includes('charset')) return { action: 'drop', lossCode: undefined, lossName: 'meta' }
   return { action: 'write', name: 'meta' }
@@ -375,12 +378,10 @@ function judgeElement(op: ElementOp): ElementFate {
     return { action: 'drop', lossCode: 'element-dropped', lossName: name }
   if (name === 'style')
     return { action: 'drop', lossCode: 'style-dropped', lossName: 'style element' }
-  if (
-    SCRIPTING_ELEMENTS.has(name) ||
-    HEAD_HAZARD_ELEMENTS.has(name) ||
-    EMBEDDING_ELEMENTS.has(name) ||
-    FOREIGN_LOOKALIKE_ELEMENTS.has(name)
-  ) {
+  if (SCRIPTING_ELEMENTS.has(name) || HEAD_HAZARD_ELEMENTS.has(name)) {
+    return { action: 'drop', lossCode: 'element-dropped-by-policy', lossName: name }
+  }
+  if (EMBEDDING_ELEMENTS.has(name) || FOREIGN_LOOKALIKE_ELEMENTS.has(name)) {
     return { action: 'drop', lossCode: 'element-dropped', lossName: name }
   }
   if (name === 'meta') return metaFate(op)
@@ -522,6 +523,15 @@ function writeChildDocument(writer: Writer, source: SourceElement): ChildDocumen
   return writeDocument(writer, resolved.document, writer.depth + 1)
 }
 
+/** The loss for an `iframe` attribute that is not kept: policy, an address, or the page's own content. */
+function lossCodeForDroppedFrameAttribute({ name, namespace }: Attribute): LossCode {
+  if (namespace !== undefined) return 'attribute-dropped'
+  if (isPolicyAttribute(name) || IFRAME_POLICY_ATTRIBUTES.has(name)) {
+    return 'attribute-dropped-by-policy'
+  }
+  return ADDRESS_ATTRIBUTES.has(name) ? 'reference-dropped' : 'attribute-dropped'
+}
+
 /**
  * Writes an `iframe` as a sandboxed `srcdoc` frame holding the child's own document, which is
  * escaped again as an attribute value. The tree holds the unescaped document and its tree.
@@ -532,10 +542,7 @@ function writeFrame(writer: Writer, source: SourceElement, parent: TreeElement):
     if (IFRAME_ATTRIBUTES.has(attribute.name)) {
       allowed.push(attribute)
     } else {
-      writer.log.note(
-        ADDRESS_ATTRIBUTES.has(attribute.name) ? 'reference-dropped' : 'attribute-dropped',
-        attribute.name,
-      )
+      writer.log.note(lossCodeForDroppedFrameAttribute(attribute), attribute.name)
     }
   }
   if (source.shadow) writer.log.note('element-dropped', '#shadow-root')
@@ -572,7 +579,7 @@ function rootAttributes(writer: Writer, attributes: readonly Attribute[]): [stri
       value.length <= limit &&
       !kept.some(([keptName]) => keptName === name)
     if (isKept) kept.push([name, cleanText(value)])
-    else writer.log.note('attribute-dropped', name)
+    else writer.log.note('attribute-dropped-by-policy', name)
   }
   return kept
 }
@@ -592,7 +599,7 @@ function writeHead(writer: Writer, html: TreeElement, source: SourceElement | un
   ])
   // The scaffold's `head` takes no attributes.
   for (const attribute of source?.op.attributes ?? []) {
-    writer.log.note('attribute-dropped', attribute.name)
+    writer.log.note('attribute-dropped-by-policy', attribute.name)
   }
   if (source) writeContent(writer, source, head)
   closeElement(writer, head)

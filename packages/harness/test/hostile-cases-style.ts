@@ -59,14 +59,16 @@ export const STYLES: HostileCase[] = [
   ]),
 ]
 
-const LOSS_OF: Record<string, string> = {
-  'script-urls': 'reference-dropped',
-  'remote-elements': 'reference-dropped',
-  'iframe-srcdoc-from-the-page': 'reference-dropped',
-  'prefixed-and-odd-element-names': 'element-dropped',
-  frameset: 'element-dropped',
-  'head-hazards-in-the-body': 'element-dropped',
-  'shadow-root-with-a-stylesheet': 'style-dropped',
+const LOSS_OF: Record<string, string[]> = {
+  'script-urls': ['reference-dropped'],
+  // `object` and `embed` are content; `ping` is policy.
+  'remote-elements': ['reference-dropped', 'element-dropped', 'attribute-dropped-by-policy'],
+  // A page's own `srcdoc` is policy, so it no longer reports an address.
+  'iframe-srcdoc-from-the-page': ['attribute-dropped-by-policy'],
+  'prefixed-and-odd-element-names': ['element-dropped'],
+  frameset: ['element-dropped'],
+  'head-hazards-in-the-body': ['element-dropped-by-policy'],
+  'shadow-root-with-a-stylesheet': ['style-dropped'],
 }
 
 const link = (name: string, element: Piece, absent: RegExp[]): HostileCase => ({
@@ -75,7 +77,7 @@ const link = (name: string, element: Piece, absent: RegExp[]): HostileCase => ({
   items: () => records(documentOf([element])),
   expect: 'released',
   by: 'serializer',
-  losses: [LOSS_OF[name] ?? 'element-dropped'],
+  losses: LOSS_OF[name] ?? ['element-dropped'],
   absent: [/hostile\.invalid/, /javascript:/i, ...absent],
 })
 
