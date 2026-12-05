@@ -1,5 +1,7 @@
 # Repairing nesting that HTML cannot express is safe if an exact tree match follows each repair, and worth doing for three classes
 
+> Decided by the owner on 2026-12-04: see D21 in the [plan](../../plans/packmein-v1.md).
+
 **As of December 2026.** Experiment E9 asked whether the packer can repair a node that HTML cannot express, report a loss, and verify again (decision D16 in the plan), or whether it should refuse such pages. Code is in `spikes/nesting-repair/` on branch [`spike/e9-nesting-repair`](https://github.com/permpress/packmein/tree/spike/e9-nesting-repair/spikes/nesting-repair) (commit `c598294`), which is never merged. Raw results were written to its git-ignored `out/` folder and are not committed.
 
 ## The verdict is "partly": repair is safe, but only three classes keep the page
