@@ -1,9 +1,9 @@
 import { type AbortGuard, createAbortGuard } from './abort.ts'
-import { encodeUtf8 } from './bytes.ts'
 import { PackmeinError } from './errors.ts'
 import { DEFAULT_FRAME_DEPTH } from './limits.ts'
 import type { AbortSignalLike, CaptureOptions } from './options.ts'
 import type { CaptureItem, ResourceHandle, ResourceRecord } from './records.ts'
+import { repairLosses, settleNesting } from './repair.ts'
 import type { Loss, Report, ReportResource, ResourceOutcome } from './report.ts'
 import {
   chooseTokenPrefix,
@@ -14,7 +14,8 @@ import {
 import { checkTokens, writeSkeleton } from './skeleton.ts'
 import { memorySpool, type Sink, type Spool } from './spool.ts'
 import { type Capture, type PackLimits, readCapture, readLimits } from './stream.ts'
-import type { Verifier } from './tree.ts'
+import { shown } from './text.ts'
+import type { Verifier, VerifyResult } from './tree.ts'
 
 export interface PackOptions {
   verify: Verifier
@@ -113,40 +114,9 @@ function serializeTop(
   return { serialized, tokenPrefix, usedHandles: resources.usedHandles }
 }
 
-const MAX_REASON_LENGTH = 300
-
-/** A verifier or a caller may hand over a value that cannot become a string, such as an object with no prototype. */
-function shown(value: unknown): string {
-  try {
-    return String(value).slice(0, MAX_REASON_LENGTH)
-  } catch {
-    return '(unprintable)'
-  }
-}
-
-/** Why the verifier refused, or `undefined` when it accepted. Anything but `ok: true` is a refusal. */
-async function refusalOf(
-  verify: Verifier,
-  skeleton: SerializedFrame,
-  abort: AbortGuard,
-): Promise<string | undefined> {
-  try {
-    const result = await abort.race(verify(encodeUtf8(skeleton.html), skeleton.tree))
-    if (result.ok === true) return undefined
-    return `${shown(result.reason)} at ${shown(result.path)}: ${shown(result.detail)}`
-  } catch (cause) {
-    if (cause instanceof PackmeinError && cause.code === 'ABORTED') throw cause
-    throw new PackmeinError('UNSAFE_OUTPUT', `the verifier failed: ${shown(cause)}`, { cause })
-  }
-}
-
-async function verifySkeleton(
-  verify: Verifier,
-  skeleton: SerializedFrame,
-  abort: AbortGuard,
-): Promise<void> {
-  const refusal = await refusalOf(verify, skeleton, abort)
-  if (refusal !== undefined) throw new PackmeinError('UNSAFE_OUTPUT', `output refused: ${refusal}`)
+/** Why the verifier refused, in one line. */
+function refusalMessage(failure: Extract<VerifyResult, { ok: false }>): string {
+  return `output refused: ${shown(failure.reason)} at ${shown(failure.path)}: ${shown(failure.detail)}`
 }
 
 function reportedResources(capture: Capture, skeleton: Skeleton): ReportResource[] {
@@ -192,9 +162,14 @@ async function discardUnused(
   }
 }
 
-function buildReport(setup: PackOptions, capture: Capture, skeleton: Skeleton): Report {
+function buildReport(
+  setup: PackOptions,
+  capture: Capture,
+  skeleton: Skeleton,
+  repairs: readonly Loss[],
+): Report {
   const resources = reportedResources(capture, skeleton)
-  const losses = [...copiedLosses(setup.losses), ...skeleton.serialized.losses]
+  const losses = [...copiedLosses(setup.losses), ...skeleton.serialized.losses, ...repairs]
   const isComplete =
     losses.length === 0 && resources.every((resource) => resource.outcome === 'embedded')
   const report: Report = {
@@ -240,14 +215,23 @@ async function packThroughSpool(
   const capture = await readCapture(items, { spool, limits, abort })
   const skeleton = serializeTop(capture, limits, setup.randomHex)
   checkEmbeddedBytes(capture, skeleton, limits)
-  const { html, uses } = skeleton.serialized
-  const sites = checkTokens(html, skeleton.tokenPrefix, uses)
+  const { uses } = skeleton.serialized
+  const tokenPrefix = skeleton.tokenPrefix
   await discardUnused(capture, skeleton, spool, abort)
-  await verifySkeleton(setup.verify, skeleton.serialized, abort)
+  const settled = await settleNesting(
+    skeleton.serialized,
+    async (bytes, tree) => {
+      abort.check()
+      return abort.race(setup.verify(bytes, tree))
+    },
+    { checkSkeleton: (html) => void checkTokens(html, tokenPrefix, uses) },
+  )
+  if (!settled.ok) throw new PackmeinError('UNSAFE_OUTPUT', refusalMessage(settled.failure))
   abort.check()
+  const sites = checkTokens(settled.html, tokenPrefix, uses)
   const bytesOf = (handle: ResourceHandle) => capture.resources.get(handle)?.bytes ?? 0
-  await writeSkeleton({ sink: setup.sink, spool, bytesOf, abort }, html, sites)
-  return buildReport(setup, capture, skeleton)
+  await writeSkeleton({ sink: setup.sink, spool, bytesOf, abort }, settled.html, sites)
+  return buildReport(setup, capture, skeleton, repairLosses(settled.steps))
 }
 
 /**

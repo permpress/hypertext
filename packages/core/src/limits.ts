@@ -153,3 +153,6 @@ export function boundsViolation(item: CaptureItem): string | undefined {
       return unknownKind(item)
   }
 }
+
+/** The most repairs `settleNesting` makes in one call. E9's recipes took at most 9 on its catalogue and 30 on random trees; this is twice that, and untested beyond it. */
+export const DEFAULT_REPAIR_STEPS = 60

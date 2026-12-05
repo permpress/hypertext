@@ -1,0 +1,439 @@
+import { encodeUtf8 } from './bytes.ts'
+import { PackmeinError } from './errors.ts'
+import { DEFAULT_REPAIR_STEPS } from './limits.ts'
+import { createLossLog } from './losses.ts'
+import {
+  type Ancestors,
+  BUTTON_SCOPE_LIMITS,
+  CLOSES_P,
+  isOpenAbove,
+  NESTS_IN_ITSELF,
+  P_ELEMENTS,
+  TABLE_STRUCTURE,
+} from './nesting-rules.ts'
+import { type PathStep, parsePath } from './path.ts'
+import type { Loss } from './report.ts'
+import { shown } from './text.ts'
+import {
+  type TreeDocument,
+  type TreeElement,
+  type TreeNode,
+  type Verifier,
+  type VerifyResult,
+  writeTree,
+} from './tree.ts'
+
+export type RepairClass = 'p-closed-by-block' | 'table-part' | 'element-in-itself'
+export type RepairKind = 'split' | 'wrap' | 'retag'
+
+export interface RepairStep {
+  class: RepairClass
+  kind: RepairKind
+  /** `split` names the parent; `wrap` the node and the wrapper; `retag` the node and its new name. */
+  names: string[]
+  /** Where the verifier found the difference, in the grammar of `matchTrees`. */
+  path: string
+}
+
+type Failure = Extract<VerifyResult, { ok: false }>
+
+// Where a node stands, as the chain of elements from the top document down to its parent.
+
+type Slot = 'children' | 'content' | 'srcdoc'
+
+/** The node at `index` of `slot` of `element` is the next on the way down; a `srcdoc` hop leads to the frame's root. */
+interface Hop {
+  element: TreeElement
+  slot: Slot
+  index: number
+}
+
+function isNodeStep(step: PathStep | undefined): step is { name: string; index: number } {
+  return typeof step === 'object'
+}
+
+function isElement(node: TreeNode | undefined): node is TreeElement {
+  return typeof node === 'object' && node !== null && 'name' in node
+}
+
+function agrees(node: TreeNode | undefined, step: { name: string; index: number }, length: number) {
+  if (step.name === '#missing') return node === undefined && step.index >= length
+  if (typeof node === 'string') return step.name === '#text'
+  if (node !== undefined && 'comment' in node) return step.name === '#comment'
+  return isElement(node) && node.name === step.name
+}
+
+/** The hops down to the node a path names, the last one holding that node's own index; `null` if the path does not fit the tree. */
+function locate(doc: TreeDocument, path: string): Hop[] | null {
+  const steps = parsePath(path)
+  const [first, ...below] = steps ?? []
+  if (!isNodeStep(first) || first.name !== doc.root.name || first.index !== 0) return null
+  const hops: Hop[] = []
+  let element = doc.root
+  let slot: Slot = 'children'
+  let at = 0
+  while (at < below.length) {
+    const step = below[at]
+    at += 1
+    if (step === 'content') {
+      slot = 'content'
+    } else if (step === 'srcdoc') {
+      const frameRoot = element.srcdoc?.root
+      const rootStep = below[at]
+      if (!frameRoot || !isNodeStep(rootStep) || rootStep.name !== frameRoot.name) return null
+      hops.push({ element, slot: 'srcdoc', index: 0 })
+      element = frameRoot
+      slot = 'children'
+      at += 1
+    } else if (isNodeStep(step)) {
+      const list = slot === 'content' ? element.content : element.children
+      const node = list?.[step.index]
+      if (!list || !agrees(node, step, list.length)) return null
+      hops.push({ element, slot, index: step.index })
+      if (at === below.length) return hops
+      if (!isElement(node)) return null
+      element = node
+      slot = 'children'
+    } else {
+      return null
+    }
+  }
+  return null
+}
+
+function nodesOf(hop: Hop): TreeNode[] {
+  return (hop.slot === 'content' ? hop.element.content : hop.element.children) ?? []
+}
+
+function elementAt(hops: readonly Hop[]): TreeElement | undefined {
+  const hop = hops.at(-1)
+  const node = hop && nodesOf(hop)[hop.index]
+  return isElement(node) ? node : undefined
+}
+
+/** The elements above the node, outermost first, up to the root of its own document. */
+function ancestorsOf(hops: readonly Hop[]): TreeElement[] {
+  const ancestors: TreeElement[] = []
+  for (let at = hops.length - 1; at >= 0; at -= 1) {
+    ancestors.unshift((hops[at] as Hop).element)
+    if (hops[at - 1]?.slot === 'srcdoc') break
+  }
+  return ancestors
+}
+
+// The classes, found from the node at a path.
+
+interface Defect {
+  repairClass: RepairClass
+  /** The hops down to the defective node. */
+  hops: Hop[]
+  /** The recipes, in the order they are tried. */
+  kinds: RepairKind[]
+}
+
+function classOf(
+  node: TreeElement,
+  above: Ancestors,
+): Pick<Defect, 'repairClass' | 'kinds'> | null {
+  const parentName = above.at(-1)?.name
+  const isTablePart =
+    (node.name === 'tr' && parentName === 'table') ||
+    ((node.name === 'td' || node.name === 'th') &&
+      TABLE_STRUCTURE.has(parentName ?? '') &&
+      parentName !== 'tr')
+  if (isTablePart && above.some((ancestor) => ancestor.name === 'table')) {
+    return { repairClass: 'table-part', kinds: ['wrap'] }
+  }
+  if (CLOSES_P.has(node.name) && isOpenAbove(above, P_ELEMENTS, BUTTON_SCOPE_LIMITS)) {
+    return { repairClass: 'p-closed-by-block', kinds: ['split'] }
+  }
+  if (NESTS_IN_ITSELF.get(node.name)?.(above)) {
+    return { repairClass: 'element-in-itself', kinds: ['split', 'retag'] }
+  }
+  return null
+}
+
+/**
+ * The first defect at the node `hops` ends at or below it, in document order. A parser that moves
+ * a node can leave the difference at an element above the defect (`a>div>a` differs at the `div`).
+ */
+function firstDefect(hops: Hop[], above: TreeElement[]): Defect | null {
+  const node = elementAt(hops) as TreeElement
+  const found = classOf(node, above)
+  if (found) return { ...found, hops: [...hops] }
+  above.push(node)
+  for (let index = 0; index < node.children.length; index += 1) {
+    if (!isElement(node.children[index])) continue
+    hops.push({ element: node, slot: 'children', index })
+    const below = firstDefect(hops, above)
+    hops.pop()
+    if (below) return below
+  }
+  above.pop()
+  return null
+}
+
+/** The node of the path; for text the parser merged, the element after it; for `#missing`, the last child. */
+function startOf(hops: readonly Hop[]): Hop[] | null {
+  const hop = hops.at(-1) as Hop
+  const nodes = nodesOf(hop)
+  const node = nodes[hop.index]
+  const index =
+    typeof node === 'string' ? hop.index + 1 : node === undefined ? nodes.length - 1 : hop.index
+  const start = [...hops.slice(0, -1), { ...hop, index }]
+  return isElement(nodes[index]) ? start : null
+}
+
+function findDefect(doc: TreeDocument, path: string): Defect | null {
+  const hops = locate(doc, path)
+  if (!hops || hops.some((hop) => hop.slot === 'content')) return null
+  const start = startOf(hops)
+  return start && firstDefect(start, ancestorsOf(start))
+}
+
+/** Null when the difference is outside the three classes. Looks at the node at `path`, its parent and its next sibling. */
+export function classifyDifference(doc: TreeDocument, path: string): RepairClass | null {
+  return findDefect(doc, path)?.repairClass ?? null
+}
+
+// The recipes. Each returns a new tree and shares what it does not change with the old one.
+
+function withNodes(element: TreeElement, slot: Slot, nodes: TreeNode[]): TreeElement {
+  return slot === 'content' ? { ...element, content: nodes } : { ...element, children: nodes }
+}
+
+/** The `srcdoc` attribute holds the nested document as text, and a tree match compares it. */
+function withFrame(element: TreeElement, frame: TreeDocument): TreeElement {
+  const written = writeTree(frame)
+  const attributes = element.attributes.map(([name, value]): [string, string] => [
+    name,
+    name === 'srcdoc' ? written : value,
+  ])
+  return { ...element, attributes, srcdoc: frame }
+}
+
+/** Replaces the node of hop `depth` by `replacement`, and writes each frame above it again. */
+function replaceAt(
+  doc: TreeDocument,
+  hops: readonly Hop[],
+  depth: number,
+  replacement: TreeNode[],
+): TreeDocument {
+  const edit = (element: TreeElement, at: number): TreeElement => {
+    const hop = hops[at] as Hop
+    if (hop.slot === 'srcdoc') {
+      const frame = element.srcdoc as TreeDocument
+      return withFrame(element, { ...frame, root: edit(frame.root, at + 1) })
+    }
+    const nodes = nodesOf(hop)
+    if (at === depth) {
+      return withNodes(element, hop.slot, [
+        ...nodes.slice(0, hop.index),
+        ...replacement,
+        ...nodes.slice(hop.index + 1),
+      ])
+    }
+    const child = edit(nodes[hop.index] as TreeElement, at + 1)
+    return withNodes(element, hop.slot, nodes.with(hop.index, child))
+  }
+  return { ...doc, root: edit(doc.root, 0) }
+}
+
+/** Parents that cannot be cut in two and still be what they were: a copy would stand where the parser expects other elements. */
+const NOT_SPLIT: ReadonlySet<string> = new Set([
+  ...TABLE_STRUCTURE,
+  'caption',
+  'colgroup',
+  'td',
+  'th',
+  'select',
+  'optgroup',
+  'html',
+  'head',
+  'body',
+  'template',
+])
+
+function withoutId(attributes: TreeElement['attributes']): TreeElement['attributes'] {
+  return attributes.filter(([name]) => name !== 'id')
+}
+
+/** Closes the parent before the node and opens a copy after it. An empty half is left out, and only the first half keeps the `id`. */
+function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } | null {
+  const hop = hops.at(-1) as Hop
+  const parent = hop.element
+  const parentHop = hops.at(-2)
+  if (parentHop?.slot !== 'children' || NOT_SPLIT.has(parent.name)) return null
+  const nodes = nodesOf(hop)
+  const parts: TreeNode[] = []
+  const halves = [nodes.slice(0, hop.index), nodes.slice(hop.index + 1)]
+  const [before, after] = halves as [TreeNode[], TreeNode[]]
+  if (before.length > 0) parts.push({ ...parent, children: before })
+  parts.push(nodes[hop.index] as TreeNode)
+  if (after.length > 0) {
+    const attributes = before.length > 0 ? withoutId(parent.attributes) : parent.attributes
+    parts.push({ ...parent, attributes, children: after })
+  }
+  return { doc: replaceAt(doc, hops, hops.length - 2, parts), names: [parent.name] }
+}
+
+/** Puts the node in the element the parser expects around it. */
+function wrap(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } {
+  const node = elementAt(hops) as TreeElement
+  const wrapperName = node.name === 'tr' ? 'tbody' : 'tr'
+  const wrapper: TreeElement = {
+    namespace: 'html',
+    name: wrapperName,
+    attributes: [],
+    children: [node],
+  }
+  return { doc: replaceAt(doc, hops, hops.length - 1, [wrapper]), names: [node.name, wrapperName] }
+}
+
+/** Renames the node to `span`. A `span` may hold only a fragment link, so a kept `href` goes with the rename. */
+function retag(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } {
+  const node = elementAt(hops) as TreeElement
+  const attributes = node.attributes.filter(([name]) => name !== 'href')
+  return {
+    doc: replaceAt(doc, hops, hops.length - 1, [{ ...node, name: 'span', attributes }]),
+    names: [node.name, 'span'],
+  }
+}
+
+const RECIPES = { split, wrap, retag }
+
+/**
+ * `attempt` counts earlier tries at this path and picks among the recipes that apply; each try
+ * starts from the tree before the failed one.
+ */
+export function repairOnce(
+  doc: TreeDocument,
+  path: string,
+  attempt: number,
+): { doc: TreeDocument; step: RepairStep } | null {
+  const defect = findDefect(doc, path)
+  if (!defect) return null
+  let skipped = 0
+  for (const kind of defect.kinds) {
+    const repaired = RECIPES[kind](doc, defect)
+    if (!repaired) continue
+    if (skipped === attempt) {
+      const step = { class: defect.repairClass, kind, names: repaired.names, path }
+      return { doc: repaired.doc, step }
+    }
+    skipped += 1
+  }
+  return null
+}
+
+// The loop.
+
+export interface SettleOptions {
+  /** How many repairs one call may make, the ones it undoes included; `DEFAULT_REPAIR_STEPS` if absent. */
+  maxSteps?: number
+  /** Runs on every skeleton before it is verified, and throws `UNSAFE_OUTPUT` when the skeleton is not one to write. */
+  checkSkeleton: (html: string) => void
+}
+
+export type Settled =
+  | { ok: true; html: string; tree: TreeDocument; steps: RepairStep[] }
+  | { ok: false; failure: Failure; steps: RepairStep[] }
+
+function checkedMaxSteps(maxSteps: number | undefined): number {
+  if (maxSteps === undefined) return DEFAULT_REPAIR_STEPS
+  if (!Number.isSafeInteger(maxSteps) || maxSteps < 0) {
+    throw new PackmeinError('INVALID_INPUT', 'maxSteps must be a non-negative integer')
+  }
+  return maxSteps
+}
+
+/** What the verifier said about one skeleton. Anything but `ok: true` is a refusal, and a verifier that throws is refused too. */
+async function judge(
+  html: string,
+  tree: TreeDocument,
+  verify: Verifier,
+  options: SettleOptions,
+): Promise<{ ok: true } | Failure> {
+  options.checkSkeleton(html)
+  try {
+    const result = await verify(encodeUtf8(html), tree)
+    if (result.ok === true) return { ok: true }
+    const { reason, path, detail } = result
+    return { ok: false, reason, path, detail }
+  } catch (cause) {
+    if (cause instanceof PackmeinError && cause.code === 'ABORTED') throw cause
+    throw new PackmeinError('UNSAFE_OUTPUT', `the verifier failed: ${shown(cause)}`, { cause })
+  }
+}
+
+/** The repair made at the path of the failure now being judged, and what to try if it did not help. */
+interface LastRepair {
+  /** The tree before the repair. */
+  tree: TreeDocument
+  path: string
+  attempt: number
+}
+
+/**
+ * Verifies the skeleton and, while the parser read a difference that falls in one of the three
+ * classes, repairs the intended tree one node at a time, writes it again and verifies again. It
+ * releases only on an exact match (`ok: true`). A repair that leaves the same difference at the
+ * same path is undone and the class's next recipe is tried on the tree from before it. Every
+ * other failure, and the step cap, end the loop with the verifier's last failure.
+ */
+export async function settleNesting(
+  first: { html: string; tree: TreeDocument },
+  verify: Verifier,
+  options: SettleOptions,
+): Promise<Settled> {
+  const maxSteps = checkedMaxSteps(options.maxSteps)
+  const steps: RepairStep[] = []
+  let { html, tree } = first
+  let repairsMade = 0
+  let last: LastRepair | undefined
+  for (;;) {
+    const verdict = await judge(html, tree, verify, options)
+    if (verdict.ok) return { ok: true, html, tree, steps }
+    if (verdict.reason !== 'mismatch' || repairsMade >= maxSteps) {
+      return { ok: false, failure: verdict, steps }
+    }
+    const undone = last?.path === verdict.path ? last : undefined
+    const base = undone ? undone.tree : tree
+    const attempt = undone ? undone.attempt + 1 : 0
+    if (undone) steps.pop()
+    const repaired = repairOnce(base, verdict.path, attempt)
+    if (!repaired) return { ok: false, failure: verdict, steps }
+    steps.push(repaired.step)
+    repairsMade += 1
+    last = { tree: base, path: verdict.path, attempt }
+    tree = repaired.doc
+    html = writeTree(tree)
+  }
+}
+
+/** One `nesting-repaired` loss per frame that was repaired, in the order the frames first appear. */
+export function repairLosses(steps: readonly RepairStep[]): Loss[] {
+  const logs = new Map<string, ReturnType<typeof createLossLog>>()
+  for (const step of steps) {
+    const frame = frameOf(step.path)
+    const log = logs.get(frame) ?? createLossLog()
+    log.note('nesting-repaired', describe(step))
+    logs.set(frame, log)
+  }
+  return [...logs].map(([frame, log]) => ({
+    code: 'nesting-repaired',
+    detail: `${frame === '' ? 'top document' : `frame ${frame}`}: ${log.losses()[0]?.detail}`,
+  }))
+}
+
+/** The path of the iframe whose document the step is in; empty for the top document. */
+function frameOf(path: string): string {
+  const at = path.lastIndexOf('/srcdoc/')
+  return at === -1 ? '' : path.slice(0, at)
+}
+
+function describe({ kind, names }: RepairStep): string {
+  if (kind === 'split') return `split ${names[0]}`
+  if (kind === 'wrap') return `wrapped ${names[0]} in ${names[1]}`
+  return `retagged ${names[0]} to ${names[1]}`
+}

@@ -28,3 +28,14 @@ export function escapedAttributeLength(value: string): number {
   }
   return length
 }
+
+const MAX_SHOWN_LENGTH = 300
+
+/** A verifier or a caller may hand over a value that cannot become a string, such as an object with no prototype. */
+export function shown(value: unknown): string {
+  try {
+    return String(value).slice(0, MAX_SHOWN_LENGTH)
+  } catch {
+    return '(unprintable)'
+  }
+}
