@@ -1,5 +1,7 @@
 # Verifying a skeleton with tokens held up once hardened, and Chrome verified 500 MiB of whole output
 
+> Decided by the owner on 2026-12-05: see D20 in the [plan](../../plans/packmein-v1.md).
+
 As of December 2026. Experiment E8, run on 2026-12-04. Code is in `spikes/skeleton-verification/` on branch [`spike/e8-skeleton-verification`](https://github.com/permpress/packmein/tree/spike/e8-skeleton-verification/spikes/skeleton-verification) (commit `8887bc8`), which is never merged. Raw results were written outside the repository and are not committed.
 
 ## The verdict is "partly": the skeleton design needs four changes, and whole-bytes verification is possible with limits

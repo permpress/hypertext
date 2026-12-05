@@ -1,5 +1,7 @@
 # E8: Find out whether the packer can verify a skeleton, and whether whole bytes can be verified in Chrome
 
+> Decided: see D20 in the [plan](../../plans/packmein-v1.md).
+
 | Field | Value |
 |---|---|
 | ID | `E8` |
