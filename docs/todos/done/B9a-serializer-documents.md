@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `B9a` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.2, 5.6, 5.7 and 9.2 (row 9), decision D16 |
 | Depends on | B8 |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `feat/b9a-serializer-documents` |
 | PR title | `feat(core): serialize a frame of records and record the tree it must parse to` |
 | Size | M (planned 350 to 400 lines, tests included; shadow roots and frames are in B9b to stay under 400) |
-| PR | — |
+| PR | [#45](https://github.com/permpress/packmein/pull/45) |
 
 ## Goal
 
@@ -122,13 +122,13 @@ Losses: one `Loss` per code per frame, with `detail` listing the names and count
 
 ## Steps
 
-- [ ] Write `tree.ts` and `bytes.ts` (`encodeUtf8` by hand: core has no `TextEncoder`).
-- [ ] Write the lists of `rules.ts` as `ReadonlySet`s with a comment per set naming its E2 row.
-- [ ] Write `serializeFrame`: build the element tree from the operations, then write it and the `TreeDocument` in one walk, so the string and the tree cannot disagree.
-- [ ] Write `chooseTokenPrefix` and the token counter.
-- [ ] Write the tests. Expected output strings are literals in the test. A child frame whose root is not `html` is not a B9a concern (B9b).
-- [ ] Append the loss codes this todo creates (`element-dropped`, `attribute-dropped`, `reference-dropped`, `style-dropped`, `state-dropped`, `foreign-content-dropped`, `media-type-refused`, `invalid-nesting-dropped`, `resource-unreadable` already present) to `LOSS_CODES` in `report.ts`.
-- [ ] Re-export the names from `index.ts`; run `pnpm exec knip`.
+- [x] Write `tree.ts` and `bytes.ts` (`encodeUtf8` by hand: core has no `TextEncoder`).
+- [x] Write the lists of `rules.ts` as `ReadonlySet`s with a comment per set naming its E2 row.
+- [x] Write `serializeFrame`: build the element tree from the operations, then write it and the `TreeDocument` in one walk, so the string and the tree cannot disagree.
+- [x] Write `chooseTokenPrefix` and the token counter.
+- [x] Write the tests. Expected output strings are literals in the test. A child frame whose root is not `html` is not a B9a concern (B9b).
+- [x] Append the loss codes this todo creates (`element-dropped`, `attribute-dropped`, `reference-dropped`, `style-dropped`, `state-dropped`, `foreign-content-dropped`, `media-type-refused`, `invalid-nesting-dropped`, `resource-unreadable` already present) to `LOSS_CODES` in `report.ts`.
+- [x] Re-export the names from `index.ts`; run `pnpm exec knip`.
 
 ## Edge cases (must be covered)
 
@@ -198,10 +198,50 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-05)
+
+### What was built
+
+- `packages/core/src/tree.ts`, `bytes.ts`, `rules.ts`, `serialize.ts`, `losses.ts` and the re-exports in `index.ts`. `serializeFrame` builds the element tree from the operations and writes the string and the `TreeDocument` in one walk. `chooseTokenPrefix` draws `pm` plus 32 random hex characters (16 bytes from `crypto.getRandomValues`, or a supplied `randomHex`), again if any page string holds it.
+- Tests: 98 cases in `packages/core/test` (`serialize`, `serialize-input`, `serialize-random`, `rules`, `bytes`), among them every edge-case row, every member of each rules set in a loop, 2,000 seeded random operation lists checked on the tree, and the E8 forged-prefix case. A parse5 comparison of 3,000 random trees against the returned tree, run by the reviewers outside the repository, found no mismatch. No browser check was run, and none is required here.
+- `make check-code` (typecheck under `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, biome, knip, jscpd, core-reference check) passes. The diff is about 650 lines of source and 1,400 lines of tests, well over the 350 to 400 planned; no split was made because the todo names none.
+
+### Deviations from the todo
+
+- `serializeFrame` takes an optional fourth argument, `ignored` (the frame's stylesheet and state records), because the three-argument signature gave it no way to report `style-dropped` and `state-dropped` for records.
+- `chooseTokenPrefix(strings, randomHex)` takes `randomHex` as its second parameter, as in the todo's signature; the prose put it in `SerializeContext`. `createTokenCounter` is new, and `nextToken` returns only the 8-character counter, which `serializeFrame` appends to `tokenPrefix`. `SerializeContext` gained an optional `maxSkeletonLength`.
+- New `losses.ts` (the loss collector). `LOSS_CODES` gained the codes in the todo plus `quirks-mode-changed` (the todo proposes it).
+- `iframe`, `frame` and `frameset` are dropped with `element-dropped` until frames are written. Shadow operations and everything under them are dropped with `element-dropped` named `#shadow-root`.
+- Each resource slot takes one family of media types (images on `img src` and `video poster`, audio and video types on `video src`, `audio src` and `source src`), because E8 saw a `video/webm` label accepted on a poster.
+- Only the first child of `pre`, `textarea` and `listing` gets the extra newline; the todo's wording would add it to later text and break the match. `href` on an element other than `a` and `area` is dropped, because B9d's scan flags it. `srcdoc`, `lowsrc` and `dynsrc` are dropped from page elements. Other attributes of `html` and `head` are dropped with `attribute-dropped`.
+- Operations are checked and copied once (shape, integer ids, no getters), and the serializer refuses with `INVALID_INPUT`: input over `RECORD_LIMITS`, nesting over 512, a frame whose output passes 2^27 code units, a token prefix or counter that is not lowercase letters and digits, a repeated counter. `RECORD_LIMITS.attributesPerElement` (1,000, our own number) was added to `limits.ts`.
+
+### How each open question was treated
+
+- Limits per route and the "page too large" error code: left as proposed. Over-limit input is `INVALID_INPUT`; no new error code.
+- CSS: all dropped with `style-dropped`; no rewriting.
+- SVG and MathML: dropped with `foreign-content-dropped`; no plan row owns them.
+- Where the sha256 comes from: not touched; the serializer never reads it.
+- Changesets: none added. The published `@packmein/core` surface grows; the owner decides when it ships.
+- Link credentials, quirks mode and the `frame-src` policy: unchanged from the todo. Quirks pages are written as standards with `quirks-mode-changed`.
+
+### Reviews
+
+- First Opus review: three real bugs (a name from JSON that is not a string passed the lists and wrote `<script>`; nested shadow roots refused the capture; quadratic duplicate-attribute detection with no attribute limit), a srcdoc risk and test faults. All fixed with tests.
+- Readability review: ten findings, nine fixed; splitting `buildSource` and the `encodeUtf8` table were left. It also found a real bug (a duplicate resource attribute took a token), fixed with a test.
+- Second Opus review: a getter risk and a string-length crash, both fixed; weaker prefix checks, silent head/body reordering and shadow content without a kind were left, as the commits explain.
+
+### Still open
+
+- Shadow roots and frames (B9b), the packer (B9c), the verifier (B9d) and hostile cases (B9e, B9f); the nesting repair (B9g).
+- The serializer accepts any lowercase alphanumeric prefix; B9c must use `chooseTokenPrefix`.
+- A meta with `charset` drops its other attributes with no loss; `xmlns` on `html` adds an `attribute-dropped` loss.
+- `packages/harness` does not use the serializer yet; B10 proves the output in Chrome.
