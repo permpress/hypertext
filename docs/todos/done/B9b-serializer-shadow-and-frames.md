@@ -84,7 +84,7 @@ Every row passes. For a document with a shadow root and a frame, `tree` and `htm
 
 ## Tests
 
-`node:test` on Node and Bun, at least 15 cases. The browser proof that the nested output parses to these trees is in [B9d](../ready/B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md).
+`node:test` on Node and Bun, at least 15 cases. The browser proof that the nested output parses to these trees is in [B9d](B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md).
 
 ## Verification
 
@@ -104,7 +104,7 @@ The plan, section 9.2.
 - **Cross-origin frames.** Whether the child frame's records exist is the host's job. The unreadable-frame path is the only one tested here; real cross-origin frames come with the Chrome step and the frames todo of row 11.
 - **Amends B9a.** B9a's rule for `about:` addresses stands; this todo adds the one rewrite that writes them.
 - **Tokens inside nested `srcdoc` (E8).** Tokens at depth 3, 8 and 10 were replaced and loaded with the same tree as the verifier read, in three engines. Escaping the token again at each level changes nothing, because tokens are letters and digits. No change to this todo follows.
-- **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](../ready/B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
+- **Exactness of nested `srcdoc` parsing.** A browser parses `srcdoc` as a document with its own quirks mode. [B9d](B9d-browser-verifier.md) must parse each `srcdoc` string with the same parser settings; E2 compared 221 frames in one Chrome build only.
 - **Nesting repair and frames (D21).** The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). Each `srcdoc` frame is its own document, and [B9g](../ready/B9g-nesting-repair.md) repairs it through the one loop over the whole skeleton, following `srcdoc` steps in the path. Repair inside declarative shadow roots was not tested, so nesting inside one stays refused. This todo is unchanged: it writes nesting as recorded.
 
 ## Definition of done
@@ -124,7 +124,7 @@ The plan, section 9.2.
 - `serializeFrame` now writes shadow roots and frames. A host that a parser accepts (the listed built-in elements and valid custom element names) gets `<template shadowrootmode="open">` as its first child, whatever the page's mode was. A host that cannot take a root loses it, with `element-dropped`. An `iframe` with a readable `childFrame` becomes `<iframe ... sandbox="" srcdoc="...">` holding the child's own document, and the tree carries the child's `TreeDocument` in `srcdoc`. Fragment links in frames become `about:srcdoc#id`.
 - `DEFAULT_FRAME_DEPTH` (8) and `MAX_FRAME_DEPTH` (64) are exported from `limits.ts`. `SerializeContext` gained `frames` and `frameDepth`, and the new `FrameInput` type holds a frame's records.
 - Code moved to keep each module under 800 lines: `source.ts` (copying and checking operations, building the source tree) and `text.ts` (escaping). `rules.ts` gained `IFRAME_ATTRIBUTES`, `SHADOW_HOST_ELEMENTS` and `canHostShadowRoot`; `iframe` left `EMBEDDING_ELEMENTS`.
-- Tests: 45 new cases in `serialize-shadow.test.ts`, `serialize-frames.test.ts` and `rules.test.ts`, and the random test now generates shadow roots. The old B9a tests that expected shadow roots and iframes to be dropped were removed. No browser check ran; [B9d](../ready/B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md) prove that Chrome reads the nested output as these trees.
+- Tests: 45 new cases in `serialize-shadow.test.ts`, `serialize-frames.test.ts` and `rules.test.ts`, and the random test now generates shadow roots. The old B9a tests that expected shadow roots and iframes to be dropped were removed. No browser check ran; [B9d](B9d-browser-verifier.md) and [B9e](../ready/B9e-hostile-cases.md) prove that Chrome reads the nested output as these trees.
 
 ### Deviations from the todo
 

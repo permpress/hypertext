@@ -20,7 +20,7 @@ Make the first fixture pass end to end. The walker reads the live `text` fixture
 
 - Plan section 5.1: one synchronous copy of live state; hooks the host supplies; closed shadow roots resolved before the copy. Section 5.3: `snapshot(document, options)` in `@packmein/browser`, and the option table (what a page cannot do).
 - Plan section 6: the injected script is "esbuild bundle in a generated string module"; rolldown is the alternative.
-- [B8](B8-record-and-report-types.md), [B9c](B9c-spooling-packer.md), [B9d](B9d-browser-verifier.md): the types, the packer and the verifier. B9d created the private `@packmein/browser` package and `evaluateInChrome`.
+- [B8](B8-record-and-report-types.md), [B9c](B9c-spooling-packer.md), [B9d](../done/B9d-browser-verifier.md): the types, the packer and the verifier. B9d created the private `@packmein/browser` package and `evaluateInChrome`.
 - [E2 result](../../research/capture-engine/hostile-round-trip.md): "Read the DOM through saved prototype getters" (controls named like DOM properties made the first version drop a whole form); the serializer cannot see a closed shadow root from page script; page code that replaces built-in functions before the serializer runs was not tested there. [E10](../done/E10-clean-getters.md) tested it, and the owner decided from it (D22, below).
 - `packages/harness/fixtures/text/` (`page.html`, `saved.html`, `fixture.json`), `src/compare.ts`, `src/thresholds.ts`, `src/reference.ts`, `src/boxes.ts`, `src/pixels.ts`, `src/state.ts`, `src/resources.ts`, `src/cost.ts`: the measures. Nothing here changes them.
 

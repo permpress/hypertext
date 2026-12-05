@@ -22,7 +22,7 @@ Prove, in a real Chrome, that the packer releases nothing active and rejects wha
 - E2's code is on branch `spike/e2-hostile-round-trip` (commit `e3bd190`), file `spikes/hostile-round-trip/src/cases.js` (96 lines, cases built by script inside a live document, each marked `reject` or `neutralise`) and `run.mjs`. It is never merged and ours; read it for the case list and write the cases afresh as records.
 - [E4 result](../../research/capture-engine/large-page-memory.md), "Review found two ways to slip a live handler past the elided check": two inputs that B9c's placeholder scheme must survive.
 - `packages/harness/src/open-offline.ts` (`checkOffline`) and [B4c](../done/B4c-browser-scripts-secrets.md): the offline check with its scan, policy messages, sinkhole and script reports. This is the referee.
-- [B9c](B9c-spooling-packer.md), [B9d](B9d-browser-verifier.md): what is under test.
+- [B9c](B9c-spooling-packer.md), [B9d](../done/B9d-browser-verifier.md): what is under test.
 
 ## Scope
 
