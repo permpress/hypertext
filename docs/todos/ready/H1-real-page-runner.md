@@ -14,7 +14,7 @@
 | Size | L (about 600 changed lines with tests, the page list excluded; see the risks) |
 | PR | — |
 
-> **C8a result (2026-12-05), recommended, awaiting owner:** the live reference browser's proxy shape is confirmed by the [C8a result](../../research/capture-engine/egress-policy.md): Chrome sends every destination as a name, a single lookup with connect-to-the-checked-address cannot be rebound, and the block list must judge mapped, NAT64 and 6to4 forms. The research did not test the port allow-list or real public pages. Import the address table from C8b once it exists.
+> **C8a result (2026-12-05), recommended, awaiting owner:** the live reference browser's proxy shape is confirmed by the [C8a result](../../research/capture-engine/egress-policy.md): Chrome sends every destination as a name, a single lookup with connect-to-the-checked-address was not rebound in the spike's stub setup, and the block list must judge mapped, NAT64 and 6to4 forms. The research did not test the port allow-list or real public pages. Import the address table from C8b once it exists.
 
 ## Goal
 
