@@ -2,7 +2,7 @@
 // table (docs/research/capture-engine/hostile-round-trip.md) it comes from; a list marked "ours"
 // goes beyond E2.
 
-/** E2: "Drop script, noscript, noembed, noframes". */
+/** E2: "Drop script, noscript, noembed, noframes". Policy drops: the file runs no script, so a fallback for one is not shown. */
 export const SCRIPTING_ELEMENTS: ReadonlySet<string> = new Set([
   'script',
   'noscript',
@@ -10,17 +10,10 @@ export const SCRIPTING_ELEMENTS: ReadonlySet<string> = new Set([
   'noframes',
 ])
 
-/** E2: "Drop link, base, refresh meta, animation elements". The `meta` case is judged by its attributes. */
-export const HEAD_HAZARD_ELEMENTS: ReadonlySet<string> = new Set([
-  'link',
-  'base',
-  'animate',
-  'animatemotion',
-  'animatetransform',
-  'set',
-])
+/** E2: "Drop link, base, refresh meta"; policy drops, like `SCRIPTING_ELEMENTS`. The `meta` case is judged by its attributes. */
+export const HEAD_HAZARD_ELEMENTS: ReadonlySet<string> = new Set(['link', 'base'])
 
-/** Ours: elements that load or embed, or that hold content the serializer does not write. An `iframe` is written by the frame step, not dropped here. */
+/** Ours: elements that load or embed, or that hold content the serializer does not write. These drop content, not policy. An `iframe` is written by the frame step, not dropped here. */
 export const EMBEDDING_ELEMENTS: ReadonlySet<string> = new Set([
   'object',
   'embed',
@@ -38,10 +31,27 @@ export const FOREIGN_LOOKALIKE_ELEMENTS: ReadonlySet<string> = new Set([
   'image',
   'mglyph',
   'malignmark',
+  // E2 drops animation elements. Real SVG ones are foreign content; in the HTML namespace these are
+  // unknown elements whose text a browser shows, so dropping them loses content.
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
 ])
 
 /** E2: "turn plaintext and xmp into pre". */
 export const RENAMED_TO_PRE: ReadonlySet<string> = new Set(['plaintext', 'xmp'])
+
+/** The `iframe` attributes that only set what a frame may do or load. The frame step writes its own `sandbox`, and the rest would loosen it. Dropping them is policy. */
+export const IFRAME_POLICY_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'sandbox',
+  'allow',
+  'allowfullscreen',
+  'csp',
+  'credentialless',
+  'referrerpolicy',
+  'loading',
+])
 
 /** Plan 5.7 and the todo: an `iframe` keeps these attributes and no others; its content comes from `srcdoc`. */
 export const IFRAME_ATTRIBUTES: ReadonlySet<string> = new Set([
@@ -121,7 +131,7 @@ export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
   'wbr',
 ])
 
-/** E2: "Loaded resources only as data:, a fragment or about:srcdoc#id". A string value on these is dropped. */
+/** E2: "Loaded resources only as data:, a fragment or about:srcdoc#id". A string value on these is dropped. The serializer reports `ping` and `srcdoc` as policy drops first; the verifier's scan still treats them as addresses. */
 export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
   'src',
   'poster',
@@ -143,8 +153,26 @@ export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
   'srcdoc',
 ])
 
-/** E2: "Strip shadowrootmode and related attributes", and event handlers (any name starting with `on`); `attributionsrc` is flagged by the harness scan. */
-export const DROPPED_ATTRIBUTE_PREFIXES: readonly string[] = ['on', 'shadowroot', 'attributionsrc']
+/**
+ * Name prefixes that policy removes: event handlers (`on`), E2's "shadowrootmode and related
+ * attributes", and `attributionsrc`.
+ */
+const POLICY_ATTRIBUTE_PREFIXES: readonly string[] = ['on', 'shadowroot', 'attributionsrc']
+
+/**
+ * Attributes that policy removes by name, whatever they hold: `ping` and a page's own `srcdoc`
+ * (E2: only the frame step may write one). The prefixes of `POLICY_ATTRIBUTE_PREFIXES` go too.
+ */
+const POLICY_ATTRIBUTES: ReadonlySet<string> = new Set(['ping', 'srcdoc'])
+
+/** True for an attribute that policy removes: a handler, a shadow-root declaration, an attribution address, `ping` or `srcdoc`. */
+export function isPolicyAttribute(name: string): boolean {
+  const lowerName = name.toLowerCase()
+  return (
+    POLICY_ATTRIBUTES.has(lowerName) ||
+    POLICY_ATTRIBUTE_PREFIXES.some((prefix) => lowerName.startsWith(prefix))
+  )
+}
 
 /** E2: "list allowed link schemes". */
 const LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'tel'])
