@@ -242,7 +242,10 @@ async function withTimeLimit<T>(timeLimitMs: number, work: Promise<T>): Promise<
  * Runs `work`, then `cleanUp` whether or not the work succeeded. When both fail, the error thrown
  * names the failure of the work first and holds both.
  */
-async function withCleanUp<T>(work: () => Promise<T>, cleanUp: () => Promise<void>): Promise<T> {
+export async function withCleanUp<T>(
+  work: () => Promise<T>,
+  cleanUp: () => Promise<void>,
+): Promise<T> {
   let result: T
   try {
     result = await work()

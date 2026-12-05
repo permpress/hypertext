@@ -204,10 +204,22 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/browser:
+    dependencies:
+      '@packmein/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/core: {}
 
   packages/harness:
     dependencies:
+      '@packmein/browser':
+        specifier: workspace:*
+        version: link:../browser
+      '@packmein/core':
+        specifier: workspace:*
+        version: link:../core
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1

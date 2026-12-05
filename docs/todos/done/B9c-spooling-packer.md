@@ -40,7 +40,7 @@ Turn a stream of `CaptureItem`s into output bytes and a `Report`, holding resour
 
 **In scope:** stream order and bounds checks, the spool and sink interfaces and an in-memory spool, chunk-wise base64, token replacement, limits on resource bytes and node count, the `Report`.
 
-**Out of scope:** any verifier ([B9d](B9d-browser-verifier.md)); fetching resources (hooks come later, row 11); a spool on disk or in object storage (Chrome and Workers steps); hashing.
+**Out of scope:** any verifier ([B9d](../done/B9d-browser-verifier.md)); fetching resources (hooks come later, row 11); a spool on disk or in object storage (Chrome and Workers steps); hashing.
 
 ## Target files
 

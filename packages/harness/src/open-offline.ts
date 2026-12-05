@@ -27,7 +27,7 @@ import {
 import { startSinkhole } from './sinkhole.ts'
 
 // A first start of Chrome on a busy machine has taken 17 seconds.
-const TIME_LIMIT_MS = 60_000
+export const TIME_LIMIT_MS = 60_000
 // Requests for these load nothing from outside the file.
 const EMBEDDED = /^(data|about):/
 
@@ -274,7 +274,7 @@ function treeReadings({ snapshot, frames }: SnapshotTree): Reading[] {
 }
 
 /** Why the page of this session can no longer be watched, if the event says so. */
-function pageFailure(
+export function pageFailure(
   { method, params, sessionId }: DevToolsEvent,
   pageSessionId: string,
 ): string | undefined {
@@ -426,6 +426,18 @@ async function captureFrameTree(
   return { snapshot, frames }
 }
 
+/** Opens an empty page in the browser and attaches to it; the answer is the session that commands for the page name. */
+export async function attachNewPage(devTools: DevTools): Promise<string> {
+  const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
+    url: 'about:blank',
+  })
+  const { sessionId } = await devTools.send<{ sessionId: string }>('Target.attachToTarget', {
+    targetId,
+    flatten: true,
+  })
+  return sessionId
+}
+
 /**
  * Opens `url` in a new page of the browser and reports what the page does. `countConnections` only
  * helps to tell when the page has fallen quiet, so its count must never fall; reporting the
@@ -437,13 +449,7 @@ export async function watchPage(
   countConnections: () => number,
   { readResources = false, readPixels = false }: ReadOptions = {},
 ): Promise<PageReport> {
-  const { targetId } = await devTools.send<{ targetId: string }>('Target.createTarget', {
-    url: 'about:blank',
-  })
-  const { sessionId } = await devTools.send<{ sessionId: string }>('Target.attachToTarget', {
-    targetId,
-    flatten: true,
-  })
+  const sessionId = await attachNewPage(devTools)
   const pageLost = new AbortController()
   const watchingFailed = AbortSignal.any([devTools.closed, pageLost.signal])
   const events: DevToolsEvent[] = []
