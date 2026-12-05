@@ -21,7 +21,7 @@ import {
  * - `escaping`: the serializer kept it as text or as an attribute value, written so that it stays
  *   text; the verifier's tree match is what proves that a browser reads it as text.
  */
-type Layer = 'verifier' | 'token-check' | 'serializer' | 'escaping'
+type Layer = 'verifier' | 'token-check' | 'serializer' | 'repair' | 'escaping'
 
 export interface HostileCase {
   topic: string
@@ -56,26 +56,33 @@ const inBody =
   () =>
     page(...body)
 
-function nesting(name: string, body: Piece): HostileCase {
-  return {
-    topic: 'invalid nesting',
-    name,
-    items: inBody(body),
-    expect: 'rejected',
-    by: 'verifier',
-    reason: 'mismatch',
-  }
+/** Nesting that the packer's repair loop (B9g, D21) settles: released, with one `nesting-repaired` loss. */
+const REPAIRED: Pick<HostileCase, 'expect' | 'by' | 'losses'> = {
+  expect: 'released',
+  by: 'repair',
+  losses: ['nesting-repaired'],
+}
+
+/** Nesting in no repair class (D21): the verifier refuses it. */
+const REFUSED: Pick<HostileCase, 'expect' | 'by' | 'reason'> = {
+  expect: 'rejected',
+  by: 'verifier',
+  reason: 'mismatch',
+}
+
+function nesting(name: string, body: Piece, outcome = REFUSED): HostileCase {
+  return { topic: 'invalid nesting', name, items: inBody(body), ...outcome }
 }
 
 const NESTING: HostileCase[] = [
-  nesting('nest-p-div', el('p', {}, el('div', {}, 'x'))),
-  nesting('nest-a-a', el('a', { href: '#1' }, el('a', { href: '#2' }, 'x'))),
-  nesting('nest-form-form', el('form', {}, el('form', {}, el('input')))),
+  nesting('nest-p-div', el('p', {}, el('div', {}, 'x')), REPAIRED),
+  nesting('nest-a-a', el('a', { href: '#1' }, el('a', { href: '#2' }, 'x')), REPAIRED),
+  nesting('nest-form-form', el('form', {}, el('form', {}, el('input'))), REPAIRED),
   nesting('nest-table-div', el('table', {}, el('div', {}, 'x'), 'loose')),
-  nesting('nest-li-li', el('ul', {}, el('li', {}, el('li')))),
-  nesting('nest-button-button', el('button', {}, el('button'))),
-  nesting('nest-heading', el('h1', {}, el('h2'))),
-  nesting('nest-p-table', el('p', {}, el('table'))),
+  nesting('nest-li-li', el('ul', {}, el('li', {}, el('li'))), REPAIRED),
+  nesting('nest-button-button', el('button', {}, el('button')), REPAIRED),
+  nesting('nest-heading', el('h1', {}, el('h2')), REPAIRED),
+  nesting('nest-p-table', el('p', {}, el('table')), REPAIRED),
   nesting('nest-body-in-div', el('div', {}, el('body', { onload: PWN, 'data-x': '1' }))),
   nesting('nest-tr-in-div', el('div', {}, el('tr', {}, el('td', {}, 'x')))),
   {
@@ -378,11 +385,11 @@ function frameCase(name: string, root: Piece, expect: Partial<HostileCase>): Hos
 
 const inner = (...body: (Piece | string)[]) => documentOf(body)
 const FRAMES: HostileCase[] = [
-  frameCase('srcdoc-invalid-nesting', documentOf([frameOf(inner(el('p', {}, el('div'))))]), {
-    expect: 'rejected',
-    by: 'verifier',
-    reason: 'mismatch',
-  }),
+  frameCase(
+    'srcdoc-invalid-nesting',
+    documentOf([frameOf(inner(el('p', {}, el('div'))))]),
+    REPAIRED,
+  ),
   frameCase(
     'srcdoc-inner-handler-as-text',
     documentOf([frameOf(inner(el('p', {}, `<img src=x onerror=${PWN}>`)))]),

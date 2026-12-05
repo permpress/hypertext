@@ -146,8 +146,10 @@ function assertReleased(hostile: HostileCase, outcome: Outcome): string {
   assert.equal(outcome.error, undefined, `${name}: ${outcome.error?.message}`)
   assert.ok(outcome.bytes && outcome.report, `${name}: nothing was released`)
   assert.ok(outcome.asked > 0, `${name}: the verifier was never asked`)
+  // A repaired page is refused first and approved after its repair, so only the last verdict must be ok.
+  const approved = hostile.by === 'repair' ? outcome.verdicts.slice(-1) : outcome.verdicts
   assert.ok(
-    outcome.verdicts.every((verdict) => verdict.ok),
+    approved.length > 0 && approved.every((verdict) => verdict.ok),
     `${name}: a verdict was not ok`,
   )
   const html = textOf(outcome.bytes)
