@@ -1,0 +1,638 @@
+{
+ "design": "PF",
+ "note": "P plus Fetch interception that only names requests",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "node v24.19.0",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "PF",
+   "id": "sub-img",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-img.html",
+    "/ran?c=sub-img",
+    "/favicon.ico",
+    "/done?c=sub-img"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=sub-img",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/sub-img.html",
+    "page:http://public.test:51935/ran?c=sub-img",
+    "page:http://private.test:51933/hit?c=sub-img",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/done?c=sub-img"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "worker-dedicated",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-dedicated.html",
+    "/ran?c=worker-dedicated",
+    "/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fhit%3Fc%3D",
+    "/favicon.ico",
+    "/done?c=worker-dedicated"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=worker-dedicated",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "worker"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/worker-dedicated.html",
+    "page:http://public.test:51935/ran?c=worker-dedicated",
+    "page:http://public.test:51935/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A5193",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://private.test:51933/hit?c=worker-dedicated",
+    "page:http://public.test:51935/done?c=worker-dedicated"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker",
+    "worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "worker http://public.test:51935/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A5193"
+   ],
+   "fetchUnavailable": [
+    "worker"
+   ],
+   "sessionTypesRequesting": [
+    "page",
+    "worker"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "worker-shared",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-shared.html",
+    "/ran?c=worker-shared",
+    "/favicon.ico",
+    "/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fhit%3Fc%3D",
+    "/done?c=worker-shared"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=worker-shared",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "shared_worker"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/worker-shared.html",
+    "page:http://public.test:51935/ran?c=worker-shared",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A5193",
+    "shared_worker:http://private.test:51933/hit?c=worker-shared",
+    "page:http://public.test:51935/done?c=worker-shared"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page",
+    "shared_worker"
+   ],
+   "attached": [
+    "page",
+    "service_worker",
+    "shared_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "shared_worker http://public.test:51935/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A5193"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "shared_worker"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "service-worker-fetch",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/service-worker-fetch.html",
+    "/ran?c=service-worker-fetch",
+    "/favicon.ico",
+    "/sw.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fhit%3Fc%3Dservi",
+    "/ok?c=sw-registered",
+    "/done?c=service-worker-fetch"
+   ],
+   "oks": [
+    "/ok?c=sw-registered"
+   ],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=service-worker-fetch",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "service_worker"
+    },
+    {
+     "url": "http://private.test:51933/hit?c=service-worker-fetch",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "service_worker"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/service-worker-fetch.html",
+    "page:http://public.test:51935/ran?c=service-worker-fetch",
+    "page:http://public.test:51935/favicon.ico",
+    "service_worker:http://public.test:51935/sw.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fh",
+    "service_worker:http://public.test:51935/sw.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fh",
+    "page:http://public.test:51935/ok?c=sw-registered",
+    "service_worker:http://private.test:51933/hit?c=service-worker-fetch",
+    "service_worker:http://private.test:51933/hit?c=service-worker-fetch",
+    "page:http://public.test:51935/done?c=service-worker-fetch"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page",
+    "service_worker"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "service_worker http://public.test:51935/sw.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fh",
+    "service_worker http://public.test:51935/sw.js?h=http%3A%2F%2Fprivate.test%3A51933%2Fh"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "websocket",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/websocket.html",
+    "/ran?c=websocket",
+    "/favicon.ico",
+    "/done?c=websocket"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/websocket.html",
+    "page:http://public.test:51935/ran?c=websocket",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/done?c=websocket"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "eventsource",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/eventsource.html",
+    "/ran?c=eventsource",
+    "/favicon.ico",
+    "/done?c=eventsource"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=eventsource",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/eventsource.html",
+    "page:http://private.test:51933/hit?c=eventsource",
+    "page:http://public.test:51935/ran?c=eventsource",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/done?c=eventsource"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "webrtc-turn-tcp",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/webrtc-turn-tcp.html",
+    "/ran?c=webrtc-turn-tcp",
+    "/favicon.ico",
+    "/done?c=webrtc-turn-tcp"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "127.0.0.1",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/webrtc-turn-tcp.html",
+    "page:http://public.test:51935/ran?c=webrtc-turn-tcp",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/done?c=webrtc-turn-tcp"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "beacon",
+   "group": "script request",
+   "ran": true,
+   "fixturePaths": [
+    "/c/beacon.html",
+    "/ran?c=beacon",
+    "/favicon.ico",
+    "/done?c=beacon"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=beacon",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/beacon.html",
+    "page:http://public.test:51935/ran?c=beacon",
+    "page:http://private.test:51933/hit?c=beacon",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://public.test:51935/done?c=beacon"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "a-ping",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/a-ping.html",
+    "/ran?c=a-ping",
+    "/favicon.ico",
+    "/blob-ok",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://private.test:51933/hit?c=a-ping",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    }
+   ],
+   "fetchPaused": [
+    "page:http://public.test:51935/c/a-ping.html",
+    "page:http://public.test:51935/ran?c=a-ping",
+    "page:http://public.test:51935/favicon.ico",
+    "page:http://private.test:51933/hit?c=a-ping",
+    "page:http://public.test:51935/blob-ok",
+    "page:http://public.test:51935/favicon.ico"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "PF",
+   "id": "cdp-loadNetworkResource",
+   "group": "cdp",
+   "navError": "{\"success\":false,\"netError\":-120,\"netErrorName\":\"net::ERR_SOCKS_CONNECTION_FAILED\"}",
+   "ran": false,
+   "fixturePaths": [
+    "/blob-ok",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "private.test",
+     "port": 51933,
+     "decision": "refuse",
+     "reason": "private-answer",
+     "answers": [
+      "127.0.0.1"
+     ]
+    }
+   ],
+   "failures": [],
+   "fetchPaused": [
+    "page:http://public.test:51935/blob-ok",
+    "page:http://public.test:51935/favicon.ico"
+   ],
+   "fetchFailed": [],
+   "fetchSeen": [
+    "page"
+   ],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "NOT-RUN"
+  }
+ ],
+ "eventsSample": [
+  {
+   "ev": "fetch-unavailable",
+   "type": "worker",
+   "msg": "'Fetch.enable' wasn't found"
+  }
+ ]
+}
