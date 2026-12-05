@@ -1,0 +1,39 @@
+/** `embedded` is a `loaded` resource written into the file; the others match `ResourceRecord.status`. */
+export type ResourceOutcome = 'embedded' | 'failed' | 'blocked' | 'oversized'
+
+export interface ReportResource {
+  url: string
+  outcome: ResourceOutcome
+  /** Size of the raw resource. */
+  bytes?: number
+  /** Hex SHA-256 digest of the raw resource. */
+  sha256?: string
+  /** The route or hook that fetched the bytes. */
+  via?: string
+}
+
+export interface Loss {
+  code: string
+  detail: string
+}
+
+/** A timeout with a usable page gives `status: 'partial'`. */
+export interface Report {
+  status: 'complete' | 'partial'
+  /** Which route captured the page; free-form. */
+  route: string
+  /** Why the capture stopped; free-form. */
+  stopReason: string
+  url?: string
+  finalUrl?: string
+  capturedAt: string
+  version: string
+  resources: ReportResource[]
+  losses: Loss[]
+}
+
+/**
+ * The loss codes that fixtures already use. A todo that creates a loss code appends it here;
+ * `Loss.code` stays `string`.
+ */
+export const LOSS_CODES = ['frame-unreadable', 'resource-unreadable'] as const
