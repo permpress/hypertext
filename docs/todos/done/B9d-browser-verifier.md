@@ -172,10 +172,10 @@ make ci
 
 - Core: `matchTrees` in `packages/core/src/match.ts`. It scans the parsed tree for a closed shadow root, then for violations, then compares it with the intended tree in document order, `srcdoc` frames and `template` content included. A failure carries a `path` in the grammar of the last risk above. It throws on a parsed tree of the wrong shape, and a throw is a refusal.
 - Package `@packmein/browser`, private, version 0.0.3 like core, depending on `@packmein/core` only. It holds `parseTree` (one self-contained function, so `parseTree.toString()` runs in Chrome), `decodeUtf8Strict`, `verifyWith(parse)` and `verifyBytes`. Its `dist/` declarations name no DOM type, so the harness's `skipLibCheck` setting is not what lets them compile.
-- Harness: `src/in-chrome.ts` with `openChromeSession`, `evaluateInChrome` and `chromeVerify`. `watchPage` now calls a new `attachNewPage`; `TIME_LIMIT_MS`, `pageFailure` and `withCleanUp` are exported. Tests: `test/verify-browser.test.ts` (33 cases) and its page builder `test/verify-pages.ts`.
+- Harness: `src/in-chrome.ts` with `openChromeSession`, `evaluateInChrome` and `chromeVerify`. `watchPage` now calls a new `attachNewPage`; `TIME_LIMIT_MS`, `pageFailure` and `withCleanUp` are exported. Tests: `test/verify-browser.test.ts` (32 cases) and its page builder `test/verify-pages.ts`.
 - Root `check-code` builds before it typechecks. `docs/agents/layout.md` and `commands.md` say so.
 - No changeset: the new package is private, and D23 holds for core's new export.
-- The Chrome run used 158.0.8127.108 (installed Google Chrome, sealed and sinkholed). Every row of the edge-case table has a test: 97 hand-built cases in core, 14 in the browser package, and 33 in Chrome.
+- The Chrome run used 158.0.8127.108 (installed Google Chrome, sealed and sinkholed). Every row of the edge-case table has a test: 97 hand-built cases in core, 14 in the browser package, and 32 in Chrome.
 
 ### Clean-clone check
 
