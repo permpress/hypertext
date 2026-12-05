@@ -10,7 +10,7 @@
 | Branch | `docs/c8a-egress-policy` |
 | PR title | `docs(research): record the egress policy experiment` |
 | Size | M (a results page of about 200 lines; the throwaway code stays on `spike/c8a-egress-policy` and is never merged) |
-| PR | PRNUM |
+| PR | [#59](https://github.com/permpress/packmein/pull/59) |
 
 ## Goal
 
@@ -125,5 +125,6 @@ The results page, the research README, the fact-check log for any external claim
 - **Deviations:** the todo expected `chrome://` and `file:` navigation to fail; it succeeded in all designs (not an address-policy matter). Node 26 is not installed, so Node 24.19.0, 25.2.1 and Bun 1.4.4 ran. The three hint cases sent nothing even in the control, so they show nothing. No fact-check rows were added: claims were measured, not read from sources. Two outside statements are marked unverified on the page: the macOS listen backlog and `--proxy-server` overriding `HTTPS_PROXY`.
 - **Not tested:** the public internet, real DNS and rebinding against real resolvers, TLS through the proxy, Linux, other Chrome versions, a container or VM, attach races for workers in design F, packet-level proof that Chrome makes no DNS query of its own, hints in a Chrome without `--disable-background-networking`.
 - **Found on the way:** a `Fetch` or `Network` command sent to a worker that waits for a debugger blocks while two sessions are attached, so a first run showed the service worker as blocked in the control. The first runs also lacked `<body>`, which hid frame cases. Both are fixed in the spike.
-- **Reviews:** `/write-readable-code` not run, as no code reached `main`. See the pull request for the two Opus review rounds and `/writing-review`.
+- **make ci:** not run locally: the shared queue was blocked and the change is docs only. `make check-docs` passed locally, and GitHub's gate, docs, changes and actions-lock checks passed (the code job is skipped for docs-only changes). Bun was not run by CI for this PR.
+- **Reviews:** `/write-readable-code` not run, as no code reached `main`. Two Opus review rounds ran on the page against the raw results; `/writing-review` was a self-review, not independent.
 - **Still open:** the owner's decisions listed in the results page; the C8b to C8d builds.
