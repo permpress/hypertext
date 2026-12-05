@@ -1,0 +1,117 @@
+# C2a: Create `@packmein/node` and start a Chrome of our own over pipes
+
+> **Owner decision first.** `scripts/check-package-direction.mjs` lets `@packmein/node` import only `@packmein/cdp`. These todos assume the proposal in [C1a](C1a-cdp-client.md): `cdp` re-exports the core names that `node` and `cli` need. If the owner prefers a core line in the `node` row of plan section 6, change this todo before claiming it.
+
+| Field | Value |
+|---|---|
+| ID | `C2a` |
+| Status | `ready` |
+| Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.3, 5.4, 6 and 9.4 (row C2a) |
+| Depends on | C1a |
+| ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
+| Branch | `feat/c2a-node-launch-chrome` |
+| PR title | `feat(node): find and start Chrome over pipes` |
+| Size | M (planned 300 lines with tests) |
+| PR | — |
+
+## Goal
+
+Create the private package `@packmein/node` and give it its first job. It finds an installed Chromium browser, checks its version, and starts it headless in a new temporary profile. It hands back a `CdpConnection` over the browser's pipes. When the capture ends, it ends the browser with every helper process and the profile. A missing or unusable browser is `NO_BROWSER`. The package stays private until the owner says otherwise.
+
+## Context
+
+- Plan section 5.1 ("Find or connect to Chrome"), 5.3 ("Chrome since version 136 will not be driven on a user's default profile, so `profile` means a dedicated one") and 5.4 (`NO_BROWSER`).
+- `packages/harness/src/chrome.ts`: `launch`, `stop`, `killGroup` and `connect`. It already starts Chrome in a process group of its own, over file descriptors 3 and 4, with an empty environment, and kills the whole group. It is test code with a sealed proxy. This todo writes the product launcher by the same rules and does not import it. [`docs/agents/commands.md`](../../agents/commands.md): the harness's `chrome.test.ts` starts Chrome on Bun too, so pipes with extra descriptors work on Bun 1.4.
+- [E3](../../research/capture-engine/byte-retrieval.md): the runs used Chrome 158 and a fresh temporary profile per launch. Not tested there: Linux, Windows, other versions.
+- [H1](H1-real-page-runner.md): "a first start of Chrome has taken 17 s" (as of December 2026). The launch limit must allow for that.
+
+## Scope
+
+**In scope:** `findChrome({ browser? })`, `chromeVersion(path)`, the version floor, `launchChrome(options)` returning `{ connection, version, close }`, `pipeConnection(child)` implementing `CdpConnection`, a fresh profile per launch, cleanup, `NO_BROWSER` errors, tests on Node and Bun.
+
+**Out of scope:** a supplied endpoint (C2b); proxy and egress flags (C8d adds them to this launcher); cookie preferences (C7a); a persistent profile (C7b); capture itself (C9b).
+
+## Target files
+
+| File | Change |
+|---|---|
+| `packages/node/package.json`, `tsconfig.json`, `tsconfig.test.json`, `README.md` | (new) private package; dependency `@packmein/cdp` as `workspace:*` (the package direction check requires it) |
+| `packages/node/src/find.ts` | (new) `findChrome`, the path lists |
+| `packages/node/src/version.ts` | (new) `chromeVersion`, `MIN_CHROME_MAJOR` |
+| `packages/node/src/launch.ts` | (new) `launchChrome`, the switches, the environment, the preference file |
+| `packages/node/src/pipe.ts` | (new) `pipeConnection`: NUL framing over descriptors 3 and 4 |
+| `packages/node/src/index.ts` | exports |
+| `packages/node/test/*.test.ts` | (new) unit tests with a fake executable; `packages/harness/test/node-launch.test.ts` for real Chrome |
+| `packages/harness/package.json` | `@packmein/node` as a dependency |
+| `docs/agents/layout.md`, `docs/agents/commands.md`, `knip.json` if needed | package row and notes |
+
+## Steps
+
+- [ ] Create the package from `packages/browser`'s shape. Add `@packmein/cdp` as `workspace:*`.
+- [ ] `findChrome`: use `options.browser` if given (it must exist and be executable, else `NO_BROWSER` naming the path). Otherwise search, in order: macOS `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` and `/Applications/Chromium.app/Contents/MacOS/Chromium`; Linux `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` on `PATH` and under `/usr/bin`, `/snap/bin`. Windows is not supported until a test runs there; say so in the error. The error lists every place it looked. No download, ever.
+- [ ] `chromeVersion(path)`: run `<path> --version` with the minimal environment and a 10 s limit; parse `<name> <major>.<minor>.<build>.<patch>`. Anything else is `NO_BROWSER` ("not a Chromium browser"). Only Chromium browsers are supported (plan section 6); Edge and Brave work only if they answer to the same protocol and are untested.
+- [ ] `MIN_CHROME_MAJOR`: a constant with its reason in a comment. Proposal: 136, the version from which Chrome ignores the debugging switches on a default profile, so older versions are out of what the plan describes; raise it when C3, C6a and C6b find a method that needs a newer one. The CI Chrome is the one version with evidence. Not decided (see the risks).
+- [ ] `launchChrome`: make a profile folder with `mkdtemp` under the caller's `TMPDIR` (a test asserts `--user-data-dir` lies under it, because H1 kills leftover processes by that folder); write `Default/Preferences` with the preferences the harness uses to stop Chrome's own background traffic (spell check, Safe Browsing, WebRTC leak); spawn with `detached: true`, `stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']`, and an environment of `PATH`, `HOME` and `TMPDIR` set to the profile, and `LANG`. Switches: `--headless=new`, `--remote-debugging-pipe`, `--user-data-dir`, `--no-first-run`, `--no-default-browser-check`, `--disable-extensions`, `--disable-background-networking`, `--disable-component-update`, `--disable-breakpad`, `--disable-quic`, `--use-mock-keychain`, `--password-store=basic`, `about:blank`. Copy the harness's own-traffic list as well, each with its reason: the features `AimEnabled`, `AutofillServerCommunication`, `NetworkTimeServiceQuerying`, `OptimizationHints` and `PreconnectToSearch`, and `--gaia-url=http://127.0.0.1:9`. Without them Chrome calls Google on its own, and the egress proxy would refuse those calls. Say in a comment why any other switch differs.
+- [ ] After the spawn, send `Browser.getVersion` through the connection within `launchMs` (default 30,000, proposal). A browser that never answers, exits at once, or reports a major below the floor is closed and raises `NO_BROWSER` with the last 4,000 characters of its error output and the reason.
+- [ ] A browser that runs as root on Linux needs `--no-sandbox`. Do not add it. Raise `NO_BROWSER` that names this and the option `noSandbox: true`, which a caller may set on purpose. Never default it: the browser renders hostile pages.
+- [ ] `close()`: send `Browser.close`, wait up to 2 s, then kill the process group until none is left (the harness's `stop` loop, 10 s limit), then remove the profile. It is idempotent and reports a profile it could not remove.
+- [ ] `pipeConnection`: read descriptor 4 in chunks, split on NUL, join pieces per message (no repeated string concatenation: a message can be 90 MiB), write to descriptor 3 followed by NUL. `onClose` fires with Chrome's exit reason.
+- [ ] Tests, then docs.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| `browser` names a file that does not exist, or is not executable | `NO_BROWSER` naming the path |
+| No browser on the search path | `NO_BROWSER` listing every place searched and how to name one |
+| A file that prints something other than a Chrome version | `NO_BROWSER`, "not a Chromium browser" |
+| A Chrome whose major is below `MIN_CHROME_MAJOR` | `NO_BROWSER` naming both versions; the process is not started |
+| A browser that exits at once with an error | `NO_BROWSER` with the end of its error output; profile removed |
+| A browser that starts and never answers `Browser.getVersion` | `NO_BROWSER` after `launchMs`; the process group is killed; profile removed |
+| Root on Linux, no `noSandbox` | `NO_BROWSER` naming the sandbox |
+| `close()` twice, or after Chrome crashed | No error the second time; nothing left behind |
+| The caller's process is killed | Chrome leaves when its pipes close; no profile cleanup is promised then (documented) |
+| A 90 MiB message from Chrome | Arrives whole in one `onMessage` |
+| A message split in the middle of a UTF-8 character across two chunks | Decoded correctly |
+| The environment holds `HTTPS_PROXY` or a token | Not passed to Chrome |
+| Bun | Same behaviour on the real-Chrome test |
+
+## Acceptance criteria
+
+On Node and on Bun, `launchChrome` starts the installed Chrome, answers `Browser.getVersion`, and `close()` leaves no process and no profile folder. Each `NO_BROWSER` row above has a test. The package passes `check-package-direction`.
+
+## Tests
+
+Unit tests with a fake executable (a shell script that prints a version, exits, or hangs): at least 9 cases. `packages/harness/test/node-launch.test.ts` starts the real Chrome on both runtimes (Bun runs the one case that Bun runs today, `chrome.test.ts` style, so add it to the list there). Planted fault: leave the profile in place on a launch failure and show that the cleanup test fails.
+
+## Verification
+
+```sh
+pnpm --filter @packmein/node build
+pnpm --filter @packmein/node exec node --test test/find.test.ts test/launch.test.ts
+node --test packages/harness/test/node-launch.test.ts
+bun test packages/harness/test/node-launch.test.ts
+make ci
+```
+
+## Docs to update
+
+`docs/agents/layout.md`, `docs/agents/commands.md` (the Bun test list), `packages/node/README.md`, plan section 9.4, `docs/todos/ready/README.md`.
+
+## Risks and open questions
+
+- **The version floor is a guess.** 136 comes from the profile rule in the plan, not from a test of older Chrome. The owner may prefer "the CI Chrome and newer" (smaller promise).
+- **An environment variable for the browser path.** Not added. `--browser` and the `browser` option are enough; a variable would be a second way to pick code to run. Say if you want one.
+- **Duplicate launch code.** The harness keeps its own sealed launcher. Whether `harness/src/chrome.ts` should call this one with a proxy flag is for C8d to decide, when the proxy flags exist.
+- **Windows.** Unsupported and unmeasured; a process group kill does not exist there.
+- **Sandbox.** Containers that run as root cannot use Chrome's sandbox. Documenting the explicit option is the least bad answer found so far; the owner may want a stricter rule.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added

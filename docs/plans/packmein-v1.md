@@ -76,6 +76,9 @@ As of December 2026, in our view:
 | D29 | The default limits are 25 MiB per resource (`resourceBytes`) and 200 MiB in all (`totalBytes`), provisional until the Chrome step measures real pages; per-route overrides come later (D25) | On 2026-12-05 the owner chose '25 MiB per resource, 200 MiB total' for the defaults |
 | D30 | B9g keeps three rules as built: `name` and `for` stay copied onto both halves of a repair split; the `rt` and `option` rules read the parent only; a table part inside the same part (such as `tr` in `tr`) stays refused until real pages show how often it occurs | On 2026-12-06 the owner chose 'Keep copying', 'Keep the rule as built' and 'Keep refused for now' for those three B9g questions |
 | D31 | The packer and the offline scan agree on the frame depth limit, so that our own scan never flags a file the packer released | On 2026-12-06 the owner chose 'Yes, align them' for B9e's depth question |
+| D32 | `element-dropped` and `attribute-dropped` are split: a drop that policy requires reports `element-dropped-by-policy` or `attribute-dropped-by-policy` and keeps the file `complete`; a drop of page content keeps the old code and makes the file `partial` | On 2026-12-05 the owner chose 'Split them' for the two policy-and-content codes |
+| D33 | `state-dropped` counts as content until the serializer writes element state; it then flips to informational | On 2026-12-05 the owner chose 'Count it as content until state is written' for `state-dropped` |
+| D34 | The spool bound stays as built: there is no `limits.spoolBytes`, and a host that spools in memory bounds it | On 2026-12-05 the owner chose 'Acceptable, host bounds it' for the spool bound |
 
 D15 to D18 answer four questions asked after the experiments; section 9.3 records each. D20 and D21 answer the questions that E8 and E9 left open; sections 5.2, 5.7 and 9.1 carry the details.
 
@@ -87,20 +90,51 @@ Our reading of D22 to D25, which the owner may correct: D22 to D25 answer four q
 
 - **D22:** the hook saves the getters before page scripts run and exposes one frozen object. On the Chrome route the walk also runs in an isolated world with the saved getters. For late injection the owner accepted the limit, and the report says so with the loss `getters-replaced`, a report field `getters` (`early`, `isolated`, `late-unflagged` or `late-flagged`) and a `frame-unavailable` flag. The pristine frame is not a source of truth. B10 carries the changes. Whether a `late-unflagged` capture may be `complete` is not decided; B10 lists it.
 - **D23:** B8's types ship with no changeset, and the B9 pull requests and B10 add none. The owner names the point at which core's new surface ships; no todo adds the changeset on its own.
-- **D24:** from B9 to B10, every `style` element and attribute is dropped and reported as the loss `style-dropped`. A styles todo, the first of row 11 onward in section 9.2, replaces the drop with CSS rewriting.
+- **D24:** from B9 to B10, every `style` element and attribute is dropped and reported as the loss `style-dropped`. The styles todos of row 11 onward in section 9.2 (B11a to B11e) replace the drop with CSS rewriting.
 - **D25:** the defaults are 100,000 nodes, 1 MiB per text node or stylesheet (E4's Workers numbers) and frame depth 8, on every route. The Chrome step overrides them per route once measured. The defaults for `resourceBytes` and `totalBytes` are not decided (decided later: see D29).
 
 Our reading of D26 to D31, which the owner may correct: D26 to D29 answer four questions asked on 2026-12-05, and D30 and D31 four more asked on 2026-12-06, after B9c, B9d, B9e and B9g.
 
 - **D26:** `totalBytes` is a ceiling on the file's embedded bytes. A page that embeds more is refused with `INVALID_INPUT`, as before. A resource that is loaded but unused is discarded and no longer counts, so it can no longer fail the call; `totalBytes` no longer bounds the spool. The spool is bounded only by `resourceBytes` for each resource and by the ceiling of 100,000 frames, resources and chunks, which allows about 24 GiB of chunks. A host that uses `memorySpool()` must bound that itself, and the call is refused for a page over `totalBytes` only after the stream is read.
-- **D27:** the classification is one table in core, `LOSS_DROPS_CONTENT` in `losses.ts`, keyed by every loss code, and `pack` derives `status` from it. A resource that is not embedded also makes the file `partial`. Content is lost, so `partial`: `frame-unreadable`, `resource-unreadable`, `element-dropped`, `attribute-dropped`, `reference-dropped`, `media-type-refused`, `foreign-content-dropped` and `invalid-nesting-dropped`. Only reported, so `complete`: `style-dropped` (D24), `state-dropped`, `quirks-mode-changed` and `nesting-repaired`. A code that is not in the table, such as one a route adds, counts as dropping content until someone classifies it.
+- **D27:** the classification is one table in core, `LOSS_DROPS_CONTENT` in `losses.ts`, keyed by every loss code, and `pack` derives `status` from it. A resource that is not embedded also makes the file `partial`. Content is lost, so `partial`: `frame-unreadable`, `resource-unreadable`, `element-dropped`, `attribute-dropped`, `reference-dropped`, `media-type-refused`, `foreign-content-dropped` and `invalid-nesting-dropped`. Only reported, so `complete`: `style-dropped` (D24), `state-dropped`, `quirks-mode-changed` and `nesting-repaired`. A code that is not in the table, such as one a route adds, counts as dropping content until someone classifies it. D32 and D33 later changed this list: see them.
 - **D27, `nesting-repaired`:** B9g set `partial` for it "as for any loss" (B9c's rule). E9 describes the loss as "a repair that keeps content", reserving `invalid-nesting-dropped` for a node removed. We read the owner's rule with E9: a repair keeps every text node in order and the structure the parser reads, so no content is lost, and the file stays `complete`. One repair does lose something: retagging a link to `span` removes its `href`. The packer then adds a `reference-dropped` loss, so that file is `partial`. A retag of a form inside a paragraph can change what the node does, not what the page says; the loss `detail` names each repair, and the owner may rule that any retag drops content.
-- **D27, open, `state-dropped`:** the serializer writes no element state yet, so it notes `state-dropped` for every state record, including a canvas image, whatever `formText` says. We followed the owner's rule and classified the code as informational, so a page whose content is a drawn canvas is `complete` today. Split the code, or classify it as dropping content until state is written, if the owner prefers.
-- **D27, open:** `element-dropped` and `attribute-dropped` also report scripts, `link`, `template` and `meta` refresh elements and event-handler attributes, which are dropped by policy. We followed the owner's list and classified both codes as dropping content, so a page with a `script` is `partial` today. Splitting each code into a policy loss and a content loss needs the owner's decision.
+- **D27, open, `state-dropped`:** the serializer writes no element state yet, so it notes `state-dropped` for every state record, including a canvas image, whatever `formText` says. We followed the owner's rule and classified the code as informational, so a page whose content is a drawn canvas is `complete` today. Split the code, or classify it as dropping content until state is written, if the owner prefers. Decided: see D33.
+- **D27, open:** `element-dropped` and `attribute-dropped` also report scripts, `link`, `template` and `meta` refresh elements and event-handler attributes, which are dropped by policy. We followed the owner's list and classified both codes as dropping content, so a page with a `script` is `partial` today. Splitting each code into a policy loss and a content loss needs the owner's decision. Decided: see D32.
 - **D30:** nothing changes in the code. The three rules stay as B9g built them, and the owner may revisit the table case when real pages show how often it occurs.
 - **D28:** nothing in the code changes. Sections 5.2 and 5.7 now say what B9d built.
 - **D31:** the packer writes frames down to `DEFAULT_FRAME_DEPTH` (8, from D25), and an image in the deepest one is embedded. The offline scan in `packages/harness/src/scan.ts` allowed a depth of 8 but counts a `data:` address as one more level, so it flagged that same image as `nested too deeply`. We aligned them in the scan: its limit is now `DEFAULT_FRAME_DEPTH + 1`, which is 9. We chose the scan's number, not the packer's, because lowering the packer to 7 would change D25's number, and the scan stays fail-closed: it accepts every file the packer releases at the default depth, flags a `data:` address in a ninth frame, and flags frames from the tenth on. The limit bounds the scan's own work; it is not a safety rule, so a plain ninth frame passes. A caller who sets `limits.frameDepth` above 8 can still produce a file that the scan flags; the scan has no option to follow it.
 - **D29:** the numbers are `DEFAULT_RESOURCE_BYTES` and `DEFAULT_TOTAL_BYTES` in `limits.ts`. A caller who sets one limit keeps the default for the other. A caller may set either above the default.
+
+Our reading of D32 to D34, which the owner may correct: they answer the three questions D27 left open (the `state-dropped` and `element-dropped` notes above) and the spool question of D26.
+
+- **D32:** the code names are `element-dropped-by-policy` and `attribute-dropped-by-policy`. The old names stay for content, so a report from before the split still reads the same. A drop is policy when the rule exists to keep the file safe or self-contained and a reader of the page would see no difference: a script, a `noscript` and the other scripting fallbacks, `link`, `base`, a `meta` with `http-equiv`, an event handler, a shadow-root declaration, `attributionsrc`, `ping`, a page's own `srcdoc`, the attributes the scaffold's `html` and `head` do not take, and the permissions of an `iframe`. A drop is content when the page showed it or the reader could have: an element with an unknown name, `object`, `embed`, `template`, `frame`, an HTML-namespace `svg` or `math`, a shadow root on a host that cannot hold one, a namespaced, misnamed or repeated attribute, and an `iframe` attribute that is neither allowed nor a permission. We chose `template` as content, although it is inert, because the owner's list for policy did not name it and a wrong policy label would make a lossy file read `complete`. Addresses keep `reference-dropped`, so `src`, `srcset`, `action` and a link that is not kept make a file `partial`, as before. A code with no row in the table still counts as content.
+- **D32, `ping` and `srcdoc`:** both were in the address list and reported `reference-dropped`. The owner's list names them as policy drops, so they now report `attribute-dropped-by-policy`.
+- **D33:** `LOSS_DROPS_CONTENT['state-dropped']` is `true`. The serializer notes `state-dropped` at one site only, for each state record it ignores, so the case in which `formText` is off needs no split: the serializer reports nothing for it today. When the forms and element-state todo (row 9 on forms and canvas in section 9.2) writes state, that todo flips the entry to `false` and reports typed text left out by `formText: false` as the informational loss, as section 5.6 says typed text is saved only with `formText`. A canvas image drawn on the page stays content.
+- **D34:** nothing changes in the code. `limits` gets no `spoolBytes`. The core README says that a host that spools in memory must bound it, as D26 describes.
+
+### Which code each place reports
+
+| Where the serializer drops it | Code | Status |
+|---|---|---|
+| `script`, `noscript`, `noembed`, `noframes` (E2) | `element-dropped-by-policy` | `complete` |
+| `link`, `base` (E2) | `element-dropped-by-policy` | `complete` |
+| `meta` with `http-equiv` (E2); a `meta` with `charset` and no `http-equiv` reports nothing, and its other attributes go with it | `element-dropped-by-policy` | `complete` |
+| Attribute (in no namespace) that starts with `on`, `shadowroot` or `attributionsrc`, in any letter case; `ping`; `srcdoc` on any element, an `iframe` too | `attribute-dropped-by-policy` | `complete` |
+| Any attribute on the root `html` other than a short `lang` and `dir`; any attribute on `head` | `attribute-dropped-by-policy` | `complete` |
+| `iframe` attribute `sandbox`, `allow`, `allowfullscreen`, `csp`, `credentialless`, `referrerpolicy`, `loading` (5.7) | `attribute-dropped-by-policy` | `complete` |
+| Element name that is not lowercase letters, digits and hyphens | `element-dropped` | `partial` |
+| `object`, `embed`, `applet`, `param`, `template`, `frame`, `frameset` | `element-dropped` | `partial` |
+| `svg`, `math`, `image`, `mglyph`, `malignmark` in the HTML namespace (E2); `animate`, `animatemotion`, `animatetransform`, `set` in the HTML namespace, where a browser shows their text | `element-dropped` | `partial` |
+| Shadow root on a host a parser would not attach one to, an `iframe` or the root `html` included | `element-dropped` | `partial` |
+| Attribute in another namespace, with a name outside lowercase letters, digits, `_`, `.` and `-`, or repeated | `attribute-dropped` | `partial` |
+| `iframe` attribute that is not allowed, not an address and not a permission, such as `frameborder` | `attribute-dropped` | `partial` |
+| Address attributes (`src`, `srcset`, `action`, `data`, and so on) and an `href` that is not kept | `reference-dropped` | `partial` |
+| `style` element, `style` attribute, stylesheet record (D24) | `style-dropped` | `complete` |
+| State record, any kind (D33) | `state-dropped` | `partial` |
+| Element in the SVG or MathML namespace | `foreign-content-dropped` | `partial` |
+| Child element of `title`, `textarea` or `iframe` | `invalid-nesting-dropped` | `partial` |
+| Resource that failed, is oversized or is blocked; wrong media type; frame with no records | `resource-unreadable`, `media-type-refused`, `frame-unreadable` | `partial` |
+| Quirks mode written as standards; a nesting repair | `quirks-mode-changed`, `nesting-repaired` | `complete` |
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -195,7 +229,7 @@ interface Report {
 }
 ```
 
-A file is `partial` when a resource is not embedded or a loss drops content (D27); losses that `LOSS_DROPS_CONTENT` marks as dropping no content, such as `style-dropped`, are listed and keep it `complete`. A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
+A file is `partial` when a resource is not embedded or a loss drops content (D27); losses that `LOSS_DROPS_CONTENT` marks as dropping no content, such as `style-dropped`, are listed and keep it `complete`. So do the policy codes `element-dropped-by-policy` and `attribute-dropped-by-policy` (D32), which report drops that the safety rules require; `element-dropped` and `attribute-dropped` now mean page content. `state-dropped` counts as content until state is written (D33). The table under D32 in section 4 gives the code for each drop. A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
 
 ### 5.5 The command line mirrors the options
 
@@ -318,7 +352,7 @@ Until legal advice exists, real-page runs load public pages live, keep only addr
 |---|---|---|---|---|
 | Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
 | Harness | Stack setup, fixtures, offline checks | E1 (done) | Section 7.1 holds | 9 |
-| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
+| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 planned; about 30 with the todos of row 11 onward |
 | Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; stated page sizes verified in Chrome; 60% of real pages pass | 6 to 9 |
 | Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
 | Without a browser | Static and supplied HTML | In-page core; E7; Chrome step for comparison | Safety and private-network tests; losses against browser capture reported | 4 to 6 |
@@ -347,6 +381,8 @@ Experiment code lives on `spike/` branches, is never merged, and records results
 | E8 | Can the packer verify a skeleton with tokens in place of base64 data, and can whole bytes be verified in Chrome? | Nothing the skeleton verifier releases runs code or makes a request once tokens are replaced and the policy removed; the replacer catches lost, repeated, moved and forged tokens; a 200 MiB output verified in Chrome with memory and time recorded | The owner chooses whole-bytes verification with a cap | In-page core |
 | E10 | What may the in-page walker trust when a hostile page changed DOM getters before it ran? | The walker reads the true tree for each attack, or fails loudly or flags the tampering; cost on 10,000 nodes recorded | Accept and report the limit | In-page route |
 | E9 | Is repairing nesting that HTML cannot express safe and worth it? | Repaired trees re-parse to exactly themselves; no repair changes where code or remote references end up; visible text survives for the classes repaired | Refuse such pages (B9a as drafted) | Repair in the in-page core |
+| E11 | Where should the walker read a page's CSS from? | One source, the `url()` resolution rule and the cost recorded | The walker reads the CSSOM text as proposed in B11d | B11d, the walker's style reading |
+| E12 | What can a page read from a canvas or a video frame? | Readable kinds, blank detection and cost recorded | Canvas capture waits for the Chrome step's hook | Row 11, canvas |
 
 E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Worker, about 30 browser sessions, under 2 browser hours and at most $10 extra. Estimated extra cost on the paid plan is nothing. **The owner approved this on 2026-12-03:** "yes, run them".
 
@@ -380,7 +416,7 @@ Still **proposed**, from E3 and E4, for the Chrome step's own todos to settle:
 
 ### 9.2 The first todos
 
-Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes the walker's shape. The harness step closes with row 7.
+Rows 1 to 10, E7 and the rows 11 onward for the in-page core have todo files, written against the walker shape that B10 plans; revise them if B10 changes it. The harness step closes with row 7.
 
 | Order | Pull request | Proof |
 |---|---|---|
@@ -395,7 +431,13 @@ Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes t
 | 8 | [B8](../todos/done/B8-record-and-report-types.md): record, report and option types in `core` | Typecheck |
 | 9 | Serializer and browser verifier, in seven pull requests: [B9a](../todos/done/B9a-serializer-documents.md) documents, [B9b](../todos/done/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/done/B9c-spooling-packer.md) spooling packer, [B9d](../todos/done/B9d-browser-verifier.md) browser verifier, [B9e](../todos/done/B9e-hostile-cases.md) and [B9f](../todos/done/B9f-hostile-generated-trees.md) hostile cases, and [B9g](../todos/done/B9g-nesting-repair.md) the nesting repair loop (D21), which needs B9c and B9d | Hostile cases from E2 |
 | 10 | [B10](../todos/ready/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
-| 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
+| 11 onward, research | [E11](../todos/ready/E11-css-source-in-a-page.md) CSS source in a page; [E12](../todos/ready/E12-canvas-and-video-frames-in-a-page.md) canvas and video frames in a page | Results pages |
+| 11 onward, styles | [B11a](../todos/ready/B11a-css-reference-rewriter.md) rewriter, [B11c](../todos/ready/B11c-verifier-checks-css.md) verifier check, [B11b](../todos/ready/B11b-serializer-writes-stylesheets.md) `style` elements, [B11e](../todos/ready/B11e-inline-style-attributes.md) `style` attributes, [B11d](../todos/ready/B11d-walker-reads-stylesheets.md) walker | `stylesheet` fixture scores 1 |
+| 11 onward, resources | [B12a](../todos/ready/B12a-media-type-and-hash-in-packer.md) type and hash in the packer, [B12b](../todos/ready/B12b-page-fetch-and-images.md) fetch and images, [B12c](../todos/ready/B12c-srcset-and-picture.md) `srcset`, [B12d](../todos/ready/B12d-fonts.md) fonts, [B12e](../todos/ready/B12e-media-option.md) media | `image`, `srcset`, `font` and `media` fixtures |
+| 11 onward, shadow trees and frames | [B13](../todos/ready/B13-shadow-trees.md), [B14](../todos/ready/B14-frames.md) | `shadow-plain`, `frames-same-origin` |
+| 11 onward, forms and canvas | [B15a](../todos/ready/B15a-secret-fields-in-markup.md) secrets in markup, [B15b](../todos/ready/B15b-write-form-state.md) writes form state, [B15c](../todos/ready/B15c-walk-form-state.md) reads it, [B16](../todos/ready/B16-canvas-to-image.md) canvas | `forms` and `state` fixtures; planted secrets absent |
+| 11 onward, addresses | [B17](../todos/ready/B17-source-address-cleaning.md): credentials and token parameters | Planted tokens absent |
+| 11 onward, on hold | [B18](../todos/ready/B18-svg-and-mathml.md): SVG and MathML, needs an owner decision | None yet |
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
 
@@ -403,9 +445,9 @@ The owner settled the two choices that row 9 waited on. D20: the packer verifies
 
 The owner settled four more choices on 2026-12-05. D22: B10 builds the early hook, the frozen object and the isolated-world walk, and adds the `getters` report field, the `frame-unavailable` flag and the loss `getters-replaced`. D23: B8's types get no changeset until B9 onward gives them a use. D24: B9 to B10 drop all CSS and report `style-dropped`. D25: one set of limits applies on every route for now, with frame depth 8.
 
-The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
+The styles todos of row 11 onward, B11a to B11e, replace the drop of D24, turn the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisit retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
-Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
+Two harness todos for real pages are on hold until the Chrome and command line step has a route that captures a real page. Its todos exist (section 9.4). H1 waits for C11b and C8c, and H2 for H1: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 
 ### 9.3 The owner accepted four recommendations after the experiments
 
@@ -419,6 +461,60 @@ All four were asked on 2026-12-03, in one message. The owner's words: "recommend
 | D18 | How are large pages handled? | Binary data in separate small chunks; Workers limits provisional; ask before any spending on a deployed test | Fix limits now. Reading: sections 5.1 and 9.1 |
 
 E9 result on D16: the repair that D16 recommends was tested. The owner accepted it for three classes only (D21), and B9a refuses everything until B9g builds the repair. See [E9](../research/capture-engine/nesting-repair.md). D16's own wording and the owner's earlier words are unchanged.
+
+### 9.4 The todos of the Chrome and command line step
+
+Written on 2026-12-05, before any of them started. Section 8 guessed 6 to 9 pull requests; sized the way earlier todos turned out (3 to 6 times their plan), the step needs 26. A package exists only when its step starts, so the first todo of each of `@packmein/cdp`, `@packmein/node` and `@packmein/cli` creates it, private until the owner says otherwise (section 6, and `docs/agents/ci-and-release.md`: other manifests stay private). The first release follows this step (section 8) and is the owner's call; no changeset is added (D23).
+
+| Order | Pull request | Proof |
+|---|---|---|
+| C1a | [C1a](../todos/ready/C1a-cdp-client.md): the protocol client over a supplied connection (creates `@packmein/cdp`) | Fake-connection tests on Node and Bun |
+| C1b | [C1b](../todos/ready/C1b-cdp-targets.md): attach to every frame and worker, isolated contexts | Real Chrome, `frames` fixture |
+| C1c | [C1c](../todos/ready/C1c-cdp-request-tracking.md): request table across targets | Every subresource of every frame listed |
+| C2a | [C2a](../todos/ready/C2a-node-find-and-launch-chrome.md): find, version-check and start Chrome over pipes (creates `@packmein/node`) | `NO_BROWSER` cases; no process or profile left |
+| C2b | [C2b](../todos/ready/C2b-node-connect-to-endpoint.md): connect to a supplied WebSocket endpoint | Browser still running after close |
+| C3 | [C3](../todos/ready/C3-cdp-navigate-and-wait.md): navigate, wait, scripts off, viewport, timeouts | Slow, endless and failing pages |
+| C4 | [C4](../todos/ready/C4-cdp-scroll.md): scroll for lazy content | `lazy` fixture |
+| C5a | [C5a](../todos/ready/C5a-cdp-capture-driver.md): top frame through the injected bundle in an isolated world | `text` fixture equals `saved.html` |
+| C5b | [C5b](../todos/ready/C5b-cdp-frames.md): child frames, cross-origin ones (on hold for rows 11 onward) | `frames` fixture |
+| C5c | [C5c](../todos/ready/C5c-cdp-closed-shadow-roots.md): closed shadow roots (on hold for rows 11 onward) | `shadow-closed` |
+| C6a | [C6a](../todos/ready/C6a-cdp-bytes-at-load.md): bytes read when each load finishes | Byte-equal to the server's files |
+| C6b | [C6b](../todos/ready/C6b-cdp-byte-fallbacks.md): content and network fallbacks, possibly-different flag | E3's miss cases |
+| C7a | [C7a](../todos/ready/C7a-cookies-isolated-and-off.md): cookies `isolated` and `off` | Server sees no cookie with `off` |
+| C8a | [C8a](../todos/ready/C8a-egress-policy-research.md): research, proxy or interception (a result page) | Table of cases per design |
+| C8b | [C8b](../todos/ready/C8b-egress-proxy.md): egress address table and checked resolver (design proposed, C8a decides) | Table and resolver tests |
+| C8d | [C8d](../todos/ready/C8d-egress-proxy-and-launcher.md): the proxy, launcher flags and `BLOCKED_ADDRESS` mapping | Proxy tests; `frames` loads only with the option |
+| C9a | [C9a](../todos/ready/C9a-node-spool-and-sinks.md): file spool and sinks | 200 MiB page, no file on failed verification |
+| C9b | [C9b](../todos/ready/C9b-node-capture.md): `capture(url, options)` | Fixtures through the route |
+| C7b | [C7b](../todos/ready/C7b-cookie-file-and-profile.md): cookie file and dedicated profile | Planted secret never printed |
+| C8c | [C8c](../todos/ready/C8c-egress-tests.md): egress tests through the route | One test and one control per case |
+| C10 | [C10](../todos/ready/C10-chrome-verification-of-large-output.md): large skeletons verified in Chrome in bounded pieces | 128 MiB, no message over 8 MiB |
+| C11a | [C11a](../todos/ready/C11a-cli-arguments-and-exit-codes.md): arguments, usage errors, exit codes (creates `@packmein/cli`) | Fake `capture` |
+| C11b | [C11b](../todos/ready/C11b-cli-binary-and-output.md): the `packmein` binary, file and standard output | Fixtures through the command |
+| C12 | [C12](../todos/ready/C12-fixtures-on-node-and-bun.md): fixtures on Node 24, Node 26 and Bun | Gate clause 1 |
+| C13 | [C13](../todos/ready/C13-stated-page-sizes.md): stated page sizes captured and verified | Gate clause 3 |
+| C14 | [C14](../todos/ready/C14-chrome-step-gate.md): the gate, with dated evidence and the real-page run (needs the owner's yes) | Gate clause 4 |
+
+The order is a dependency order, not a calendar: C8a has no dependency and can start at once, and C1a needs only itself. [H1](../todos/ready/H1-real-page-runner.md) now depends on C11b and C8c, and [H2](../todos/ready/H2-scheduled-real-page-runs.md) on H1, C11b and C8c. C14 depends on H1.
+
+Decisions that need research or the owner before the todo that holds them:
+
+- C1a: whether `cdp` re-exports core's names, or the package table gains a core line for `node`.
+- C1b: `IsolateSandboxedIframes`.
+- C2a: the Chrome version floor and the `noSandbox` option.
+- C3: HTTP error statuses as `NAVIGATION`, the user-agent token, and `wait-timed-out` as a `partial` loss.
+- C4: whether a scroll stop is a loss.
+- C6a: the eager-read budget.
+- C6b: how to flag bytes that may differ.
+- C7b: the cookie file format, and whether a real profile may ever be used.
+- C8a, C8b, C8d, C2b: the egress mechanism (research first), metadata addresses, ports, and whether a supplied endpoint may be captured without a proxy it can reach.
+- C9a, C9b: error codes for `hook-missing` and `cookies-stored`, the shape of `capture()`'s result, and the spool bound.
+- C11a: the exit codes for `UNSUPPORTED_OPTION` and for an abort.
+- C12: the Node 26 CI job.
+- C13: per-route limits (D25).
+- C14: the live run on real pages, and the first release.
+
+Some todos need in-page todos of rows 11 onward that are not written yet: resources, styles, forms (secret removal, plan 5.6), media and fonts. C5b, C5c, C6a, C9b, C12, C13 and C14 name what they need from them; C14 is on hold for the forms todo. Until the forms todo is done, no real page may be captured with this route.
 
 ## 10. Risks and questions
 

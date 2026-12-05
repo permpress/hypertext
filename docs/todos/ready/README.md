@@ -7,3 +7,49 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 | [H1](H1-real-page-runner.md) | On hold: the real-page runner |
 | [H2](H2-scheduled-real-page-runs.md) | On hold: nightly and weekly real-page runs |
 | [B10](B10-page-walker-and-bundle.md) | Page walker, early getters hook (D22) and injected bundle |
+| [E11](E11-css-source-in-a-page.md) | Research: where the walker reads CSS from |
+| [E12](E12-canvas-and-video-frames-in-a-page.md) | Research: what a page can read from a canvas or video frame |
+| [B11a](B11a-css-reference-rewriter.md) | CSS reference rewriter in core |
+| [B11c](B11c-verifier-checks-css.md) | Verifier accepts CSS that passes an allowlist check |
+| [B11b](B11b-serializer-writes-stylesheets.md) | Serializer writes `style` elements |
+| [B11e](B11e-inline-style-attributes.md) | Inline `style` attributes |
+| [B11d](B11d-walker-reads-stylesheets.md) | Walker reads stylesheets |
+| [B12a](B12a-media-type-and-hash-in-packer.md) | Packer sniffs types and hashes bytes |
+| [B12b](B12b-page-fetch-and-images.md) | Fetch in the page; embed images |
+| [B12c](B12c-srcset-and-picture.md) | `srcset` and `picture` |
+| [B12d](B12d-fonts.md) | Fonts: embed, local, omit; hoist out of shadow trees |
+| [B12e](B12e-media-option.md) | Video and audio by the `media` option |
+| [B13](B13-shadow-trees.md) | Open and closed shadow roots |
+| [B14](B14-frames.md) | Readable frames and the `captureFrame` hook |
+| [B15a](B15a-secret-fields-in-markup.md) | Remove secrets from form markup |
+| [B15b](B15b-write-form-state.md) | Serializer writes form and dialog state |
+| [B15c](B15c-walk-form-state.md) | Walker reads form and dialog state |
+| [B16](B16-canvas-to-image.md) | Canvas as a background image; `state-dropped` back to informational |
+| [B17](B17-source-address-cleaning.md) | Remove credentials and token parameters from addresses |
+| [B18](B18-svg-and-mathml.md) | On hold: SVG and MathML, needs an owner decision |
+| [C1a](C1a-cdp-client.md) | Chrome step: `@packmein/cdp` protocol client over a supplied connection |
+| [C1b](C1b-cdp-targets.md) | Chrome step: attach to every frame and worker; isolated contexts |
+| [C1c](C1c-cdp-request-tracking.md) | Chrome step: request table across targets |
+| [C2a](C2a-node-find-and-launch-chrome.md) | Chrome step: `@packmein/node` finds and starts Chrome over pipes |
+| [C2b](C2b-node-connect-to-endpoint.md) | Chrome step: connect to a supplied WebSocket endpoint |
+| [C3](C3-cdp-navigate-and-wait.md) | Chrome step: navigate, wait, scripts off, timeouts |
+| [C4](C4-cdp-scroll.md) | Chrome step: scroll for lazy content |
+| [C5a](C5a-cdp-capture-driver.md) | Chrome step: capture the top frame through the injected bundle |
+| [C5b](C5b-cdp-frames.md) | On hold: child frames, cross-origin frames |
+| [C5c](C5c-cdp-closed-shadow-roots.md) | On hold: closed shadow roots resolved with the protocol |
+| [C6a](C6a-cdp-bytes-at-load.md) | Chrome step: resource bytes read at load |
+| [C6b](C6b-cdp-byte-fallbacks.md) | Chrome step: content and network fallbacks, possible differences flagged |
+| [C7a](C7a-cookies-isolated-and-off.md) | Chrome step: cookies `isolated` and `off` |
+| [C7b](C7b-cookie-file-and-profile.md) | Chrome step: cookie file and dedicated profile |
+| [C8a](C8a-egress-policy-research.md) | Research: how to block private addresses (proxy or interception) |
+| [C8b](C8b-egress-proxy.md) | Chrome step: egress address table and checked resolver |
+| [C8d](C8d-egress-proxy-and-launcher.md) | Chrome step: egress proxy and launcher wiring |
+| [C8c](C8c-egress-tests.md) | Chrome step: egress tests through the route |
+| [C9a](C9a-node-spool-and-sinks.md) | Chrome step: file spool and output sinks |
+| [C9b](C9b-node-capture.md) | Chrome step: `capture(url, options)` |
+| [C10](C10-chrome-verification-of-large-output.md) | Chrome step: large output verified in Chrome in pieces |
+| [C11a](C11a-cli-arguments-and-exit-codes.md) | Chrome step: `@packmein/cli` arguments and exit codes |
+| [C11b](C11b-cli-binary-and-output.md) | Chrome step: the `packmein` binary |
+| [C12](C12-fixtures-on-node-and-bun.md) | Chrome step gate: fixtures on Node 24, Node 26 and Bun |
+| [C13](C13-stated-page-sizes.md) | Chrome step gate: stated page sizes verified in Chrome |
+| [C14](C14-chrome-step-gate.md) | Chrome step gate: dated evidence, real pages (needs the owner's yes) |

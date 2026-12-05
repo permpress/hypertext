@@ -115,11 +115,11 @@ const BREAKOUTS: HostileCase[] = [
   breakout('xmp-breakout', el('xmp', {}, text('xmp')), { by: 'escaping' }),
   breakout('noembed-breakout', el('noembed', {}, text('noembed')), {
     by: 'serializer',
-    losses: ['element-dropped'],
+    losses: ['element-dropped-by-policy'],
   }),
   breakout('noframes-breakout', el('noframes', {}, text('noframes')), {
     by: 'serializer',
-    losses: ['element-dropped'],
+    losses: ['element-dropped-by-policy'],
   }),
   breakout('iframe-text-breakout', el('iframe', {}, text('iframe')), {
     by: 'serializer',
@@ -128,15 +128,15 @@ const BREAKOUTS: HostileCase[] = [
   breakout('plaintext', el('plaintext', {}, text('plaintext')), { by: 'escaping' }),
   breakout('noscript-text', el('noscript', {}, text('noscript')), {
     by: 'serializer',
-    losses: ['element-dropped'],
+    losses: ['element-dropped-by-policy'],
   }),
   breakout('noscript-attr', el('noscript', {}, el('p', { title: text('noscript') })), {
     by: 'serializer',
-    losses: ['element-dropped'],
+    losses: ['element-dropped-by-policy'],
   }),
   breakout('noscript-style', el('noscript', {}, el('style', {}, text('noscript'))), {
     by: 'serializer',
-    losses: ['element-dropped'],
+    losses: ['element-dropped-by-policy'],
   }),
   breakout('textarea-closer', el('textarea', {}, text('textarea')), { by: 'escaping' }),
   breakout('title-closer', el('title', {}, text('title')), { by: 'escaping' }),
@@ -346,11 +346,14 @@ const ATTRIBUTE_NAMES: HostileCase[] = [
       { name: 'OnLoad', value: PWN },
     ]),
     [/onerror/i, /onload/i, /hostile\.invalid/],
+    ['attribute-dropped-by-policy'],
   ),
-  attributeCase('attr-onclick', el('div', { onclick: PWN, onmouseover: PWN }, 'x'), [
-    /onclick/,
-    /onmouseover/,
-  ]),
+  attributeCase(
+    'attr-onclick',
+    el('div', { onclick: PWN, onmouseover: PWN }, 'x'),
+    [/onclick/, /onmouseover/],
+    ['attribute-dropped-by-policy'],
+  ),
   attributeCase(
     'attr-prefixed-names',
     el('div', [
@@ -359,6 +362,8 @@ const ATTRIBUTE_NAMES: HostileCase[] = [
       { name: 'p:onclick', namespace: 'urn:x', value: PWN },
     ]),
     [/xlink/, /zz:/, /onclick/, /hostile\.invalid/],
+    // A name in another namespace is dropped whatever it is called; `onclick` here is not an event handler.
+    ['attribute-dropped'],
   ),
   attributeCase(
     'attr-name-with-quote',
@@ -369,6 +374,7 @@ const ATTRIBUTE_NAMES: HostileCase[] = [
       { name: 'onload ', value: PWN },
     ]),
     [/a"b/, /x\/onerror/, /onload/],
+    ['attribute-dropped', 'attribute-dropped-by-policy'],
   ),
 ]
 
@@ -496,7 +502,7 @@ const CLOBBERING: HostileCase[] = [
     ),
     expect: 'released',
     by: 'serializer',
-    losses: ['attribute-dropped'],
+    losses: ['attribute-dropped-by-policy'],
     present: ['data-k="v"', 'id="attributes"'],
     absent: [/onclick/],
   },
