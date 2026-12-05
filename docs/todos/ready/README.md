@@ -13,4 +13,5 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 | [B9d](B9d-browser-verifier.md) | Browser verifier and the `browser` package |
 | [B9e](B9e-hostile-cases.md) | E2's hand-written hostile cases |
 | [B9f](B9f-hostile-generated-trees.md) | Seeded random trees |
+| [B9g](B9g-nesting-repair.md) | Repair three nesting classes behind the exact match |
 | [B10](B10-page-walker-and-bundle.md) | Page walker and injected bundle |

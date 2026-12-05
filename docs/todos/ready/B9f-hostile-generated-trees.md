@@ -58,7 +58,7 @@ Show, over many generated trees, what E2 showed for 10,000: nothing released is 
 |---|---|
 | Seed 1 run twice | Same bytes or the same rejection |
 | A generated tree with an `iframe` at depth 3 | Released; nested trees match |
-| A generated tree with nesting HTML cannot express | Rejected, nothing written |
+| A generated tree with nesting HTML cannot express | Rejected, nothing written (until B9g; then trees outside its three classes, and any it cannot settle) |
 | A tree whose strings contain the token prefix | Prefix changes; released |
 | `HOSTILE_SEEDS=0` | Test fails with a message (no silent pass) |
 | Any seed whose released file makes a request or runs code | The test fails, printing the seed so it can be replayed |
@@ -87,7 +87,7 @@ make ci
 - **Random tests cannot prove absence.** E2 says so; so does this todo. The number of seeds is a cost choice, not a proof.
 - **Time.** E2's full run took about 24 minutes with several tests per seed. The defaults here are a proposal to calibrate.
 - **Generated frames and shadow roots** exercise `serializeFrame` more than the hand cases do, and may expose serializer bugs. A bug found here is fixed in a separate change with its own test.
-- **Generated nesting may be repaired later (E9, recommended, awaiting owner).** The line "A generated tree with nesting HTML cannot express: Rejected" holds while B9a refuses. Under the recommended repair, most generated trees would stay `rejected`, because the recommendation refuses to drop visible text; those that are repaired are checked by the final bytes matching the repaired tree. In E9's own generator the loop converged on all 1,159 defective trees but used the drop fallback on four in five (see the [E9 results](../../research/capture-engine/nesting-repair.md)).
+- **Generated nesting is repaired for three classes later (D21).** The line "A generated tree with nesting HTML cannot express: Rejected" holds until [B9g](B9g-nesting-repair.md) lands. Then trees whose only defects are in the three accepted classes settle and are `released` with a loss, and every other tree stays `rejected`. B9g changes the expectation in its own pull request if this todo is done by then; if B9g lands first, write the post-B9g expectation from the start. E9's generator settled all 1,159 defective trees, but used the drop fallback on four in five; B9g has no drop fallback, so expect many generated trees to be refused (see the [E9 results](../../research/capture-engine/nesting-repair.md)).
 
 ## Definition of done
 
