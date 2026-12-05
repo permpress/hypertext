@@ -1,6 +1,6 @@
 import { encodeUtf8 } from './bytes.ts'
 import { PackmeinError } from './errors.ts'
-import { DEFAULT_REPAIR_STEPS } from './limits.ts'
+import { DEFAULT_REPAIR_STEPS, MAX_SKELETON_LENGTH } from './limits.ts'
 import { createLossLog } from './losses.ts'
 import {
   type Ancestors,
@@ -273,29 +273,40 @@ const NOT_SPLIT: ReadonlySet<string> = new Set([
   'textarea',
 ])
 
+/** A split would move light children out of the shadow root's slots, which this loop does not repair. */
+function isShadowHost(element: TreeElement): boolean {
+  return element.children.some(
+    (child) =>
+      isElement(child) &&
+      child.name === 'template' &&
+      child.attributes.some(([name]) => name === 'shadowrootmode'),
+  )
+}
+
 function withoutId(attributes: TreeElement['attributes']): TreeElement['attributes'] {
   return attributes.filter(([name]) => name !== 'id')
 }
 
-/**
- * Closes the parent before the node and opens a copy after it. The first half stays even when it
- * is empty, so the parent's attributes and `id` are not lost; the copy is left out when empty and
- * has no `id`.
- */
+/** Closes the parent before the node and opens a copy after it. The copy is left out when empty and has no `id`. */
 function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } | null {
   const hop = hops.at(-1) as Hop
   const parent = hop.element
   const parentHop = hops.at(-2)
   if (parentHop?.slot !== 'children' || NOT_SPLIT.has(parent.name)) return null
+  if (isShadowHost(parent)) return null
   const nodes = nodesOf(hop)
-  const parts: TreeNode[] = []
-  const halves = [nodes.slice(0, hop.index), nodes.slice(hop.index + 1)]
-  const [before, after] = halves as [TreeNode[], TreeNode[]]
-  parts.push({ ...parent, children: before })
-  parts.push(nodes[hop.index] as TreeNode)
-  if (after.length > 0) {
-    parts.push({ ...parent, attributes: withoutId(parent.attributes), children: after })
-  }
+  const before = nodes.slice(0, hop.index)
+  const after = nodes.slice(hop.index + 1)
+  // An empty first half stays only to carry the `id` that links may point at; any other empty
+  // half would show as an empty bullet, option, heading or button.
+  const keepsFirst = before.length > 0 || parent.attributes.some(([name]) => name === 'id')
+  const parts: TreeNode[] = [
+    ...(keepsFirst ? [{ ...parent, children: before }] : []),
+    nodes[hop.index] as TreeNode,
+    ...(after.length > 0
+      ? [{ ...parent, attributes: withoutId(parent.attributes), children: after }]
+      : []),
+  ]
   return { doc: replaceAt(doc, hops, hops.length - 2, parts), names: [parent.name] }
 }
 
@@ -361,6 +372,25 @@ export type Settled =
   | { ok: true; html: string; tree: TreeDocument; steps: RepairStep[] }
   | { ok: false; failure: Failure; steps: RepairStep[] }
 
+/** The string of a repaired tree, refused when it is longer than a skeleton may be: a split copies the attributes of its parent. */
+function writeSkeleton(tree: TreeDocument): string {
+  let html: string
+  try {
+    html = writeTree(tree)
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the repaired skeleton is too long to write', {
+      cause,
+    })
+  }
+  if (html.length > MAX_SKELETON_LENGTH) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `the repaired skeleton is longer than ${MAX_SKELETON_LENGTH} code units`,
+    )
+  }
+  return html
+}
+
 function checkedMaxSteps(maxSteps: number | undefined): number {
   if (maxSteps === undefined) return DEFAULT_REPAIR_STEPS
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 0) {
@@ -394,6 +424,23 @@ interface LastRepair {
   tree: TreeDocument
   path: string
   attempt: number
+  /** How many elements stood above the defective node when it was repaired. */
+  depth: number
+}
+
+function defectDepth(doc: TreeDocument, path: string): number | null {
+  return findDefect(doc, path)?.hops.length ?? null
+}
+
+/**
+ * Whether the repair just made did not help. The same path can mean no progress, or progress
+ * below an ancestor that the parser keeps naming (a split that lifts the defect one level), so a
+ * repair counts as stalled only if the defect it was aimed at has not come closer to the top.
+ */
+function isStalled(last: LastRepair, tree: TreeDocument, path: string): boolean {
+  if (last.path !== path) return false
+  const depth = defectDepth(tree, path)
+  return depth === null || depth >= last.depth
 }
 
 /**
@@ -419,7 +466,7 @@ export async function settleNesting(
     if (verdict.reason !== 'mismatch' || repairsMade >= maxSteps) {
       return { ok: false, failure: verdict, steps }
     }
-    const undone = last?.path === verdict.path ? last : undefined
+    const undone = last && isStalled(last, tree, verdict.path) ? last : undefined
     const base = undone ? undone.tree : tree
     const attempt = undone ? undone.attempt + 1 : 0
     if (undone) steps.pop()
@@ -427,9 +474,9 @@ export async function settleNesting(
     if (!repaired) return { ok: false, failure: verdict, steps }
     steps.push(repaired.step)
     repairsMade += 1
-    last = { tree: base, path: verdict.path, attempt }
+    last = { tree: base, path: verdict.path, attempt, depth: defectDepth(base, verdict.path) ?? 0 }
     tree = repaired.doc
-    html = writeTree(tree)
+    html = writeSkeleton(tree)
   }
 }
 

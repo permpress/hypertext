@@ -7,6 +7,8 @@ import {
   type Settled,
   settleNesting,
   type TreeDocument,
+  type TreeElement,
+  type TreeNode,
   type Verifier,
   type VerifyResult,
   writeTree,
@@ -292,10 +294,44 @@ test('a frame repair reports one loss for the frame, and a top-level repair one 
   const settled = released(await settleNesting(firstOf(doc), ruleVerifier(), noCheck))
   assert.deepEqual(repairLosses(settled.steps), [
     { code: 'nesting-repaired', detail: 'top document: split p (1), wrapped tr in tbody (2)' },
-    { code: 'nesting-repaired', detail: `frame ${BODY}/iframe[2]: split p (1)` },
+    { code: 'nesting-repaired', detail: `frame ${BODY}/iframe[1]: split p (1)` },
   ])
 })
 
 test('no repair, no loss', () => {
   assert.deepEqual(repairLosses([]), [])
+})
+
+function holdsLink(node: TreeNode): boolean {
+  return (
+    typeof node === 'object' &&
+    'name' in node &&
+    (node.name === 'a' || node.children.some(holdsLink))
+  )
+}
+
+test('a split that lifts the defect one level is progress even when the parser names the same path', async () => {
+  // A parser that names the first child of the outer link for as long as a link is nested in it.
+  const verify: Verifier = async (_, tree) => {
+    const outer = bodyOf(tree)[0] as TreeElement
+    const first = outer.children[0] as TreeElement
+    return outer.children.some(holdsLink) ? MISMATCH(`${BODY}/a[0]/${first.name}[0]`) : { ok: true }
+  }
+  const inner = el('a', ['y'], [['href', '#b']])
+  const doc = page(el('a', [el('div', [el('div', [inner])])], [['href', '#a']]))
+  const settled = released(await settleNesting(firstOf(doc), verify, noCheck))
+  assert.deepEqual(
+    settled.steps.map(({ kind }) => kind),
+    ['split', 'split', 'split'],
+  )
+  assert.equal(writeTree(settled.tree).includes('href="#b"'), true)
+})
+
+test('a repair that makes the skeleton longer than the limit is refused, not written', async () => {
+  const long = 'x'.repeat(2 ** 26 + 1)
+  const doc = page(el('a', ['x', el('a', ['y']), 'z'], [['title', long]]))
+  await assert.rejects(
+    settleNesting(firstOf(doc), ruleVerifier(), noCheck),
+    isRefusal('INVALID_INPUT'),
+  )
 })

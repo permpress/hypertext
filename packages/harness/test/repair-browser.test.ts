@@ -63,6 +63,11 @@ const CASES: [name: string, body: (Piece | string)[], steps: string | null][] = 
   ['a>a', [link('x', link('y'))], 'split a'],
   ['a>b>a', [link(el('b', link('y')))], 'split b, split a'],
   ['a>div>a', [link(el('div', link('y')))], 'split div, split a'],
+  [
+    'a>div>div>a keeps both links',
+    [link('x', el('div', 'p', el('div', 'q', link('y'), 'r'), 's'), 't')],
+    'split div, split div, split a',
+  ],
   ['a>button>a', [link(el('button', link('y')))], 'split button, split a'],
   ['form>form', [el('form', el('input'), el('form', el('input')))], 'split form'],
   ['form>div>form', [el('form', el('div', el('form', el('input'))))], 'split div, split form'],

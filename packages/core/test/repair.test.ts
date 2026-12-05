@@ -274,13 +274,13 @@ test('a p holding text, a div and text is split: the p closes before the div and
   assert.deepEqual((bodyOf(after)[2] as TreeElement).attributes, [['class', 'c']])
 })
 
-test('a p that ends with a div leaves no copy, and a p that starts with one leaves an empty first half', () => {
+test('a p that ends with a div leaves no copy, and a p that starts with one leaves no first half', () => {
   const ending = repaired(page(el('p', ['x', el('div')])), `${BODY}/p[0]/div[1]`).doc
   assert.equal(shape(bodyOf(ending)), 'p("x") div()')
   const starting = repaired(page(el('p', [el('div'), 'x'])), `${BODY}/p[0]/div[0]`).doc
-  assert.equal(shape(bodyOf(starting)), 'p() div() p("x")')
+  assert.equal(shape(bodyOf(starting)), 'div() p("x")')
   const only = repaired(page(el('p', [el('div')])), `${BODY}/p[0]/div[0]`).doc
-  assert.equal(shape(bodyOf(only)), 'p() div()')
+  assert.equal(shape(bodyOf(only)), 'div()')
 })
 
 test('the first half of a split keeps the id and the copy has none; every other attribute stays on both', () => {
@@ -453,7 +453,7 @@ test('a repair in a frame in a frame writes both srcdoc attributes again, and th
   const outer = bodyOf(after)[0] as TreeElement
   const middleAfter = outer.srcdoc as TreeDocument
   const inner = bodyOf(middleAfter)[0] as TreeElement
-  assert.equal(shape(bodyOf(inner.srcdoc as TreeDocument)), 'p() div()')
+  assert.equal(shape(bodyOf(inner.srcdoc as TreeDocument)), 'div()')
   assert.equal(
     inner.attributes.find(([name]) => name === 'srcdoc')?.[1],
     writeTree(inner.srcdoc as TreeDocument),
@@ -488,4 +488,24 @@ test('an only child that closes its parent leaves the parent, with its attribute
   )
   const { doc } = repaired(page(link), `${BODY}/a[0]/a[0]`)
   assert.equal(writeTree(doc).includes('<a href="#t" id="t"></a><a>y</a>'), true)
+})
+
+test('an empty first half stays only when it carries an id, so no empty bullet or option is left', () => {
+  const withoutId = repaired(
+    page(el('ul', [el('li', [el('li', ['b'])])])),
+    `${BODY}/ul[0]/li[0]/li[0]`,
+  ).doc
+  assert.equal(shape(bodyOf(withoutId)), 'ul(li("b"))')
+  const withId = repaired(
+    page(el('ul', [el('li', [el('li', ['b'])], [['id', 'k']])])),
+    `${BODY}/ul[0]/li[0]/li[0]`,
+  ).doc
+  assert.equal(shape(bodyOf(withId)), 'ul(li() li("b"))')
+})
+
+test("a shadow host is not split, because its light children would leave the shadow root's slots", () => {
+  const root = el('template', [], [['shadowrootmode', 'open']])
+  root.content = [el('slot')]
+  const doc = page(el('p', [root, 'light', el('div', ['d'])]))
+  assert.equal(repairOnce(doc, `${BODY}/p[0]/div[2]`, 0), null)
 })

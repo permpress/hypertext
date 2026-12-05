@@ -1,5 +1,5 @@
 import { PackmeinError } from './errors.ts'
-import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+import { MAX_FRAME_DEPTH, MAX_SKELETON_LENGTH, RECORD_LIMITS } from './limits.ts'
 import { createLossLog, type LossCode, type LossLog } from './losses.ts'
 import type {
   Attribute,
@@ -96,8 +96,7 @@ export interface FrameInput {
   ignored?: readonly (StylesheetRecord | StateRecord)[]
 }
 
-/** A string cannot pass about 2^29 code units, so a frame is refused well before that. */
-const DEFAULT_SKELETON_LENGTH = 2 ** 27
+const DEFAULT_SKELETON_LENGTH = MAX_SKELETON_LENGTH
 const NONCE_BYTES = 16
 const NONCE_HEX_LENGTH = NONCE_BYTES * 2
 const NONCE_PATTERN = new RegExp(`^[0-9a-f]{${NONCE_HEX_LENGTH}}$`)

@@ -156,3 +156,6 @@ export function boundsViolation(item: CaptureItem): string | undefined {
 
 /** The most repairs `settleNesting` makes in one call. E9's recipes took at most 9 on its catalogue and 30 on random trees; this is twice that, and untested beyond it. */
 export const DEFAULT_REPAIR_STEPS = 60
+
+/** A string cannot pass about 2^29 code units, so a skeleton is refused well before that. */
+export const MAX_SKELETON_LENGTH = 2 ** 27
