@@ -774,6 +774,18 @@ test('an element with more attributes than the limit is refused, and many attrib
   assert.equal(result.tree.root.children.length, 2)
 })
 
+test('a second resource attribute with the same name takes no token', () => {
+  const context = contextFor(loadedResource('r1', 'image/png'))
+  const ops = build(h('html', {}, h('head'), h('body', {}, h('img', { src: { resource: 'r1' } }))))
+  const image = ops.find((op) => op.op === 'element' && op.name === 'img')
+  assert.ok(image && image.op === 'element')
+  image.attributes.push({ name: 'src', value: { resource: 'r1' } })
+  const result = serializeFrame(frameRecord(), ops, context)
+  assert.equal(result.uses.length, 1)
+  assert.equal(result.html.includes(result.uses[0]?.token ?? 'missing'), true)
+  assert.equal(result.html.split('data:image/png').length, 2)
+})
+
 test('srcdoc, lowsrc and dynsrc on a page element are dropped', () => {
   assert.equal(
     body(h('div', { srcdoc: '<script>x</script>', lowsrc: 'a', dynsrc: 'b', id: 'k' })),

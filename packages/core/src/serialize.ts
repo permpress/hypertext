@@ -383,13 +383,14 @@ function keptAttributes(
   const kept: [string, string][] = []
   const keptNames = new Set<string>()
   for (const attribute of attributes) {
-    const value = attributeValue(writer, elementName, attribute)
-    if (value === undefined) continue
-    // A parser keeps the first of two attributes with one name.
+    // A parser keeps the first of two attributes with one name. Checked before the value is
+    // judged, because judging a resource takes a token.
     if (keptNames.has(attribute.name)) {
       writer.log.note('attribute-dropped', attribute.name)
       continue
     }
+    const value = attributeValue(writer, elementName, attribute)
+    if (value === undefined) continue
     keptNames.add(attribute.name)
     kept.push([attribute.name, value])
   }
