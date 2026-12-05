@@ -134,6 +134,16 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
         sessionId,
       ),
     )
+    // A new document gets new worlds, and an old context number may name another one then.
+    devTools.listen((event) => {
+      const frame = (event.params as { frame?: { parentId?: string } }).frame
+      const isMainFrame =
+        event.method === 'Page.frameNavigated' &&
+        event.sessionId === sessionId &&
+        frame?.parentId === undefined
+      if (isMainFrame)
+        pageLost.abort(new Error('the page navigated, which ends its isolated world'))
+    })
     const evaluating = async (expression: string, contextId?: number) => {
       const value = await evaluateIn(devTools, sessionId, lost, expression, contextId)
       // A verdict is not released after a request that the sinkhole refused.
@@ -177,15 +187,18 @@ export async function evaluateInChrome(
 /**
  * A `Verifier` that decodes in Node, parses in an isolated world of the session's Chrome with
  * `parseTree` (so that script of a page opened with `url` cannot patch the DOM it reads) and
- * judges in Node with `matchTrees`. Each verdict is independent: the parse runs in a new `DOMParser`
+ * judges in Node with `matchTrees`. The session's time limit runs from the browser's start, so a
+ * long-lived session ends at it and every later verdict is refused. Each verdict is independent: the parse runs in a new `DOMParser`
  * document and keeps nothing.
  */
 export function chromeVerify(session: ChromeSession): Verifier {
   return verifyWith(
     // `matchTrees` throws on a tree of the wrong shape, so a page cannot turn a cast into a pass.
-    (text, depthLimit) =>
-      session.evaluateIsolated(
-        `(${parseTree})(${JSON.stringify(text)}, ${depthLimit})`,
-      ) as Promise<TreeDocument>,
+    async (text, depthLimit) => {
+      // As JSON text: a tree nested near the parser's limit is too deep to return by value.
+      const call = `(${parseTree})(${JSON.stringify(text)}, ${depthLimit})`
+      const json = await session.evaluateIsolated(`JSON.stringify(${call})`)
+      return JSON.parse(String(json)) as TreeDocument
+    },
   )
 }

@@ -130,7 +130,7 @@ test('a difference inside template content has a path through content', BROWSER_
 /** A document with `levels` iframes inside one another, each document held as the `srcdoc` of the next. */
 function nestedDocuments(levels: number): string {
   const document = (inner: string) =>
-    `<!doctype html><html><head></head><body>${inner}</body></html>`
+    `<!doctype html><html><head><meta charset="utf-8"></head><body>${inner}</body></html>`
   let html = document('')
   for (let level = 0; level < levels; level += 1) {
     const escaped = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
@@ -300,6 +300,30 @@ test(
         assert.deepEqual(await chromeVerify(own)(text.bytes, text.tree), { ok: true })
       } finally {
         await own.close()
+      }
+    })
+  },
+)
+
+test('a tree nested near the parser limit is returned and verified', BROWSER_TEST, async () => {
+  let deep = el('p', 'bottom')
+  for (let level = 0; level < 400; level += 1) deep = el('div', deep)
+  const written = writePages([pageOf([deep])])
+  assert.deepEqual(await verify(written.bytes, written.tree), { ok: true })
+})
+
+test(
+  'a page that navigates ends the isolated world, and later verdicts are refused',
+  BROWSER_TEST,
+  async () => {
+    await serving({ body: '<p>x</p>' }, async (server, url) => {
+      const own = await openChromeSession({ url, localOrigins: server.origins })
+      try {
+        await own.evaluate('setTimeout(() => location.reload(), 10)')
+        await new Promise((done) => setTimeout(done, 1500))
+        await assert.rejects(chromeVerify(own)(text.bytes, text.tree), /navigated/)
+      } finally {
+        await own.close().catch(() => {})
       }
     })
   },

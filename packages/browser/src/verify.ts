@@ -23,8 +23,24 @@ function srcdocDepth(element: TreeElement): number {
 }
 
 /**
+ * The start the serializer writes: the doctype, `html` with at most `lang` and `dir`, and the
+ * charset declaration first in `head`. A parser drops some bytes without changing the tree, such
+ * as a duplicate attribute, and a file load that finds no charset in its first 1,024 bytes
+ * guesses one, so the tree match alone cannot vouch for this part.
+ */
+const CHARSET_FIRST = /^<!doctype html><html(?: [^>]*)?><head><meta charset="utf-8">/
+/** A file load looks for the charset in this many bytes. */
+const CHARSET_WINDOW_BYTES = 1024
+
+function charsetIsFirst(text: string): boolean {
+  const start = CHARSET_FIRST.exec(text)
+  // The start is ASCII, so its length in code units is its length in bytes.
+  return start !== null && start[0].length <= CHARSET_WINDOW_BYTES
+}
+
+/**
  * A verifier that decodes the bytes as UTF-8, parses the text with `parse`, then judges the
- * result with `matchTrees`. `parse` may run elsewhere, such as in Chrome. It reads as many `srcdoc`
+ * result with `matchTrees`; it also requires the charset declaration first in `head`, inside the first 1,024 bytes. `parse` may run elsewhere, such as in Chrome. It reads as many `srcdoc`
  * levels as the intended tree holds, so that anything deeper in the bytes is a `depth` failure. A
  * throw from `parse` or from the judge is a refusal: this never releases on a parse it cannot trust.
  */
@@ -37,6 +53,10 @@ export function verifyWith(
       text = decodeUtf8Strict(bytes)
     } catch (cause) {
       return { ok: false, reason: 'encoding', path: '#document', detail: `not UTF-8: ${cause}` }
+    }
+    if (!charsetIsFirst(text)) {
+      const detail = 'the charset declaration is not first in head, within the first 1,024 bytes'
+      return { ok: false, reason: 'mismatch', path: '#document', detail }
     }
     return matchTrees(intended, await parse(text, srcdocDepth(intended.root)))
   }

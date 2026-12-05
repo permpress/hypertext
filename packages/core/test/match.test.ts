@@ -245,6 +245,15 @@ const VIOLATIONS: [string, TreeElement][] = [
       ['ping', '#a https://x.example/p'],
     ]),
   ],
+  ['a fragment on img src', el('img', [['src', '#a']])],
+  [
+    'a fragment on iframe src',
+    el('iframe', [
+      ['sandbox', ''],
+      ['src', '#a'],
+    ]),
+  ],
+  ['meta http-equiv without content', el('meta', [['http-equiv', 'refresh']])],
   ['a fragment with a space and a list', el('img', [['src', '#a https://x.example/p.png']])],
   ['an animate element', el('animate')],
   ['an animateMotion element', el('animateMotion')],
@@ -306,6 +315,7 @@ const PASSES: [string, TreeElement][] = [
   ['a token address on video poster', el('video', [['poster', 'data:image/webp;base64,abc123']])],
   ['a token address on source src', el('source', [['src', 'data:audio/ogg;base64,abc123==']])],
   ['a fragment href', el('a', [['href', '#top']])],
+  ['a usemap fragment', el('img', [['usemap', '#map']])],
   ['a frame fragment href', el('a', [['href', 'about:srcdoc#top']])],
   ['an https href on a', el('a', [['href', 'https://x.example/']])],
   ['a mailto href on area', el('area', [['href', 'mailto:a@x.example']])],

@@ -94,7 +94,8 @@ function attributeOf(element: TreeElement, name: string): string | undefined {
 
 function isAllowedAddress(element: TreeElement, attribute: string, value: string): boolean {
   if (LIST_ATTRIBUTES.has(attribute)) return false
-  if (FRAGMENT_ADDRESS.test(value)) return true
+  // A fragment in `src` or `poster` loads the document itself; only `usemap` names a place in it.
+  if (attribute === 'usemap' && FRAGMENT_ADDRESS.test(value)) return true
   const allowedTypes = RESOURCE_SLOTS.get(`${element.name} ${attribute}`)
   const mediaType = DATA_ADDRESS.exec(value)?.[1]
   return allowedTypes !== undefined && mediaType !== undefined && allowedTypes.has(mediaType)
@@ -137,9 +138,10 @@ function elementProblem(element: TreeElement): string | undefined {
   if (BANNED_ELEMENTS.has(name)) return `<${name}> is not allowed`
   if (name === 'meta') {
     const httpEquiv = attributeOf(element, 'http-equiv')
+    const scaffoldContent = httpEquiv === undefined ? undefined : ALLOWED_HTTP_EQUIV.get(httpEquiv)
     if (
       httpEquiv !== undefined &&
-      ALLOWED_HTTP_EQUIV.get(httpEquiv) !== attributeOf(element, 'content')
+      (scaffoldContent === undefined || scaffoldContent !== attributeOf(element, 'content'))
     ) {
       return `meta http-equiv=${shown(httpEquiv)} with another content than the scaffold's`
     }
@@ -291,7 +293,10 @@ function compareElement(
     )
   }
   if (!sameAttributes(intended, parsed)) return fail('mismatch', path, 'the attributes differ')
-  const isCutFrame = parsed.srcdoc === undefined && attributeOf(parsed, 'srcdoc') !== undefined
+  const isCutFrame =
+    parsed.name === 'iframe' &&
+    parsed.srcdoc === undefined &&
+    attributeOf(parsed, 'srcdoc') !== undefined
   if (isCutFrame) return fail('depth', path, 'a frame is nested deeper than the parse went')
   return (
     compareNodes(intended.children, parsed.children, path) ??
