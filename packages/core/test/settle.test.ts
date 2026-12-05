@@ -292,7 +292,7 @@ test('a frame repair reports one loss for the frame, and a top-level repair one 
   const settled = released(await settleNesting(firstOf(doc), ruleVerifier(), noCheck))
   assert.deepEqual(repairLosses(settled.steps), [
     { code: 'nesting-repaired', detail: 'top document: split p (1), wrapped tr in tbody (2)' },
-    { code: 'nesting-repaired', detail: `frame ${BODY}/iframe[1]: split p (1)` },
+    { code: 'nesting-repaired', detail: `frame ${BODY}/iframe[2]: split p (1)` },
   ])
 })
 

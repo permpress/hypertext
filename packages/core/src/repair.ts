@@ -13,6 +13,7 @@ import {
 } from './nesting-rules.ts'
 import { type PathStep, parsePath } from './path.ts'
 import type { Loss } from './report.ts'
+import { RESOURCE_SLOTS, VOID_ELEMENTS } from './rules.ts'
 import { shown } from './text.ts'
 import {
   type TreeDocument,
@@ -80,7 +81,8 @@ function locate(doc: TreeDocument, path: string): Hop[] | null {
     } else if (step === 'srcdoc') {
       const frameRoot = element.srcdoc?.root
       const rootStep = below[at]
-      if (!frameRoot || !isNodeStep(rootStep) || rootStep.name !== frameRoot.name) return null
+      if (!frameRoot || !isNodeStep(rootStep)) return null
+      if (rootStep.name !== frameRoot.name || rootStep.index !== 0) return null
       hops.push({ element, slot: 'srcdoc', index: 0 })
       element = frameRoot
       slot = 'children'
@@ -191,7 +193,11 @@ function findDefect(doc: TreeDocument, path: string): Defect | null {
   return start && firstDefect(start, ancestorsOf(start))
 }
 
-/** Null when the difference is outside the three classes. Looks at the node at `path`, its parent and its next sibling. */
+/**
+ * Null when the difference is outside the three classes. Looks at the node at `path`, at the
+ * element after it when the path names merged text, and at everything below that node, because a
+ * parser that moves a node can leave the difference above the defect.
+ */
 export function classifyDifference(doc: TreeDocument, path: string): RepairClass | null {
   return findDefect(doc, path)?.repairClass ?? null
 }
@@ -239,9 +245,19 @@ function replaceAt(
   return { ...doc, root: edit(doc.root, 0) }
 }
 
-/** Parents that cannot be cut in two and still be what they were: a copy would stand where the parser expects other elements. */
+/** Elements with a resource slot: a copy would repeat the resource's token, or the split would drop it. */
+const HOLDS_RESOURCE = new Set(
+  [...RESOURCE_SLOTS.keys()].map((slot) => slot.split(' ')[0] as string),
+)
+
+/**
+ * Parents that cannot be cut in two and still be what they were: a copy would stand where the
+ * parser expects other elements, the parent has no children to split, or it holds a resource.
+ */
 const NOT_SPLIT: ReadonlySet<string> = new Set([
   ...TABLE_STRUCTURE,
+  ...VOID_ELEMENTS,
+  ...HOLDS_RESOURCE,
   'caption',
   'colgroup',
   'td',
@@ -252,13 +268,20 @@ const NOT_SPLIT: ReadonlySet<string> = new Set([
   'head',
   'body',
   'template',
+  'iframe',
+  'title',
+  'textarea',
 ])
 
 function withoutId(attributes: TreeElement['attributes']): TreeElement['attributes'] {
   return attributes.filter(([name]) => name !== 'id')
 }
 
-/** Closes the parent before the node and opens a copy after it. An empty half is left out, and only the first half keeps the `id`. */
+/**
+ * Closes the parent before the node and opens a copy after it. The first half stays even when it
+ * is empty, so the parent's attributes and `id` are not lost; the copy is left out when empty and
+ * has no `id`.
+ */
 function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } | null {
   const hop = hops.at(-1) as Hop
   const parent = hop.element
@@ -268,11 +291,10 @@ function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names:
   const parts: TreeNode[] = []
   const halves = [nodes.slice(0, hop.index), nodes.slice(hop.index + 1)]
   const [before, after] = halves as [TreeNode[], TreeNode[]]
-  if (before.length > 0) parts.push({ ...parent, children: before })
+  parts.push({ ...parent, children: before })
   parts.push(nodes[hop.index] as TreeNode)
   if (after.length > 0) {
-    const attributes = before.length > 0 ? withoutId(parent.attributes) : parent.attributes
-    parts.push({ ...parent, attributes, children: after })
+    parts.push({ ...parent, attributes: withoutId(parent.attributes), children: after })
   }
   return { doc: replaceAt(doc, hops, hops.length - 2, parts), names: [parent.name] }
 }
@@ -422,9 +444,11 @@ export function repairLosses(steps: readonly RepairStep[]): Loss[] {
   }
   return [...logs].map(([frame, log]) => ({
     code: 'nesting-repaired',
-    detail: `${frame === '' ? 'top document' : `frame ${frame}`}: ${log.losses()[0]?.detail}`,
+    detail: `${frame === '' ? 'top document' : `frame ${frame.slice(0, MAX_FRAME_PATH_SHOWN)}`}: ${log.losses()[0]?.detail}`,
   }))
 }
+
+const MAX_FRAME_PATH_SHOWN = 120
 
 /** The path of the iframe whose document the step is in; empty for the top document. */
 function frameOf(path: string): string {

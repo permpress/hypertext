@@ -52,6 +52,7 @@ const NOT_PATHS: [string, unknown][] = [
   ['an object', { toString: () => 'html[0]' }],
   ['a step without an index', 'html[0]/body'],
   ['a negative index', 'html[0]/body[-1]'],
+  ['an index with a leading zero', 'html[0]/body[01]'],
   ['a fractional index', 'html[0]/body[1.5]'],
   ['an index with a sign', 'html[0]/body[+1]'],
   ['an index over fifteen digits', 'html[0]/body[1234567890123456]'],

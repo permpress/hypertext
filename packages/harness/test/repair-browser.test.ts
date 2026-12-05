@@ -130,18 +130,18 @@ const CASES: [name: string, body: (Piece | string)[], steps: string | null][] = 
   ],
   ['head in the body', [el('head', el('div', 'x'))], null],
   ['a void element with children', [el('hr', 'x')], null],
+  ['p>img>div, an img with children', [el('p', el('img', el('div', 'in')))], null],
+  ['a>img>a, an img with children', [link(el('img', link('y')))], null],
   ['text in img', [el('img', 'x')], null],
   ['div in input', [el('input', el('div', 'x'))], null],
 ]
 
-/** The text of a tree in order, to see that a repair moved none. */
-function textOf(nodes: readonly TreeNode[]): string {
-  return nodes
-    .map((node) => {
-      if (typeof node === 'string') return node
-      return 'comment' in node ? '' : textOf(node.children)
-    })
-    .join('|')
+/** The text nodes of a tree in order, to see that a repair moved none. */
+function textOf(nodes: readonly TreeNode[]): string[] {
+  return nodes.flatMap((node) => {
+    if (typeof node === 'string') return [node]
+    return 'comment' in node ? [] : textOf(node.children)
+  })
 }
 
 function elementNames(nodes: readonly TreeNode[], names = new Set<string>()): Set<string> {
@@ -224,7 +224,7 @@ for (const [name, body, expected] of CASES) {
 
     const bodyBefore = (written.tree.root.children[1] as TreeElement).children
     const bodyAfter = (result.tree.root.children[1] as TreeElement).children
-    assert.equal(textOf(bodyAfter), textOf(bodyBefore), 'the text moved or changed')
+    assert.deepEqual(textOf(bodyAfter), textOf(bodyBefore), 'the text moved or changed')
     const namesBefore = elementNames(bodyBefore)
     for (const added of elementNames(bodyAfter)) {
       assert.ok(namesBefore.has(added) || ['span', 'tbody', 'tr'].includes(added), added)

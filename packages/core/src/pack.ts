@@ -217,6 +217,7 @@ async function packThroughSpool(
   checkEmbeddedBytes(capture, skeleton, limits)
   const { uses } = skeleton.serialized
   const tokenPrefix = skeleton.tokenPrefix
+  checkTokens(skeleton.serialized.html, tokenPrefix, uses)
   await discardUnused(capture, skeleton, spool, abort)
   const settled = await settleNesting(
     skeleton.serialized,

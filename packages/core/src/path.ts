@@ -5,7 +5,7 @@
  */
 export type PathStep = { name: string; index: number } | 'srcdoc' | 'content' | '#document'
 
-const NODE_STEP = /^([^/[\]]+)\[(\d{1,15})\]$/
+const NODE_STEP = /^([^/[\]]+)\[(0|[1-9]\d{0,14})\]$/
 /** Nesting across frames and templates stays under 2 * 512 levels, so a longer path is not one the verifier wrote. */
 const MAX_PATH_STEPS = 4096
 

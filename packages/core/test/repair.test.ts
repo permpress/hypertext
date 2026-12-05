@@ -274,13 +274,13 @@ test('a p holding text, a div and text is split: the p closes before the div and
   assert.deepEqual((bodyOf(after)[2] as TreeElement).attributes, [['class', 'c']])
 })
 
-test('a p that ends with a div leaves no copy, and a p that starts with one leaves no first half', () => {
+test('a p that ends with a div leaves no copy, and a p that starts with one leaves an empty first half', () => {
   const ending = repaired(page(el('p', ['x', el('div')])), `${BODY}/p[0]/div[1]`).doc
   assert.equal(shape(bodyOf(ending)), 'p("x") div()')
   const starting = repaired(page(el('p', [el('div'), 'x'])), `${BODY}/p[0]/div[0]`).doc
-  assert.equal(shape(bodyOf(starting)), 'div() p("x")')
+  assert.equal(shape(bodyOf(starting)), 'p() div() p("x")')
   const only = repaired(page(el('p', [el('div')])), `${BODY}/p[0]/div[0]`).doc
-  assert.equal(shape(bodyOf(only)), 'div()')
+  assert.equal(shape(bodyOf(only)), 'p() div()')
 })
 
 test('the first half of a split keeps the id and the copy has none; every other attribute stays on both', () => {
@@ -296,8 +296,15 @@ test('the first half of a split keeps the id and the copy has none; every other 
     ['class', 'c'],
     ['name', 'n'],
   ])
-  const copyOnly = repaired(page(el('p', [el('div'), 'b'], attributes)), `${BODY}/p[0]/div[0]`).doc
-  assert.deepEqual((bodyOf(copyOnly)[1] as TreeElement).attributes, attributes)
+  const emptyFirst = repaired(
+    page(el('p', [el('div'), 'b'], attributes)),
+    `${BODY}/p[0]/div[0]`,
+  ).doc
+  assert.deepEqual((bodyOf(emptyFirst)[0] as TreeElement).attributes, attributes)
+  assert.deepEqual((bodyOf(emptyFirst)[2] as TreeElement).attributes, [
+    ['class', 'c'],
+    ['name', 'n'],
+  ])
 })
 
 test('a block deep in inline elements is lifted one parent at a time', () => {
@@ -446,7 +453,7 @@ test('a repair in a frame in a frame writes both srcdoc attributes again, and th
   const outer = bodyOf(after)[0] as TreeElement
   const middleAfter = outer.srcdoc as TreeDocument
   const inner = bodyOf(middleAfter)[0] as TreeElement
-  assert.equal(shape(bodyOf(inner.srcdoc as TreeDocument)), 'div()')
+  assert.equal(shape(bodyOf(inner.srcdoc as TreeDocument)), 'p() div()')
   assert.equal(
     inner.attributes.find(([name]) => name === 'srcdoc')?.[1],
     writeTree(inner.srcdoc as TreeDocument),
@@ -458,4 +465,27 @@ test('a repair in a frame in a frame writes both srcdoc attributes again, and th
 test('the html of a frame cannot be split, so a defect there at the root is no repair', () => {
   const doc = page(frameWith(page()))
   assert.equal(repairOnce(doc, `${BODY}/iframe[0]/srcdoc/html[0]`, 0), null)
+})
+
+test('a parent that is void, holds a resource or is raw text is never split, so nothing is deleted with it', () => {
+  for (const name of ['img', 'input', 'video', 'audio', 'iframe', 'textarea']) {
+    const doc = page(el('p', [el(name, [el('div')])]))
+    const path = `${BODY}/p[0]/${name}[0]/div[0]`
+    assert.equal(repairOnce(doc, path, 0), null, name)
+  }
+  const retagOnly = repairOnce(page(el('a', [el('img', [el('a')])])), `${BODY}/a[0]/img[0]/a[0]`, 0)
+  assert.equal(retagOnly?.step.kind, 'retag')
+})
+
+test('an only child that closes its parent leaves the parent, with its attributes, in front of it', () => {
+  const link = el(
+    'a',
+    [el('a', ['y'])],
+    [
+      ['href', '#t'],
+      ['id', 't'],
+    ],
+  )
+  const { doc } = repaired(page(link), `${BODY}/a[0]/a[0]`)
+  assert.equal(writeTree(doc).includes('<a href="#t" id="t"></a><a>y</a>'), true)
 })
