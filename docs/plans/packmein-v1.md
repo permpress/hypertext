@@ -192,7 +192,7 @@ interface Report {
 }
 ```
 
-A file is `partial` when a resource is not embedded or a loss drops content (D27); losses that follow from the options or from policy, such as `style-dropped`, are listed and keep it `complete`. A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
+A file is `partial` when a resource is not embedded or a loss drops content (D27); losses that `LOSS_DROPS_CONTENT` marks as dropping no content, such as `style-dropped`, are listed and keep it `complete`. A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
 
 ### 5.5 The command line mirrors the options
 

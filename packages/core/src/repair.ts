@@ -517,21 +517,27 @@ function frameLabel(frame: string): string {
  */
 export function repairLosses(steps: readonly RepairStep[]): Loss[] {
   const logs = new Map<string, ReturnType<typeof createLossLog>>()
+  const droppedLinks = new Map<string, number>()
   for (const step of steps) {
     const frame = frameOf(step.path)
     const log = logs.get(frame) ?? createLossLog()
     log.note('nesting-repaired', describe(step))
     logs.set(frame, log)
+    if (step.droppedHref) droppedLinks.set(frame, (droppedLinks.get(frame) ?? 0) + 1)
   }
-  const repairs = [...logs].map(([frame, log]) => ({
-    code: 'nesting-repaired',
-    detail: `${frameLabel(frame)}: ${log.losses()[0]?.detail}`,
-  }))
-  const links = steps.filter((step) => step.droppedHref).length
-  // A link without its address is content lost, unlike the repair itself.
-  return links === 0
-    ? repairs
-    : [...repairs, { code: 'reference-dropped', detail: `href (${links})` }]
+  return [...logs].flatMap(([frame, log]) => {
+    const repaired = {
+      code: 'nesting-repaired',
+      detail: `${frameLabel(frame)}: ${log.losses()[0]?.detail}`,
+    }
+    const links = droppedLinks.get(frame)
+    // A link without its address is content lost, unlike the repair itself.
+    if (links === undefined) return [repaired]
+    return [
+      repaired,
+      { code: 'reference-dropped', detail: `${frameLabel(frame)}: href (${links})` },
+    ]
+  })
 }
 
 /** The path of the iframe whose document the step is in; empty for the top document. */
