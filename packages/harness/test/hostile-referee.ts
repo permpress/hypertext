@@ -6,7 +6,7 @@ import type { scratchPages } from './offline-helpers.ts'
 import { isBrowserFinding } from './offline-helpers.ts'
 
 /**
- * A browser strips nothing from a file but its own policy, which E2 removed with the same care:
+ * The referee removes nothing from a file but its policy, as E2 did, and takes the same care:
  * the tag is also written escaped inside each `srcdoc`.
  */
 const POLICY_TAG =
@@ -36,7 +36,7 @@ export async function assertInert(
   isExcused: (finding: Finding) => boolean = () => false,
 ): Promise<void> {
   const check = async (text: string) =>
-    (await pages.check(text)).filter((finding) => !isExcused(finding))
+    (await pages.check(text)).filter((finding) => isBrowserFinding(finding) || !isExcused(finding))
   assert.deepEqual(await check(html), [], `${name}: findings with the policy`)
   const unguarded = withoutPolicy(html, name)
   assert.deepEqual(await check(unguarded), [], `${name}: findings with the policy removed`)

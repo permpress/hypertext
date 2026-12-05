@@ -36,6 +36,8 @@ const UNWRITTEN_ATTRIBUTES = new Set([
 const DATA_ONLY_ATTRIBUTES = new Set(['src', 'poster', 'data'])
 const BINARY_DATA = /^data:(?:image\/(?!svg)|audio\/|video\/|font\/)/i
 const LINK_SCHEMES = /^(?:https?|mailto|tel):/i
+/** A fragment link inside a frame: the serializer writes it against the frame's own address, `about:srcdoc`. */
+const FRAME_FRAGMENT = /^about:srcdoc#/i
 const POLICY = 'content-security-policy'
 /** The policy text that the packer writes into every document. */
 export const POLICY_CONTENT = /content="([^"]*)"/.exec(POLICY_TAG)?.[1]
@@ -55,7 +57,9 @@ function attributeFault(name: string, value: string): string | undefined {
   if (UNWRITTEN_ATTRIBUTES.has(lower)) return `attribute ${name}`
   if (DATA_ONLY_ATTRIBUTES.has(lower) && !BINARY_DATA.test(address)) return `${name}="${value}"`
   const isLink = lower === 'href' || lower.endsWith(':href')
-  if (isLink && !address.startsWith('#') && !LINK_SCHEMES.test(address)) return `${name}="${value}"`
+  const isKept =
+    address.startsWith('#') || FRAME_FRAGMENT.test(address) || LINK_SCHEMES.test(address)
+  if (isLink && !isKept) return `${name}="${value}"`
   return undefined
 }
 

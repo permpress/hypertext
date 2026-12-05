@@ -45,13 +45,15 @@ const ONLY = process.env.HOSTILE_ONLY ? countOf('HOSTILE_ONLY', process.env.HOST
 const SEED_LIST = ONLY ? [ONLY] : Array.from({ length: SEEDS }, (_, index) => index + 1)
 
 /** A run takes about 3 ms a seed; the rest is browser start-up and the file loads. */
-const RUN_LIMIT_MS = 10 * 60_000 + SEED_LIST.length * 50
+/** Each opened file costs three browser starts, so the limit grows with the files too. */
+const MS_PER_LOAD = 30_000
+const RUN_LIMIT_MS = 10 * 60_000 + SEED_LIST.length * 50 + LOADS * MS_PER_LOAD
 const LONG_BROWSER_TEST = { ...BROWSER_TEST, timeout: RUN_LIMIT_MS }
 
 const pages = scratchPages()
 let session: ChromeSession
 before(async () => {
-  session = await openChromeSession({ timeLimitMs: RUN_LIMIT_MS + 60_000 })
+  session = await openChromeSession({ timeLimitMs: 2 * RUN_LIMIT_MS })
   console.log(`Chrome: ${await session.evaluate('navigator.userAgent')}`)
 }, BROWSER_TEST)
 after(() => session?.close(), BROWSER_TEST)
@@ -97,10 +99,10 @@ test('the same seed gives the same records, and other seeds give other records',
 test('a page holds at most 60 elements and 3 frames, over 2,000 seeds', () => {
   for (let seed = 1; seed <= 2000; seed += 1) {
     const page = generatePage(seed)
-    // The three structural elements of each document are not drawn.
+    // Each document adds `html`, `head`, `body`, and a paragraph when it would be empty, outside the budget.
     const seen = collect(page, { names: new Set(), frames: 0, depth: 0 })
     const documents = 1 + seen.frames
-    assert.ok(elementsIn(page) <= MAX_ELEMENTS + 3 * documents, `seed ${seed}: too many elements`)
+    assert.ok(elementsIn(page) <= MAX_ELEMENTS + 4 * documents, `seed ${seed}: too many elements`)
     assert.ok(seen.frames <= MAX_FRAMES, `seed ${seed}: ${seen.frames} frames`)
   }
 })
@@ -192,6 +194,7 @@ const ACTIVE: [string, TreeDocument, RegExp][] = [
   ['an event handler in capitals', treeOf(element('p', [['OnLoad', 'x']])), /event handler OnLoad/],
   ['a javascript link', treeOf(element('a', [['href', 'javascript:1']])), /href/],
   ['a javascript link with a tab', treeOf(element('a', [['href', 'java\tscript:1']])), /href/],
+  ['a link to a blank page', treeOf(element('a', [['href', 'about:blank']])), /href/],
   ['a relative link', treeOf(element('a', [['href', '/x']])), /href/],
   [
     'an image from the network',
@@ -319,6 +322,7 @@ test('the oracle finds each kind of active content, and nothing in a clean tree'
       ['rel', 'x'],
     ]),
     element('a', [['href', '#top']]),
+    FRAMED(element('a', [['href', 'about:srcdoc#top']])),
     element('img', [
       ['src', 'data:image/png;base64,AAAA'],
       ['alt', ''],
@@ -574,6 +578,17 @@ interface Failure {
   shrunk?: Piece | undefined
 }
 
+/** A candidate that makes the run throw is not the failure being shrunk; the shrinker moves on. */
+const survives =
+  (stillFails: (page: Piece) => Promise<boolean>) =>
+  async (page: Piece): Promise<boolean> => {
+    try {
+      return await stillFails(page)
+    } catch {
+      return false
+    }
+  }
+
 /** The text of a fault without its place, so that a shrunk page is held to the same fault. */
 const kindOf = (fault: string): string => fault.replace(/^[^:]*: /, '')
 
@@ -661,10 +676,12 @@ async function fuzzSeeds(seeds: number[], tamper?: Tamper) {
         (await runPage(session, seed, candidate, tamper)).faults.some(
           (fault) => kindOf(fault) === wanted,
         )
-      const shrunk =
-        failures.length < SHRUNK_FAILURES ? await shrink(page, stillFails, SHRINK_TRIES) : undefined
-      failures.push({ seed, faults: run.faults, shrunk })
       console.log(`FAILED seed ${seed}: ${run.faults.join('; ')} (replay: HOSTILE_ONLY=${seed})`)
+      const shrunk =
+        failures.length < SHRUNK_FAILURES
+          ? await shrink(page, survives(stillFails), SHRINK_TRIES)
+          : undefined
+      failures.push({ seed, faults: run.faults, shrunk })
       if (failures.length >= MOST_FAILURES) break
     }
     if (!isReleased(run)) {
@@ -676,7 +693,7 @@ async function fuzzSeeds(seeds: number[], tamper?: Tamper) {
     const html = textOf(run.outcome.bytes)
     if (html.includes('srcdoc=')) tally.withFrame += 1
     if (html.includes('shadowrootmode')) tally.withShadowRoot += 1
-    if (html.includes('data:image')) tally.withImage += 1
+    if (/ (?:src|poster)="data:image\//.test(html)) tally.withImage += 1
     if (sample.offer(seed, html)) sampled.push([seed, html, page])
   }
   return { tally, failures, sampled }
@@ -691,6 +708,7 @@ async function loadSampled(sampled: [number, string, Piece][]): Promise<Failure[
     for (const [index, fault] of results.entries()) {
       const [seed, , page] = batch[index] as [number, string, Piece]
       if (!fault) continue
+      console.log(`FAILED seed ${seed} on opening: ${fault} (replay: HOSTILE_ONLY=${seed})`)
       const stillFails = async (candidate: Piece) => {
         const rerun = await runPack(session, itemsOf(candidate), { randomHex: nonceSource(seed) })
         return (
@@ -700,10 +718,9 @@ async function loadSampled(sampled: [number, string, Piece][]): Promise<Failure[
       }
       const shrunk =
         failures.length < SHRUNK_FAILURES
-          ? await shrink(page, stillFails, SHRINK_TRIES_FOR_LOADS)
+          ? await shrink(page, survives(stillFails), SHRINK_TRIES_FOR_LOADS)
           : undefined
       failures.push({ seed, faults: [fault], shrunk })
-      console.log(`FAILED seed ${seed} on opening: ${fault} (replay: HOSTILE_ONLY=${seed})`)
     }
   }
   return failures
@@ -751,6 +768,7 @@ test(
       assert.ok(tally.withFrame > 0, 'no released file holds a frame')
       assert.ok(tally.withShadowRoot > 0, 'no released file holds a shadow root')
       assert.ok(tally.withImage > 0, 'no released file holds an image')
+      if (LOADS > 0) assert.ok(sampled.length > 0, 'no file was chosen to be opened offline')
     }
   },
 )
