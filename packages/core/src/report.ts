@@ -47,5 +47,6 @@ export const LOSS_CODES = [
   'foreign-content-dropped',
   'media-type-refused',
   'invalid-nesting-dropped',
+  'nesting-repaired',
   'quirks-mode-changed',
 ] as const

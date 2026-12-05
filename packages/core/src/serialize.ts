@@ -1,5 +1,5 @@
 import { PackmeinError } from './errors.ts'
-import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+import { MAX_FRAME_DEPTH, MAX_SKELETON_LENGTH, RECORD_LIMITS } from './limits.ts'
 import { createLossLog, type LossCode, type LossLog } from './losses.ts'
 import type {
   Attribute,
@@ -24,7 +24,6 @@ import {
   HEAD_HAZARD_ELEMENTS,
   IFRAME_ATTRIBUTES,
   isKeptLinkAddress,
-  LEADING_NEWLINE_ELEMENTS,
   LINK_ELEMENTS,
   MAX_DIR_LENGTH,
   MAX_ELEMENT_DEPTH,
@@ -34,7 +33,6 @@ import {
   RESOURCE_SLOTS,
   SCRIPTING_ELEMENTS,
   TEXT_ONLY_ELEMENTS,
-  VOID_ELEMENTS,
 } from './rules.ts'
 import {
   buildSource,
@@ -46,8 +44,17 @@ import {
   type SourceElement,
   type SourceShadow,
 } from './source.ts'
-import { cleanText, escapeAttribute, escapedAttributeLength, escapeText } from './text.ts'
-import type { TreeDocument, TreeElement, TreeNode } from './tree.ts'
+import { cleanText, escapedAttributeLength } from './text.ts'
+import {
+  doctypeTag,
+  endTag,
+  startTag,
+  type TreeDocument,
+  type TreeElement,
+  type TreeNode,
+  writeTree,
+  writtenText,
+} from './tree.ts'
 
 export interface ResourceUse {
   handle: ResourceHandle
@@ -89,8 +96,7 @@ export interface FrameInput {
   ignored?: readonly (StylesheetRecord | StateRecord)[]
 }
 
-/** A string cannot pass about 2^29 code units, so a frame is refused well before that. */
-const DEFAULT_SKELETON_LENGTH = 2 ** 27
+const DEFAULT_SKELETON_LENGTH = MAX_SKELETON_LENGTH
 const NONCE_BYTES = 16
 const NONCE_HEX_LENGTH = NONCE_BYTES * 2
 const NONCE_PATTERN = new RegExp(`^[0-9a-f]{${NONCE_HEX_LENGTH}}$`)
@@ -172,9 +178,8 @@ interface Shared {
   context: SerializeContext
 }
 
-/** The output of one document. */
+/** The document being written. The text itself comes from `writeTree`; the writer only counts it. */
 interface Writer extends Shared {
-  parts: string[]
   /** 0 for the top document, 1 for a frame inside it, and so on. */
   depth: number
 }
@@ -186,10 +191,10 @@ function tooLong(writer: Writer): PackmeinError {
   )
 }
 
-function emit(writer: Writer, text: string): void {
+/** Counts `text` against the limit as it is added to the tree, so that a call too long for the limit stops early. */
+function charge(writer: Writer, text: string): void {
   writer.used.codeUnits += text.length
   if (writer.used.codeUnits > writer.maxLength) throw tooLong(writer)
-  writer.parts.push(text)
 }
 
 /** The nodes a parser reads as the children of `element`: the content of a `template`, else its children. */
@@ -199,8 +204,7 @@ function nodesOf(element: TreeElement): TreeNode[] {
 
 /** Writes a start tag and returns the element the parser must read from it. */
 function openElement(writer: Writer, name: string, attributes: [string, string][]): TreeElement {
-  const written = attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')
-  emit(writer, `<${name}${written}>`)
+  charge(writer, startTag(name, attributes))
   return { namespace: 'html', name, attributes, children: [] }
 }
 
@@ -216,17 +220,13 @@ function appendElement(
 }
 
 function closeElement(writer: Writer, element: TreeElement): void {
-  if (!VOID_ELEMENTS.has(element.name)) emit(writer, `</${element.name}>`)
+  charge(writer, endTag(element.name))
 }
 
 function appendText(writer: Writer, parent: TreeElement, text: string): void {
   if (text === '') return
-  // A parser drops one newline right after these start tags, so a text that starts with one needs another.
   const siblings = nodesOf(parent)
-  const isFirstChild = siblings.length === 0
-  const needsExtraNewline =
-    isFirstChild && LEADING_NEWLINE_ELEMENTS.has(parent.name) && text.startsWith('\n')
-  emit(writer, (needsExtraNewline ? '\n' : '') + escapeText(text))
+  charge(writer, writtenText(parent.name, text, siblings.length === 0))
 
   // A parser reads adjacent text as one node, so the tree holds one string.
   const last = siblings.at(-1)
@@ -671,9 +671,9 @@ function noteIgnoredRecords(log: LossLog, ignored: IgnoredCounts): void {
 
 /** Writes one document: the scaffold, then what the page held. Nested frames are written inside it. */
 function writeDocument(shared: Shared, document: DocumentSource, depth: number): ChildDocument {
-  const writer: Writer = { ...shared, parts: [], depth }
+  const writer: Writer = { ...shared, depth }
   const { source } = document
-  emit(writer, '<!doctype html>')
+  charge(writer, doctypeTag('html'))
   if (document.compatMode === 'quirks') writer.log.note('quirks-mode-changed', 'quirks')
   noteIgnoredRecords(writer.log, document.ignored)
 
@@ -689,7 +689,7 @@ function writeDocument(shared: Shared, document: DocumentSource, depth: number):
 
   // Always standards: the scaffold writes a doctype, and `quirks-mode-changed` reports the change.
   const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }
-  return { html: writer.parts.join(''), tree }
+  return { html: writeTree(tree), tree }
 }
 
 function checkedMaxLength(maxLength: number | undefined): number {
