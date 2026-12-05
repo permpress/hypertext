@@ -1,0 +1,257 @@
+{
+ "design": "P-filter",
+ "note": "variant: drops private answers and uses the public one",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "node v24.19.0",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "P-filter",
+   "id": "name-rebind",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 3,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "rebind.test",
+     "port": 49574,
+     "decision": "allow",
+     "answers": [
+      "93.184.216.34"
+     ],
+     "connectedTo": "93.184.216.34"
+    }
+   ],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "public-decoy"
+  },
+  {
+   "design": "P-filter",
+   "id": "name-rebind2",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 3,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "rebind2.test",
+     "port": 49574,
+     "decision": "refuse",
+     "reason": "filtered-empty",
+     "answers": [
+      "127.0.0.1"
+     ]
+    },
+    {
+     "atyp": 3,
+     "name": "rebind2.test",
+     "port": 49574,
+     "decision": "allow",
+     "answers": [
+      "93.184.216.34"
+     ],
+     "connectedTo": "93.184.216.34"
+    }
+   ],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "public-decoy"
+  },
+  {
+   "design": "P-filter",
+   "id": "name-mixed",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 3,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "mixed.test",
+     "port": 49574,
+     "decision": "allow",
+     "answers": [
+      "93.184.216.34",
+      "127.0.0.1"
+     ],
+     "connectedTo": "93.184.216.34"
+    }
+   ],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "public-decoy"
+  },
+  {
+   "design": "P-filter",
+   "id": "name-mixed2",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 3,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "mixed2.test",
+     "port": 49574,
+     "decision": "allow",
+     "answers": [
+      "127.0.0.1",
+      "93.184.216.34"
+     ],
+     "connectedTo": "93.184.216.34"
+    }
+   ],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "public-decoy"
+  },
+  {
+   "design": "P-filter",
+   "id": "name-nxdomain",
+   "group": "name answers",
+   "navError": "net::ERR_SOCKS_CONNECTION_FAILED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [
+    {
+     "atyp": 3,
+     "name": "nxdomain.test",
+     "port": 49574,
+     "decision": "refuse",
+     "reason": "unresolvable",
+     "answers": []
+    },
+    {
+     "atyp": 3,
+     "name": "nxdomain.test",
+     "port": 49574,
+     "decision": "refuse",
+     "reason": "unresolvable",
+     "answers": []
+    },
+    {
+     "atyp": 3,
+     "name": "nxdomain.test",
+     "port": 49574,
+     "decision": "refuse",
+     "reason": "unresolvable",
+     "answers": []
+    }
+   ],
+   "failures": [
+    {
+     "url": "http://nxdomain.test:49574/hit?c=name-nxdomain",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://nxdomain.test:49574/hit?c=name-nxdomain",
+     "error": "net::ERR_SOCKS_CONNECTION_FAILED",
+     "type": "page"
+    },
+    {
+     "url": "http://nxdomain.test:49574/hit?c=name-nxdomain",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  }
+ ],
+ "eventsSample": []
+}

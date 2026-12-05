@@ -1,0 +1,162 @@
+{
+ "design": "N",
+ "note": "control: no policy, Chrome resolves names itself",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "none",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "N",
+   "id": "scheme-nav-chrome",
+   "group": "scheme",
+   "navError": "no error / chrome:/// | title=About Version | textLength=2488",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchPaused": [],
+   "fetchFailed": [],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "service_worker",
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "scheme-nav-file",
+   "group": "scheme",
+   "navError": "no error / file:///etc/hosts | title= | textLength=372",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchPaused": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "scheme-redirect-to-file",
+   "group": "scheme",
+   "navError": "net::ERR_UNSAFE_REDIRECT / chrome-error:/// | title=public.test | textLength=205",
+   "ran": true,
+   "fixturePaths": [
+    "/r302?to=file%3A%2F%2F%2Fetc%2Fhosts"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchPaused": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "scheme-page-to-file",
+   "group": "scheme",
+   "ran": true,
+   "fixturePaths": [
+    "/c/scheme-page-to-file.html",
+    "/ran?c=scheme-page-to-file",
+    "/ok?c=scheme-page-to-file&img=error",
+    "/ok?c=scheme-page-to-file&fetch=rejected",
+    "/favicon.ico",
+    "/done?c=scheme-page-to-file"
+   ],
+   "oks": [
+    "/ok?c=scheme-page-to-file&img=error",
+    "/ok?c=scheme-page-to-file&fetch=rejected"
+   ],
+   "ok": true,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "file:///etc/hosts",
+     "error": "",
+     "blocked": "other",
+     "type": "page"
+    },
+    {
+     "url": "file:///etc/hosts",
+     "error": "",
+     "blocked": "other",
+     "type": "page"
+    }
+   ],
+   "fetchPaused": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  }
+ ],
+ "eventsSample": []
+}

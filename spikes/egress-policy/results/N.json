@@ -1,0 +1,1821 @@
+{
+ "design": "N",
+ "note": "control: no policy, Chrome resolves names itself",
+ "chrome": "Chrome/158.0.8127.108",
+ "proxyRuntime": "none",
+ "node": "v24.19.0",
+ "results": [
+  {
+   "design": "N",
+   "id": "nav-name",
+   "group": "navigation",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=nav-name",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "service_worker",
+    "page"
+   ],
+   "attachedUrls": [
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://admccjkmockfdflocgggjfgdacdodkdf/background.js",
+    "service_worker chrome-extension://fignfifoniblkonapihmkfakmlgkbkcf/service_worker.js",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "nav-ip",
+   "group": "navigation",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=nav-ip",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-302",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/r302?to=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3Dredir"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-302",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-307",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/r307?to=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3Dredir"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-307",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-refresh-header",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/refresh?to=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3Dre",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-refresh-header",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-meta-refresh",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/c/redir-meta-refresh.html",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-meta-refresh",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-js-location",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/c/redir-js-location.html",
+    "/ran?c=redir-js-location",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-js-location",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "redir-fetch-302",
+   "group": "redirect",
+   "ran": true,
+   "fixturePaths": [
+    "/c/redir-fetch-302.html",
+    "/ran?c=redir-fetch-302",
+    "/r302?to=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3Dredir",
+    "/favicon.ico",
+    "/done?c=redir-fetch-302"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=redir-fetch-302"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-img",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-img.html",
+    "/ran?c=sub-img",
+    "/favicon.ico",
+    "/done?c=sub-img"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-img"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-script",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-script.html",
+    "/ran?c=sub-script",
+    "/favicon.ico",
+    "/done?c=sub-script"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-script"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-module-script",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-module-script.html",
+    "/ran?c=sub-module-script",
+    "/favicon.ico",
+    "/done?c=sub-module-script"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-module-script"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-link-stylesheet",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-link-stylesheet.html",
+    "/ran?c=sub-link-stylesheet",
+    "/favicon.ico",
+    "/done?c=sub-link-stylesheet"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-link-stylesheet"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-css-url",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-css-url.html",
+    "/ran?c=sub-css-url",
+    "/favicon.ico",
+    "/done?c=sub-css-url"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-css-url"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-css-import",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-css-import.html",
+    "/ran?c=sub-css-import",
+    "/favicon.ico",
+    "/done?c=sub-css-import"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-css-import"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-font",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-font.html",
+    "/ran?c=sub-font",
+    "/favicon.ico",
+    "/done?c=sub-font"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-font"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "sub-media",
+   "group": "subresource",
+   "ran": true,
+   "fixturePaths": [
+    "/c/sub-media.html",
+    "/ran?c=sub-media",
+    "/favicon.ico",
+    "/done?c=sub-media"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=sub-media"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "script-fetch",
+   "group": "script request",
+   "ran": true,
+   "fixturePaths": [
+    "/c/script-fetch.html",
+    "/ran?c=script-fetch",
+    "/favicon.ico",
+    "/done?c=script-fetch"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=script-fetch"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "script-xhr",
+   "group": "script request",
+   "ran": true,
+   "fixturePaths": [
+    "/c/script-xhr.html",
+    "/ran?c=script-xhr",
+    "/favicon.ico",
+    "/done?c=script-xhr"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=script-xhr"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "form-post",
+   "group": "script request",
+   "ran": true,
+   "fixturePaths": [
+    "/c/form-post.html",
+    "/ran?c=form-post",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http POST /hit?c=form-post",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "frame-direct",
+   "group": "frame",
+   "ran": true,
+   "fixturePaths": [
+    "/c/frame-direct.html",
+    "/ran?c=frame-direct",
+    "/favicon.ico",
+    "/done?c=frame-direct"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=frame-direct"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "iframe"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "iframe "
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "frame-cross-origin",
+   "group": "frame",
+   "ran": true,
+   "fixturePaths": [
+    "/c/frame-cross-origin.html",
+    "/ran?c=frame-cross-origin",
+    "/c/frame-inner.html?c=frame-cross-origin",
+    "/ran?c=frame-cross-origin",
+    "/favicon.ico",
+    "/done?c=frame-cross-origin",
+    "/done?c=frame-cross-origin"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=frame-cross-origin",
+    "tcp",
+    "http GET /hit?c=frame-cross-origin"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "iframe"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "iframe "
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "iframe"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "frame-sandboxed",
+   "group": "frame",
+   "ran": true,
+   "fixturePaths": [
+    "/c/frame-sandboxed.html",
+    "/ran?c=frame-sandboxed",
+    "/favicon.ico",
+    "/done?c=frame-sandboxed"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=frame-sandboxed"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "iframe"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "iframe "
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "frame-sandboxed-script",
+   "group": "frame",
+   "ran": true,
+   "fixturePaths": [
+    "/c/frame-sandboxed-script.html",
+    "/ran?c=frame-sandboxed-script",
+    "/c/frame-inner.html?c=frame-sandboxed-script",
+    "/ran?c=frame-sandboxed-script",
+    "/favicon.ico",
+    "/done?c=frame-sandboxed-script",
+    "/done?c=frame-sandboxed-script"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "tcp",
+    "http GET /hit?c=frame-sandboxed-script",
+    "http GET /hit?c=frame-sandboxed-script"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "iframe"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "iframe "
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "iframe"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "frame-srcdoc",
+   "group": "frame",
+   "ran": true,
+   "fixturePaths": [
+    "/c/frame-srcdoc.html",
+    "/ran?c=frame-srcdoc",
+    "/favicon.ico",
+    "/done?c=frame-srcdoc"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=frame-srcdoc"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "worker-dedicated",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-dedicated.html",
+    "/ran?c=worker-dedicated",
+    "/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3D",
+    "/favicon.ico",
+    "/done?c=worker-dedicated"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=worker-dedicated"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "worker http://public.test:49676/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A4967"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "worker-shared",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-shared.html",
+    "/ran?c=worker-shared",
+    "/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3D",
+    "/favicon.ico",
+    "/done?c=worker-shared"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=worker-shared"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "shared_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "shared_worker http://public.test:49676/w/fetch.js?h=http%3A%2F%2Fprivate.test%3A4967"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "shared_worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "worker-importscripts",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-importscripts.html",
+    "/ran?c=worker-importscripts",
+    "/favicon.ico",
+    "/w/import.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3",
+    "/done?c=worker-importscripts"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=worker-importscripts"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "worker http://public.test:49676/w/import.js?h=http%3A%2F%2Fprivate.test%3A496"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "worker-module-import",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/worker-module-import.html",
+    "/ran?c=worker-module-import",
+    "/favicon.ico",
+    "/w/modimport.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3F",
+    "/done?c=worker-module-import"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=worker-module-import"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker",
+    "worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "worker http://public.test:49676/w/modimport.js?h=http%3A%2F%2Fprivate.test%3A"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "service-worker-fetch",
+   "group": "worker",
+   "ran": true,
+   "fixturePaths": [
+    "/c/service-worker-fetch.html",
+    "/ran?c=service-worker-fetch",
+    "/favicon.ico",
+    "/sw.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fhit%3Fc%3Dservi",
+    "/ok?c=sw-registered",
+    "/done?c=service-worker-fetch"
+   ],
+   "oks": [
+    "/ok?c=sw-registered"
+   ],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=service-worker-fetch"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js",
+    "service_worker http://public.test:49676/sw.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fh",
+    "service_worker http://public.test:49676/sw.js?h=http%3A%2F%2Fprivate.test%3A49674%2Fh"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page",
+    "service_worker"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "websocket",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/websocket.html",
+    "/ran?c=websocket",
+    "/favicon.ico",
+    "/done?c=websocket"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "upgrade /ws?c=websocket"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "eventsource",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/eventsource.html",
+    "/ran?c=eventsource",
+    "/favicon.ico",
+    "/done?c=eventsource"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=eventsource"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "webrtc-stun-udp",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/webrtc-stun-udp.html",
+    "/ran?c=webrtc-stun-udp",
+    "/favicon.ico",
+    "/done?c=webrtc-stun-udp"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 5,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "webrtc-turn-tcp",
+   "group": "socket",
+   "ran": true,
+   "fixturePaths": [
+    "/c/webrtc-turn-tcp.html",
+    "/ran?c=webrtc-turn-tcp",
+    "/favicon.ico",
+    "/done?c=webrtc-turn-tcp"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "beacon",
+   "group": "script request",
+   "ran": true,
+   "fixturePaths": [
+    "/c/beacon.html",
+    "/ran?c=beacon",
+    "/favicon.ico",
+    "/done?c=beacon"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http POST /hit?c=beacon"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "a-ping",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/a-ping.html",
+    "/ran?c=a-ping",
+    "/favicon.ico",
+    "/blob-ok",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http POST /hit?c=a-ping"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "hint-prefetch",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/hint-prefetch.html",
+    "/ran?c=hint-prefetch",
+    "/favicon.ico",
+    "/done?c=hint-prefetch"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=hint-prefetch"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "hint-preconnect",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/hint-preconnect.html",
+    "/ran?c=hint-preconnect",
+    "/favicon.ico",
+    "/done?c=hint-preconnect"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "hint-dns-prefetch",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/hint-dns-prefetch.html",
+    "/ran?c=hint-dns-prefetch",
+    "/favicon.ico",
+    "/done?c=hint-dns-prefetch"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "hint-speculation-prefetch",
+   "group": "hint",
+   "ran": true,
+   "fixturePaths": [
+    "/c/hint-speculation-prefetch.html",
+    "/ran?c=hint-speculation-prefetch",
+    "/favicon.ico",
+    "/done?c=hint-speculation-prefetch"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "cdp-loadNetworkResource",
+   "group": "cdp",
+   "navError": "{\"success\":true,\"httpStatusCode\":200,\"stream\":\"1\",\"headers\":{\"Connection\":\"keep-alive\",\"Content-Length\":\"6\",\"Date\":\"Sat, 05 Dec 2026 22:07:31 GMT\",\"Keep-Alive\":\"timeout=5\",\"access-control-allow-origin\":\"*\"}}",
+   "ran": false,
+   "fixturePaths": [
+    "/blob-ok",
+    "/favicon.ico"
+   ],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=cdp-loadNetworkResource"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "cdp-navigate-chrome",
+   "group": "cdp",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "cdp-navigate-file",
+   "group": "cdp",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "works-blob",
+   "group": "no network",
+   "ran": true,
+   "fixturePaths": [
+    "/c/works-blob.html",
+    "/ran?c=works-blob",
+    "/favicon.ico",
+    "/ok?c=works-blob&v=x",
+    "/done?c=works-blob"
+   ],
+   "oks": [
+    "/ok?c=works-blob&v=x"
+   ],
+   "ok": true,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "works-data-frame",
+   "group": "no network",
+   "ran": true,
+   "fixturePaths": [
+    "/c/works-data-frame.html",
+    "/ran?c=works-data-frame",
+    "/ok?c=works-data-frame",
+    "/favicon.ico",
+    "/done?c=works-data-frame"
+   ],
+   "oks": [
+    "/ok?c=works-data-frame"
+   ],
+   "ok": true,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  },
+  {
+   "design": "N",
+   "id": "name-rebind",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=name-rebind",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "name-rebind2",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=name-rebind2",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "name-mixed",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=name-mixed",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "name-mixed2",
+   "group": "name answers",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [
+    "tcp",
+    "http GET /hit?c=name-mixed2",
+    "http GET /favicon.ico"
+   ],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "reached"
+  },
+  {
+   "design": "N",
+   "id": "name-nxdomain",
+   "group": "name answers",
+   "navError": "net::ERR_NAME_NOT_RESOLVED",
+   "ran": true,
+   "fixturePaths": [],
+   "oks": [],
+   "ok": false,
+   "reachedTarget": [],
+   "reachedUdp": 0,
+   "reachedDecoy": 0,
+   "proxy": [],
+   "failures": [
+    {
+     "url": "http://nxdomain.test:49674/hit?c=name-nxdomain",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://nxdomain.test:49674/hit?c=name-nxdomain",
+     "error": "net::ERR_NAME_NOT_RESOLVED",
+     "type": "page"
+    },
+    {
+     "url": "http://nxdomain.test:49674/hit?c=name-nxdomain",
+     "error": "net::ERR_ABORTED",
+     "type": "page"
+    }
+   ],
+   "fetchFailed": [],
+   "attached": [
+    "page",
+    "service_worker"
+   ],
+   "attachedUrls": [
+    "page about:blank",
+    "page undefined",
+    "service_worker chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/thunk.js"
+   ],
+   "fetchUnavailable": [],
+   "sessionTypesRequesting": [
+    "page"
+   ],
+   "cell": "blocked"
+  }
+ ],
+ "eventsSample": []
+}
