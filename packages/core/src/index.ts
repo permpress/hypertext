@@ -2,6 +2,7 @@ export { encodeUtf8 } from './bytes.ts'
 export { ERROR_CODES, type ErrorCode, PackmeinError } from './errors.ts'
 export type { CaptureFrame, CaptureHooks, FetchResource, ResourceRequest } from './hooks.ts'
 export { boundsViolation, DEFAULT_FRAME_DEPTH, MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+export { matchTrees } from './match.ts'
 export {
   type AbortSignalLike,
   type CaptureOptions,

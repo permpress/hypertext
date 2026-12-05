@@ -17,6 +17,8 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@packmein/browser": "workspace:*",
+    "@packmein/core": "workspace:*",
     "playwright-core": "1.65.1"
   }
 }

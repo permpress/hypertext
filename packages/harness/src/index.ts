@@ -1,6 +1,13 @@
 export { readLiveBoxes, readSavedBoxes } from './boxes.ts'
 export { compareSize, measured, readOutputSize } from './cost.ts'
 export {
+  type ChromeSession,
+  chromeVerify,
+  evaluateInChrome,
+  type InChromeOptions,
+  openChromeSession,
+} from './in-chrome.ts'
+export {
   type Expectation,
   FIXTURES_ROOT,
   type Fixture,
