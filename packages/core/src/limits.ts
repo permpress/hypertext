@@ -2,6 +2,7 @@ import type {
   Attribute,
   CaptureItem,
   CssSegment,
+  ElementOp,
   NodeOp,
   NodesRecord,
   ResourceChunk,
@@ -66,19 +67,22 @@ function attributeViolation(attribute: Attribute): string | undefined {
   )
 }
 
+function elementViolation(op: ElementOp): string | undefined {
+  const tooManyAttributes = overLimit(
+    `element ${op.id}`,
+    op.attributes.length,
+    RECORD_LIMITS.attributesPerElement,
+    'attributes',
+  )
+  return tooManyAttributes ?? firstViolation(op.attributes, attributeViolation)
+}
+
 function nodeOpViolation(op: NodeOp): string | undefined {
   switch (op.op) {
     case 'text':
       return overLimit(`text node ${op.id}`, op.text.length, RECORD_LIMITS.textLength, 'code units')
     case 'element':
-      return (
-        overLimit(
-          `element ${op.id}`,
-          op.attributes.length,
-          RECORD_LIMITS.attributesPerElement,
-          'attributes',
-        ) ?? firstViolation(op.attributes, attributeViolation)
-      )
+      return elementViolation(op)
     case 'shadow':
       return undefined
     default:

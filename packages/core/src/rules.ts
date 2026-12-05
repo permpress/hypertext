@@ -1,5 +1,6 @@
-// The lists the serializer applies. Each says which row of the E2 serializer table or of plan
-// section 5.7 it comes from; a list marked "ours" goes beyond E2.
+// The lists the serializer applies. Each says why it exists and which row of the E2 serializer
+// table (docs/research/capture-engine/hostile-round-trip.md) it comes from; a list marked "ours"
+// goes beyond E2.
 
 /** E2: "Drop script, noscript, noembed, noframes". */
 export const SCRIPTING_ELEMENTS: ReadonlySet<string> = new Set([
@@ -93,7 +94,7 @@ export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
   'srcdoc',
 ])
 
-/** E2: "Strip shadowrootmode and related attributes" and `on*`; `attributionsrc` is flagged by the harness scan. */
+/** E2: "Strip shadowrootmode and related attributes", and event handlers (any name starting with `on`); `attributionsrc` is flagged by the harness scan. */
 export const DROPPED_ATTRIBUTE_PREFIXES: readonly string[] = ['on', 'shadowroot', 'attributionsrc']
 
 /** E2: "list allowed link schemes". */
@@ -102,7 +103,7 @@ const LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 't
 /** Elements whose `href` is a link a reader follows. */
 export const LINK_ELEMENTS: ReadonlySet<string> = new Set(['a', 'area'])
 
-/** Ours: the media types a resource may carry. None holds markup (E4 item 9). */
+/** Ours: the image types a resource may carry. None holds markup, which a decoder could treat as active (E4 item 9). */
 export const IMAGE_MEDIA_TYPES: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
@@ -110,6 +111,7 @@ export const IMAGE_MEDIA_TYPES: ReadonlySet<string> = new Set([
   'image/webp',
   'image/avif',
 ])
+/** Ours: audio and video types, for the slots that play. */
 export const PLAYABLE_MEDIA_TYPES: ReadonlySet<string> = new Set([
   'audio/mpeg',
   'audio/ogg',
@@ -146,8 +148,8 @@ export const MAX_ELEMENT_DEPTH = 512
 export const POLICY =
   "default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'"
 
-/** The last of the control characters a browser strips from the start of an address. */
-const SPACE = 0x20
+/** A browser strips every character up to and including the space from the start of an address. */
+const LAST_STRIPPED_CODE_UNIT = 0x20
 
 /**
  * The scheme a browser reads from an address, or `undefined` for a relative one. A browser removes
@@ -156,7 +158,8 @@ const SPACE = 0x20
 export function linkScheme(address: string): string | undefined {
   const withoutBreaks = address.replace(/[\t\n\r]/g, '')
   let start = 0
-  while (start < withoutBreaks.length && withoutBreaks.charCodeAt(start) <= SPACE) start += 1
+  while (start < withoutBreaks.length && withoutBreaks.charCodeAt(start) <= LAST_STRIPPED_CODE_UNIT)
+    start += 1
   const cleaned = withoutBreaks.slice(start)
   const colon = cleaned.indexOf(':')
   if (colon < 1) return undefined

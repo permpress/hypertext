@@ -62,14 +62,15 @@ export interface SerializeContext {
 }
 
 const NONCE_BYTES = 16
-const NONCE_PATTERN = /^[0-9a-f]{32}$/
+const NONCE_HEX_LENGTH = NONCE_BYTES * 2
+const NONCE_PATTERN = new RegExp(`^[0-9a-f]{${NONCE_HEX_LENGTH}}$`)
 const NONCE_ATTEMPTS = 4
 const COUNTER_WIDTH = 8
+const TOKEN_COUNTER = new RegExp(`^[a-z0-9]{${COUNTER_WIDTH}}$`)
 const COUNTER_BASE = 36
 const COUNTER_LIMIT = COUNTER_BASE ** COUNTER_WIDTH
-/** Letters and digits only, so a token is valid base64 in a `data:` address. */
+/** Lowercase letters and digits are base64 characters that no escaping or case folding changes. */
 const TOKEN_PREFIX = /^[a-z0-9]+$/
-const TOKEN_COUNTER = /^[a-z0-9]{8}$/
 const WHITESPACE_ONLY = /^[\t\n\f\r ]*$/
 
 /** Core names no `crypto` type, so the one global it needs is described here. */
@@ -90,7 +91,8 @@ function secureRandomHex(byteCount: number): string {
 }
 
 /**
- * Draws `pm` and 32 random hex characters, again if any string holds them. A page cannot guess a
+ * Draws `pm` and 32 random hex characters, again if any string holds them. `randomHex` is a
+ * parameter so that tests can supply a fixed source. A page cannot guess a
  * nonce, so it cannot forge a token by splitting the prefix around an element that is dropped.
  */
 export function chooseTokenPrefix(
@@ -113,8 +115,9 @@ export function chooseTokenPrefix(
 export function createTokenCounter(): () => string {
   let count = 0
   return () => {
-    if (count >= COUNTER_LIMIT)
+    if (count >= COUNTER_LIMIT) {
       throw new PackmeinError('INVALID_INPUT', 'too many tokens in one capture')
+    }
     const counter = count.toString(COUNTER_BASE).padStart(COUNTER_WIDTH, '0')
     count += 1
     return counter
@@ -196,8 +199,9 @@ function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): Sour
   let root: SourceElement | undefined
 
   for (const op of ops) {
-    if (op.id === 0 || placed.has(op.id))
+    if (op.id === 0 || placed.has(op.id)) {
       throw invalidInput(frame, `node id ${op.id} is not unique`)
+    }
     if (op.op === 'shadow') {
       const host = placed.get(op.host)
       if (host?.kind !== 'element' && host?.kind !== 'unwritten') {
@@ -218,8 +222,9 @@ function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): Sour
       continue
     }
     if (op.op === 'text') {
-      if (parent === 'document')
+      if (parent === 'document') {
         throw invalidInput(frame, `text node ${op.id} stands beside the root`)
+      }
       parent.source.children.push(op)
       placed.set(op.id, { kind: 'text' })
       continue
@@ -232,8 +237,9 @@ function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): Sour
       placed.set(op.id, { kind: 'element', source, depth: 1 })
     } else {
       const depth = parent.depth + 1
-      if (depth > MAX_ELEMENT_DEPTH)
+      if (depth > MAX_ELEMENT_DEPTH) {
         throw invalidInput(frame, `nesting deeper than ${MAX_ELEMENT_DEPTH}`)
+      }
       parent.source.children.push(source)
       placed.set(op.id, { kind: 'element', source, depth })
     }
@@ -311,8 +317,11 @@ function appendText(writer: Writer, parent: TreeElement, text: string): void {
   }
 }
 
-/** The data address for a resource, or `undefined` after noting why the attribute goes. */
-function resourceAddress(
+/**
+ * The data address for a resource, or `undefined` after noting why the attribute goes. A kept
+ * resource takes the next token and is recorded in `writer.uses`.
+ */
+function claimResourceAddress(
   writer: Writer,
   elementName: string,
   attributeName: string,
@@ -335,7 +344,10 @@ function resourceAddress(
   }
   const counter = writer.context.nextToken()
   if (!TOKEN_COUNTER.test(counter)) {
-    throw new PackmeinError('INVALID_INPUT', 'a token counter must be 8 characters of 0-9 and a-z')
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `a token counter must be ${COUNTER_WIDTH} characters of 0-9 and a-z`,
+    )
   }
   const token = writer.context.tokenPrefix + counter
   writer.uses.push({ handle, token, mediaType })
@@ -349,7 +361,10 @@ function isDroppedAttributeName(name: string): boolean {
   )
 }
 
-/** The value to write, or `undefined` after noting why the attribute goes. */
+/**
+ * The value to write, or `undefined` after noting why the attribute goes. It can take a token
+ * (through `claimResourceAddress`), so call it once per attribute, and only for one to keep.
+ */
 function attributeValue(
   writer: Writer,
   elementName: string,
@@ -364,7 +379,8 @@ function attributeValue(
     writer.log.note('style-dropped', 'style attribute')
     return undefined
   }
-  if (typeof value !== 'string') return resourceAddress(writer, elementName, name, value.resource)
+  if (typeof value !== 'string')
+    return claimResourceAddress(writer, elementName, name, value.resource)
 
   const text = cleanText(value)
   const isKeptLink = name === 'href' && LINK_ELEMENTS.has(elementName) && isKeptLinkAddress(text)
@@ -397,32 +413,42 @@ function keptAttributes(
   return kept
 }
 
-type ElementFate = { writeAs: string } | { drop: LossCode | undefined; label: string }
+/** `lossCode: undefined` drops the element without a loss. `lossName` is what the loss lists. */
+type ElementFate =
+  | { action: 'write'; name: string }
+  | { action: 'drop'; lossCode: LossCode | undefined; lossName: string }
 
 function metaFate(op: ElementOp): ElementFate {
   const names = op.attributes.map((attribute) => attribute.name.toLowerCase())
-  if (names.includes('http-equiv')) return { drop: 'element-dropped', label: 'meta' }
+  if (names.includes('http-equiv'))
+    return { action: 'drop', lossCode: 'element-dropped', lossName: 'meta' }
   // The scaffold declares the charset, so a page's own declaration needs no loss.
-  if (names.includes('charset')) return { drop: undefined, label: 'meta' }
-  return { writeAs: 'meta' }
+  if (names.includes('charset')) return { action: 'drop', lossCode: undefined, lossName: 'meta' }
+  return { action: 'write', name: 'meta' }
 }
 
 function judgeElement(op: ElementOp): ElementFate {
   const { name } = op
   if (op.namespace !== 'html')
-    return { drop: 'foreign-content-dropped', label: `${op.namespace}:${name}` }
-  if (!ELEMENT_NAME.test(name)) return { drop: 'element-dropped', label: name }
-  if (name === 'style') return { drop: 'style-dropped', label: 'style element' }
+    return {
+      action: 'drop',
+      lossCode: 'foreign-content-dropped',
+      lossName: `${op.namespace}:${name}`,
+    }
+  if (!ELEMENT_NAME.test(name))
+    return { action: 'drop', lossCode: 'element-dropped', lossName: name }
+  if (name === 'style')
+    return { action: 'drop', lossCode: 'style-dropped', lossName: 'style element' }
   if (
     SCRIPTING_ELEMENTS.has(name) ||
     HEAD_HAZARD_ELEMENTS.has(name) ||
     EMBEDDING_ELEMENTS.has(name) ||
     FOREIGN_LOOKALIKE_ELEMENTS.has(name)
   ) {
-    return { drop: 'element-dropped', label: name }
+    return { action: 'drop', lossCode: 'element-dropped', lossName: name }
   }
   if (name === 'meta') return metaFate(op)
-  return { writeAs: RENAMED_TO_PRE.has(name) ? 'pre' : name }
+  return { action: 'write', name: RENAMED_TO_PRE.has(name) ? 'pre' : name }
 }
 
 function writeChild(writer: Writer, child: SourceChild, parent: TreeElement): void {
@@ -435,12 +461,12 @@ function writeChild(writer: Writer, child: SourceChild, parent: TreeElement): vo
     return
   }
   const fate = judgeElement(child.op)
-  if ('drop' in fate) {
-    if (fate.drop) writer.log.note(fate.drop, fate.label)
+  if (fate.action === 'drop') {
+    if (fate.lossCode) writer.log.note(fate.lossCode, fate.lossName)
     return
   }
-  const attributes = keptAttributes(writer, fate.writeAs, child.op.attributes)
-  const element = appendElement(writer, parent, fate.writeAs, attributes)
+  const attributes = keptAttributes(writer, fate.name, child.op.attributes)
+  const element = appendElement(writer, parent, fate.name, attributes)
   for (const grandchild of child.children) writeChild(writer, grandchild, element)
   closeElement(writer, element)
 }
@@ -468,6 +494,8 @@ function rootAttributes(writer: Writer, attributes: readonly Attribute[]): [stri
 
 function writeHead(writer: Writer, html: TreeElement, source: SourceElement | undefined): void {
   const head = appendElement(writer, html, 'head', [])
+  // These come first: a file load looks for the charset in its first 1,024 bytes, and the policy
+  // must apply before anything of the page.
   appendElement(writer, head, 'meta', [['charset', 'utf-8']])
   appendElement(writer, head, 'meta', [
     ['http-equiv', 'content-security-policy'],
@@ -477,6 +505,7 @@ function writeHead(writer: Writer, html: TreeElement, source: SourceElement | un
     ['http-equiv', 'x-dns-prefetch-control'],
     ['content', 'off'],
   ])
+  // The scaffold's `head` takes no attributes.
   for (const attribute of source?.op.attributes ?? []) {
     writer.log.note('attribute-dropped', attribute.name)
   }
@@ -499,17 +528,18 @@ function firstElementNamed(source: SourceElement, name: string): SourceElement |
 }
 
 /**
- * Writes anything beside `head` and `body` after the body. A parser moves it elsewhere, so the
- * tree and the string disagree and the verifier refuses the capture.
+ * Writes anything beside `head` and `body` after the body, on purpose where a parser will not
+ * keep it: the tree and the string then disagree and the verifier refuses the capture.
  */
 function writeStrays(
   writer: Writer,
   html: TreeElement,
   source: SourceElement,
-  written: SourceChild[],
+  head: SourceElement | undefined,
+  body: SourceElement | undefined,
 ): void {
   for (const child of source.children) {
-    if (written.includes(child)) continue
+    if (child === head || child === body) continue
     if (!isElement(child) && WHITESPACE_ONLY.test(child.text)) continue
     writeChild(writer, child, html)
   }
@@ -543,12 +573,7 @@ export function serializeFrame(
   const body = firstElementNamed(source, 'body')
   writeHead(writer, html, head)
   writeBody(writer, html, body)
-  writeStrays(
-    writer,
-    html,
-    source,
-    [head, body].filter((part) => part !== undefined),
-  )
+  writeStrays(writer, html, source, head, body)
   closeElement(writer, html)
 
   const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }

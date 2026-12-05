@@ -10,6 +10,13 @@ function printable(name: string): string {
   return name.slice(0, MAX_NAME_LENGTH).replace(/[^\x20-\x7e]/g, '?')
 }
 
+function detailOf(counts: Map<string, number>): string {
+  const entries = [...counts].map(([name, count]) => `${name} (${count})`)
+  const listed = entries.slice(0, MAX_NAMES_LISTED).join(', ')
+  const unlisted = entries.length - MAX_NAMES_LISTED
+  return unlisted > 0 ? `${listed}, and ${unlisted} more` : listed
+}
+
 export interface LossLog {
   note: (code: LossCode, name: string) => void
   /** One loss per code, in the order each code first appeared. */
@@ -18,13 +25,6 @@ export interface LossLog {
 
 export function createLossLog(): LossLog {
   const countsByCode = new Map<LossCode, Map<string, number>>()
-
-  function detailOf(counts: Map<string, number>): string {
-    const entries = [...counts].map(([name, count]) => `${name} (${count})`)
-    const listed = entries.slice(0, MAX_NAMES_LISTED).join(', ')
-    const unlisted = entries.length - MAX_NAMES_LISTED
-    return unlisted > 0 ? `${listed}, and ${unlisted} more` : listed
-  }
 
   return {
     note(code, name) {
