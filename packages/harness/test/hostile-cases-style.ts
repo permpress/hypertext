@@ -152,6 +152,7 @@ export const OTHERS: HostileCase[] = [
       ),
     expect: 'rejected',
     by: 'verifier',
+    reason: 'mismatch',
   },
   link('frameset', el('frameset', { onload: PWN }, el('frame', { src: `${REMOTE}/fr` })), [
     /frameset/,

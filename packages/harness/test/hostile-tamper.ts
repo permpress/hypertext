@@ -236,8 +236,12 @@ const E4_EDITS: [string, Edit][] = [
       ),
   ],
   [
-    'token in an unquoted attribute, then a handler',
+    'token in an unquoted attribute, then a slash and a handler',
     (h, u) => h.replace(`src="${dataOf(first(u))}"`, `src=${dataOf(first(u))}/onerror=x()`),
+  ],
+  [
+    'token in an unquoted attribute, then a handler after a space',
+    (h, u) => h.replace(`src="${dataOf(first(u))}"`, `src=${dataOf(first(u))} onerror=x()`),
   ],
 ]
 

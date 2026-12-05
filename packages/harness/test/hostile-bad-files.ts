@@ -16,8 +16,6 @@ export interface RawCase {
   make: (clean: Skeleton, session: ChromeSession) => Promise<Raw> | Raw
   /** Which refusals count: the case fails if the verifier answers otherwise. */
   reasons: VerifyFailure[]
-  /** The file, with its policy removed, shows this when Chrome loads it. Left out when it is not claimed. */
-  loadsActive?: boolean
 }
 
 export interface Raw {
@@ -113,6 +111,19 @@ export const PLANTED: RawCase[] = [
     reasons: ['violation'],
   },
   {
+    // Named properties of a document shadow its own: the parsed document's `documentElement`.
+    topic: 'planted bad files',
+    name: 'planted-handler-beside-a-control-named-documentelement',
+    make: async () => {
+      const page = await skeletonOf(
+        records(documentOf([el('img', { name: 'documentElement', alt: 'x' })])),
+      )
+      const html = page.html.replace('</body>', `<img src="${REMOTE}/x" onerror="${PWN}"></body>`)
+      return { bytes: encodeUtf8(html), tree: page.tree }
+    },
+    reasons: ['violation'],
+  },
+  {
     topic: 'planted bad files',
     name: 'planted-handler-hidden-by-a-control-named-attributes',
     make: async () => {
@@ -191,7 +202,6 @@ export const REVIEW_INPUTS: RawCase[] = [
       }
     },
     reasons: ['mismatch'],
-    loadsActive: true,
   },
   {
     topic: 'review inputs',

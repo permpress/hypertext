@@ -32,7 +32,7 @@ Everything else stays refused. The exact tree match is the only gate. The loss c
 - [E9 todo](../done/E9-nesting-repair.md): the experiment's scope and its code, which is on a branch that is never merged.
 - [B9a](../done/B9a-serializer-documents.md): the serializer, the tree types, the filter rules and the refusal this todo narrows. [B9b](../done/B9b-serializer-shadow-and-frames.md): `srcdoc` frames.
 - [B9c](../done/B9c-spooling-packer.md): `pack`, where the loop sits. [B9d](../done/B9d-browser-verifier.md): `matchTrees`, the `path` grammar, and `parseTree`, which parses without running script or loading anything.
-- [B9e](B9e-hostile-cases.md) and [B9f](B9f-hostile-generated-trees.md): the cases whose expectations change.
+- [B9e](../done/B9e-hostile-cases.md) and [B9f](B9f-hostile-generated-trees.md): the cases whose expectations change.
 
 ## Scope
 

@@ -111,6 +111,7 @@ export const FORGERIES: HostileCase[] = [
     [el('p', {}, HEAD, el('script', {}, 'x'), TAIL)],
     {
       expect: 'released',
+      // The random nonce protects it; the dropped script is incidental.
       by: 'serializer',
       losses: ['element-dropped'],
     },
@@ -331,7 +332,7 @@ export const RESOURCES: HostileCase[] = [
       ),
       ...resourceItems('r1', 'image/png', IMAGE_BYTES),
     ],
-    { by: 'escaping', absent: [/<script/, /<img src=x/] },
+    { by: 'escaping', absent: [/<script/, /<img src="http/] },
   ),
   resourceCase(
     'image-bytes-that-cover-all-base64-symbols',
