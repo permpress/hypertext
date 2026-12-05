@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | ID | `B9b` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7 and 9.2 (row 9) |
 | Depends on | B9a |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `feat/b9b-serializer-shadow-and-frames` |
+| Branch | `feat/b9b-shadow-and-frames` |
 | PR title | `feat(core): serialize open shadow roots and sandboxed srcdoc frames` |
 | Size | M (planned 250 to 350 lines, tests included) |
 | PR | — |
