@@ -1,6 +1,47 @@
-import type { LOSS_CODES, Loss } from './report.ts'
+import { LOSS_CODES, type Loss } from './report.ts'
 
 export type LossCode = (typeof LOSS_CODES)[number]
+
+/**
+ * Whether a loss means the file lacks something the page showed. Such a loss makes a report
+ * `partial`; an informational one is listed and leaves the report `complete`. The record is typed
+ * on `LOSS_CODES`, so a code added without a line here fails to compile.
+ */
+export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
+  // The frame's document is replaced by an empty one.
+  'frame-unreadable': true,
+  // A resource that failed, was blocked or was oversized is missing.
+  'resource-unreadable': true,
+  // An element and what it holds are gone. Scripts and other policy drops use this code too.
+  'element-dropped': true,
+  // An attribute is gone. Event handlers and root attributes use this code too.
+  'attribute-dropped': true,
+  // An address the file does not keep, so an image or a link is gone.
+  'reference-dropped': true,
+  // A resource of a type its slot does not take is missing.
+  'media-type-refused': true,
+  // SVG and MathML are not written.
+  'foreign-content-dropped': true,
+  // A node that HTML cannot hold is gone.
+  'invalid-nesting-dropped': true,
+  // CSS is dropped by design until the styles step (D24).
+  'style-dropped': false,
+  // The serializer writes no element state yet, whatever `formText` says. This also covers a canvas image.
+  'state-dropped': false,
+  // The file is written in standards mode, which the report notes.
+  'quirks-mode-changed': false,
+  // A repair keeps every text node in order. A retag that removes an `href` adds `reference-dropped`.
+  'nesting-repaired': false,
+}
+
+function isKnownCode(code: string): code is LossCode {
+  return (LOSS_CODES as readonly string[]).includes(code)
+}
+
+/** A code that is not in `LOSS_CODES`, such as one a route adds, is assumed to drop content: nothing says otherwise. */
+export function dropsContent(loss: Loss): boolean {
+  return !isKnownCode(loss.code) || LOSS_DROPS_CONTENT[loss.code]
+}
 
 const MAX_NAMES_LISTED = 20
 const MAX_NAME_LENGTH = 40

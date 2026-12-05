@@ -70,6 +70,12 @@ As of December 2026, in our view:
 | D23 | No changeset for B8's `@packmein/core` types until the engine pieces (B9 onward) give them a use | On 2026-12-05 the owner chose 'Not yet' for a changeset on B8's new types |
 | D24 | Drop CSS with a reported loss until the styles todos | On 2026-12-05 the owner chose 'Drop CSS with a loss for now' |
 | D25 | One set of limits on every route as the default; the Chrome step overrides it per route | On 2026-12-05 the owner chose 'One set now, per route later' for limits |
+| D26 | `limits.totalBytes` bounds the embedded output bytes only: the raw bytes of everything the file embeds, a resource used twice counted twice. It does not bound spool bytes, and a resource nothing uses does not count. `limits.resourceBytes` still bounds each resource | On 2026-12-05 the owner chose 'Embedded output bytes only' for `limits.totalBytes` |
+| D27 | A file is `partial` only when a loss drops content. Losses that follow from the options or from policy are listed in `losses` and keep the file `complete` | On 2026-12-05 the owner chose 'Only losses that drop content' for when a file is `partial` |
+| D28 | The browser verifier's scan stays strict: fragments only on `usemap` and `href`, any `style` attribute a violation, elements outside HTML and `noscript` banned. It loosens only with evidence, when the styles todo needs `style` attributes | On 2026-12-05 the owner chose 'Yes, keep it strict' for B9d's scan |
+| D29 | The default limits are 25 MiB per resource (`resourceBytes`) and 200 MiB in all (`totalBytes`), provisional until the Chrome step measures real pages; per-route overrides come later (D25) | On 2026-12-05 the owner chose '25 MiB per resource, 200 MiB total' for the defaults |
+| D30 | B9g keeps three rules as built: `name` and `for` stay copied onto both halves of a repair split; the `rt` and `option` rules read the parent only; a table part inside the same part (such as `tr` in `tr`) stays refused until real pages show how often it occurs | On 2026-12-06 the owner chose 'Keep copying', 'Keep the rule as built' and 'Keep refused for now' for those three B9g questions |
+| D31 | The packer and the offline scan agree on the frame depth limit, so that our own scan never flags a file the packer released | On 2026-12-06 the owner chose 'Yes, align them' for B9e's depth question |
 
 D15 to D18 answer four questions asked after the experiments; section 9.3 records each. D20 and D21 answer the questions that E8 and E9 left open; sections 5.2, 5.7 and 9.1 carry the details.
 
@@ -82,7 +88,19 @@ Our reading of D22 to D25, which the owner may correct: D22 to D25 answer four q
 - **D22:** the hook saves the getters before page scripts run and exposes one frozen object. On the Chrome route the walk also runs in an isolated world with the saved getters. For late injection the owner accepted the limit, and the report says so with the loss `getters-replaced`, a report field `getters` (`early`, `isolated`, `late-unflagged` or `late-flagged`) and a `frame-unavailable` flag. The pristine frame is not a source of truth. B10 carries the changes. Whether a `late-unflagged` capture may be `complete` is not decided; B10 lists it.
 - **D23:** B8's types ship with no changeset, and the B9 pull requests and B10 add none. The owner names the point at which core's new surface ships; no todo adds the changeset on its own.
 - **D24:** from B9 to B10, every `style` element and attribute is dropped and reported as the loss `style-dropped`. A styles todo, the first of row 11 onward in section 9.2, replaces the drop with CSS rewriting.
-- **D25:** the defaults are 100,000 nodes, 1 MiB per text node or stylesheet (E4's Workers numbers) and frame depth 8, on every route. The Chrome step overrides them per route once measured. The defaults for `resourceBytes` and `totalBytes` are not decided.
+- **D25:** the defaults are 100,000 nodes, 1 MiB per text node or stylesheet (E4's Workers numbers) and frame depth 8, on every route. The Chrome step overrides them per route once measured. The defaults for `resourceBytes` and `totalBytes` are not decided (decided later: see D29).
+
+Our reading of D26 to D31, which the owner may correct: D26 to D29 answer four questions asked on 2026-12-05, and D30 and D31 four more asked on 2026-12-06, after B9c, B9d, B9e and B9g.
+
+- **D26:** `totalBytes` is a ceiling on the file's embedded bytes. A page that embeds more is refused with `INVALID_INPUT`, as before. A resource that is loaded but unused is discarded and no longer counts, so it can no longer fail the call; `totalBytes` no longer bounds the spool. The spool is bounded only by `resourceBytes` for each resource and by the ceiling of 100,000 frames, resources and chunks, which allows about 24 GiB of chunks. A host that uses `memorySpool()` must bound that itself, and the call is refused for a page over `totalBytes` only after the stream is read.
+- **D27:** the classification is one table in core, `LOSS_DROPS_CONTENT` in `losses.ts`, keyed by every loss code, and `pack` derives `status` from it. A resource that is not embedded also makes the file `partial`. Content is lost, so `partial`: `frame-unreadable`, `resource-unreadable`, `element-dropped`, `attribute-dropped`, `reference-dropped`, `media-type-refused`, `foreign-content-dropped` and `invalid-nesting-dropped`. Only reported, so `complete`: `style-dropped` (D24), `state-dropped`, `quirks-mode-changed` and `nesting-repaired`. A code that is not in the table, such as one a route adds, counts as dropping content until someone classifies it.
+- **D27, `nesting-repaired`:** B9g set `partial` for it "as for any loss" (B9c's rule). E9 describes the loss as "a repair that keeps content", reserving `invalid-nesting-dropped` for a node removed. We read the owner's rule with E9: a repair keeps every text node in order and the structure the parser reads, so no content is lost, and the file stays `complete`. One repair does lose something: retagging a link to `span` removes its `href`. The packer then adds a `reference-dropped` loss, so that file is `partial`. A retag of a form inside a paragraph can change what the node does, not what the page says; the loss `detail` names each repair, and the owner may rule that any retag drops content.
+- **D27, open, `state-dropped`:** the serializer writes no element state yet, so it notes `state-dropped` for every state record, including a canvas image, whatever `formText` says. We followed the owner's rule and classified the code as informational, so a page whose content is a drawn canvas is `complete` today. Split the code, or classify it as dropping content until state is written, if the owner prefers.
+- **D27, open:** `element-dropped` and `attribute-dropped` also report scripts, `link`, `template` and `meta` refresh elements and event-handler attributes, which are dropped by policy. We followed the owner's list and classified both codes as dropping content, so a page with a `script` is `partial` today. Splitting each code into a policy loss and a content loss needs the owner's decision.
+- **D30:** nothing changes in the code. The three rules stay as B9g built them, and the owner may revisit the table case when real pages show how often it occurs.
+- **D28:** nothing in the code changes. Sections 5.2 and 5.7 now say what B9d built.
+- **D31:** the packer writes frames down to `DEFAULT_FRAME_DEPTH` (8, from D25), and an image in the deepest one is embedded. The offline scan in `packages/harness/src/scan.ts` allowed a depth of 8 but counts a `data:` address as one more level, so it flagged that same image as `nested too deeply`. We aligned them in the scan: its limit is now `DEFAULT_FRAME_DEPTH + 1`, which is 9. We chose the scan's number, not the packer's, because lowering the packer to 7 would change D25's number, and the scan stays fail-closed: it accepts every file the packer releases at the default depth, flags a `data:` address in a ninth frame, and flags frames from the tenth on. The limit bounds the scan's own work; it is not a safety rule, so a plain ninth frame passes. A caller who sets `limits.frameDepth` above 8 can still produce a file that the scan flags; the scan has no option to follow it.
+- **D29:** the numbers are `DEFAULT_RESOURCE_BYTES` and `DEFAULT_TOTAL_BYTES` in `limits.ts`. A caller who sets one limit keeps the default for the other. A caller may set either above the default.
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -123,6 +141,8 @@ How very large output is verified in a browser: [E8](../research/capture-engine/
 
 Proposed, from E2: verify the encoded UTF-8 bytes, require an exact tree match including each `srcdoc`, and reject closed shadow roots, which `parseHTMLUnsafe` can hide. Under D20, "the encoded bytes" means the skeleton; the tokens are then replaced by base64.
 
+**Decided by the owner (D28):** the browser verifier's scan stays strict. It allows a fragment only on `usemap` and `href`, treats every `style` attribute as a violation (D24 drops all CSS) and bans elements outside HTML and `noscript`. It loosens only with evidence, when the styles todo needs `style` attributes. See [B9d](../todos/done/B9d-browser-verifier.md).
+
 A caller that streams output receives it only after verification.
 
 ### 5.3 The options say what each route cannot do
@@ -140,6 +160,7 @@ interface CaptureOptions {
   media?: 'poster' | 'embed'           // 'poster'
   fonts?: 'embed' | 'local' | 'omit'   // 'embed'
   limits?: { resourceBytes?: number; totalBytes?: number; nodes?: number; frameDepth?: number }
+                                       // 25 MiB, 200 MiB embedded, 100,000, 8 (D25, D29)
   allowPrivateNetwork?: boolean        // false
   signal?: AbortSignal
 }
@@ -174,7 +195,7 @@ interface Report {
 }
 ```
 
-A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
+A file is `partial` when a resource is not embedded or a loss drops content (D27); losses that `LOSS_DROPS_CONTENT` marks as dropping no content, such as `style-dropped`, are listed and keep it `complete`. A timeout with a usable page gives a partial file. Errors are `INVALID_INPUT`, `UNSUPPORTED_OPTION`, `NO_BROWSER`, `NAVIGATION`, `BLOCKED_ADDRESS`, `TIMEOUT_NO_SNAPSHOT`, `UNSAFE_OUTPUT` and `ABORTED`.
 
 ### 5.5 The command line mirrors the options
 
@@ -203,7 +224,7 @@ These apply to the core (D16). The result pages for [E1](../research/capture-eng
 
 - Add `x-dns-prefetch-control: off` to every document and frame.
 - Remove resource hints, refresh tags, `base`, `ping`, and every `srcset` or `imagesrcset` that is not embedded.
-- Allow a loaded resource only as `data:`, a fragment or `about:srcdoc#id`. Ordinary link addresses stay.
+- Allow a loaded resource only as `data:` on the elements that take it. Ordinary link addresses stay. The verifier's scan is stricter than the first plan text (D28, B9d): a fragment passes only on `usemap` and `href`, any `style` attribute is a violation, an element outside HTML and `noscript` are banned, and `srcset`, `ping` and the like are violations whatever they hold. It loosens only with evidence, when the styles todo needs `style` attributes.
 - Move every `@font-face` out of shadow trees, and rewrite fragment links inside frames to `about:srcdoc#id`.
 - Follow E2's serializer table, which includes dropping `noscript` and never writing a closed declarative shadow root. One exception: fragment links inside frames become `about:srcdoc#id`.
 - Where a page holds nesting that HTML cannot express, repair the node and report a loss, then verify again, for three classes only (D21). Repair was untested before E9.

@@ -1,6 +1,7 @@
 import { type AbortGuard, createAbortGuard } from './abort.ts'
 import { PackmeinError } from './errors.ts'
 import { DEFAULT_FRAME_DEPTH } from './limits.ts'
+import { dropsContent } from './losses.ts'
 import type { AbortSignalLike, CaptureOptions } from './options.ts'
 import type { CaptureItem, ResourceHandle, ResourceRecord } from './records.ts'
 import { repairLosses, settleNesting } from './repair.ts'
@@ -170,10 +171,10 @@ function buildReport(
 ): Report {
   const resources = reportedResources(capture, skeleton)
   const losses = [...copiedLosses(setup.losses), ...skeleton.serialized.losses, ...repairs]
-  const isComplete =
-    losses.length === 0 && resources.every((resource) => resource.outcome === 'embedded')
+  const hasMissingContent =
+    losses.some(dropsContent) || resources.some((resource) => resource.outcome !== 'embedded')
   const report: Report = {
-    status: isComplete ? 'complete' : 'partial',
+    status: hasMissingContent ? 'partial' : 'complete',
     route: setup.route,
     stopReason: 'finished',
     capturedAt: (setup.now ?? (() => new Date()))().toISOString(),
@@ -187,11 +188,11 @@ function buildReport(
 }
 
 /**
- * `limits.totalBytes` also bounds what is written: a resource used twice is written twice, so
- * the raw bytes of all embeds may not add up to more than it.
+ * `limits.totalBytes` bounds what is written and nothing else: a resource used twice is written
+ * twice, so the raw bytes of all embeds may not add up to more than it. A loaded resource that
+ * no attribute uses is discarded and does not count.
  */
 function checkEmbeddedBytes(capture: Capture, skeleton: Skeleton, limits: PackLimits): void {
-  if (limits.totalBytes === undefined) return
   let embedded = 0
   for (const use of skeleton.serialized.uses) {
     embedded += capture.resources.get(use.handle)?.bytes ?? 0

@@ -1,7 +1,12 @@
 import type { AbortGuard } from './abort.ts'
 import { PackmeinError } from './errors.ts'
 import { copyItem } from './items.ts'
-import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+import {
+  DEFAULT_RESOURCE_BYTES,
+  DEFAULT_TOTAL_BYTES,
+  MAX_FRAME_DEPTH,
+  RECORD_LIMITS,
+} from './limits.ts'
 import type { CaptureOptions } from './options.ts'
 import type {
   Attribute,
@@ -18,11 +23,13 @@ import type {
 import { isRecordObject } from './source.ts'
 import type { Spool } from './spool.ts'
 
-/** The limits of one call. `undefined` means the limit has no default and nothing is checked. */
+/** The limits of one call: what the caller set, and the default for each one it left out. */
 export interface PackLimits {
-  resourceBytes: number | undefined
-  totalBytes: number | undefined
+  resourceBytes: number
+  /** Bounds the raw bytes of everything the file embeds, not the spool. */
+  totalBytes: number
   nodes: number
+  /** Left undefined here; `pack` applies `DEFAULT_FRAME_DEPTH`. */
   frameDepth: number | undefined
 }
 
@@ -47,8 +54,8 @@ export function readLimits(options: CaptureOptions | undefined): PackLimits {
       refuse(`limits.frameDepth is over ${MAX_FRAME_DEPTH}`)
     }
     return {
-      resourceBytes: limitOf(resourceBytes, 'resourceBytes'),
-      totalBytes: limitOf(totalBytes, 'totalBytes'),
+      resourceBytes: limitOf(resourceBytes, 'resourceBytes') ?? DEFAULT_RESOURCE_BYTES,
+      totalBytes: limitOf(totalBytes, 'totalBytes') ?? DEFAULT_TOTAL_BYTES,
       // The serializer's own budget is RECORD_LIMITS.nodes, so a larger value cannot raise the limit.
       nodes: Math.min(limitOf(nodes, 'nodes') ?? RECORD_LIMITS.nodes, RECORD_LIMITS.nodes),
       frameDepth: depth,
@@ -148,8 +155,6 @@ function createReader(environment: ReaderEnvironment) {
   let heldUnitCount = 0
   /** Frames, resources and chunks: a ceiling, so that none can pile up. */
   let framesResourcesChunksCount = 0
-  /** Bytes in the spool now: every loaded resource counts, used or not, because whether a page uses it is known only after the stream ends. */
-  let keptBytes = 0
 
   function countFramesResourcesChunks(count: number): void {
     framesResourcesChunksCount += count
@@ -206,17 +211,7 @@ function createReader(environment: ReaderEnvironment) {
     })
   }
 
-  function exceedsLimits(entry: ResourceEntry, chunkLength: number): boolean {
-    const { resourceBytes, totalBytes } = limits
-    const tooBig = resourceBytes !== undefined && entry.bytes > resourceBytes
-    const tooMuch = totalBytes !== undefined && keptBytes + chunkLength > totalBytes
-    return tooBig || tooMuch
-  }
-
-  async function markOversized(entry: ResourceEntry, chunkLength: number): Promise<void> {
-    // `entry.bytes` includes this chunk, which was never added to `keptBytes`.
-    const earlierChunkBytes = entry.bytes - chunkLength
-    keptBytes -= earlierChunkBytes
+  async function markOversized(entry: ResourceEntry): Promise<void> {
     entry.record.status = 'oversized'
     await abort.race(spool.discard(entry.record.handle))
   }
@@ -235,13 +230,12 @@ function createReader(environment: ReaderEnvironment) {
     entry.nextIndex += 1
     entry.bytes += chunk.data.length
     entry.sealed = chunk.last
-    // An earlier chunk made it oversized: its bytes are still counted, but nothing is kept.
+    // An earlier chunk made it oversized: later chunks are still counted in `entry.bytes`, but not written.
     if (entry.record.status !== 'loaded') return
-    if (exceedsLimits(entry, chunk.data.length)) {
-      await markOversized(entry, chunk.data.length)
+    if (entry.bytes > limits.resourceBytes) {
+      await markOversized(entry)
       return
     }
-    keptBytes += chunk.data.length
     await abort.race(spool.write(chunk.handle, chunk.index, chunk.data))
   }
 

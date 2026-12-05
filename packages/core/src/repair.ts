@@ -34,6 +34,15 @@ export interface RepairStep {
   names: string[]
   /** Where the verifier found the difference, in the grammar of `matchTrees`. */
   path: string
+  /** A `retag` removed the node's `href`, so the link's address is gone from the file. */
+  droppedHref?: true
+}
+
+/** What one recipe made: the new tree, and the step's `names` and `droppedHref`. */
+interface Repaired {
+  doc: TreeDocument
+  names: string[]
+  droppedHref?: true
 }
 
 type Failure = Extract<VerifyResult, { ok: false }>
@@ -295,7 +304,7 @@ function withoutId(attributes: TreeElement['attributes']): TreeElement['attribut
 }
 
 /** Closes the parent before the node and opens a copy after it. The copy is left out when empty and has no `id`. */
-function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } | null {
+function split(doc: TreeDocument, { hops }: Defect): Repaired | null {
   const hop = hops.at(-1) as Hop
   const parent = hop.element
   const parentHop = hops.at(-2)
@@ -318,7 +327,7 @@ function split(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names:
 }
 
 /** Puts the node in the element the parser expects around it. */
-function wrap(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } {
+function wrap(doc: TreeDocument, { hops }: Defect): Repaired {
   const node = elementAt(hops) as TreeElement
   const wrapperName = node.name === 'tr' ? 'tbody' : 'tr'
   const wrapper: TreeElement = {
@@ -331,13 +340,15 @@ function wrap(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: 
 }
 
 /** Renames the node to `span`. A `span` may hold only a fragment link, so a kept `href` goes with the rename. */
-function retag(doc: TreeDocument, { hops }: Defect): { doc: TreeDocument; names: string[] } {
+function retag(doc: TreeDocument, { hops }: Defect): Repaired {
   const node = elementAt(hops) as TreeElement
   const attributes = node.attributes.filter(([name]) => name !== 'href')
-  return {
+  const repaired: Repaired = {
     doc: replaceAt(doc, hops, hops.length - 1, [{ ...node, name: 'span', attributes }]),
     names: [node.name, 'span'],
   }
+  if (attributes.length < node.attributes.length) repaired.droppedHref = true
+  return repaired
 }
 
 const RECIPES = { split, wrap, retag }
@@ -358,7 +369,8 @@ export function repairOnce(
     const repaired = RECIPES[kind](doc, defect)
     if (!repaired) continue
     if (skipped === attempt) {
-      const step = { class: defect.repairClass, kind, names: repaired.names, path }
+      const step: RepairStep = { class: defect.repairClass, kind, names: repaired.names, path }
+      if (repaired.droppedHref) step.droppedHref = true
       return { doc: repaired.doc, step }
     }
     skipped += 1
@@ -505,16 +517,27 @@ function frameLabel(frame: string): string {
  */
 export function repairLosses(steps: readonly RepairStep[]): Loss[] {
   const logs = new Map<string, ReturnType<typeof createLossLog>>()
+  const droppedLinks = new Map<string, number>()
   for (const step of steps) {
     const frame = frameOf(step.path)
     const log = logs.get(frame) ?? createLossLog()
     log.note('nesting-repaired', describe(step))
     logs.set(frame, log)
+    if (step.droppedHref) droppedLinks.set(frame, (droppedLinks.get(frame) ?? 0) + 1)
   }
-  return [...logs].map(([frame, log]) => ({
-    code: 'nesting-repaired',
-    detail: `${frameLabel(frame)}: ${log.losses()[0]?.detail}`,
-  }))
+  return [...logs].flatMap(([frame, log]) => {
+    const repaired = {
+      code: 'nesting-repaired',
+      detail: `${frameLabel(frame)}: ${log.losses()[0]?.detail}`,
+    }
+    const links = droppedLinks.get(frame)
+    // A link without its address is content lost, unlike the repair itself.
+    if (links === undefined) return [repaired]
+    return [
+      repaired,
+      { code: 'reference-dropped', detail: `${frameLabel(frame)}: href (${links})` },
+    ]
+  })
 }
 
 /** The path of the iframe whose document the step is in; empty for the top document. */

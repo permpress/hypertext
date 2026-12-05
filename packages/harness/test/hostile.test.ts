@@ -362,17 +362,13 @@ for (const poisoned of POISONED) {
 }
 
 test(
-  'an image 8 frames down is released and the offline scan then calls it too deep',
+  'an image 8 frames down is released and the offline scan accepts it',
   LONG_BROWSER_TEST,
   async () => {
     const outcome = await runPack(session, imageBelow(8))
     assert.equal(outcome.error, undefined)
     const html = textOf(outcome.bytes)
     assert.deepEqual(outcome.report?.losses, [])
-    // Owner question in B9e's Implementation Record: the packer's depth limit and the scan's differ by one.
-    assert.deepEqual(
-      (await pages.check(html)).map((finding) => finding.detail),
-      ['nested too deeply'],
-    )
+    assert.deepEqual(await pages.check(html), [])
   },
 )
