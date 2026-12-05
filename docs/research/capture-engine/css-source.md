@@ -14,12 +14,12 @@ The pass condition was stated before the runs: one source, the `url()` resolutio
 | `SB`: served text, `url()` resolved against the sheet | 41 / 43 / 43 | The same CSSOM edits and adopted sheets |
 | `R`: CSSOM `cssText`, read as is | 36 / 36 / 36 | Relative `url()` (every engine keeps the address as written) |
 | `RB`: CSSOM `cssText`, `url()` resolved against the sheet | **45 / 45 / 45** | Five pages in each engine, all cross-origin (see below) |
-| `H`: served text while it matches the live rules, else `RB`, else unchecked served text | 47 / 49 / 49 | Three pages in Chrome and one in Firefox and WebKit; two of the Firefox and WebKit passes are false (see below) |
-| `C`: computed styles written on each element | 44 / 47 / 47 | Pseudo-elements and `content` text in all engines; `url-forms` and same-origin frames in Chrome only; 5.0 MB for 50 pages in Chrome against 20 KB for `S` (about 210 times `RB`) |
+| `H`: `SB` while it matches the live rules, else `RB`, else unchecked `SB` | 47 / 49 / 49 | Three pages in Chrome and one in Firefox and WebKit; two of the Firefox and WebKit passes are false (see below) |
+| `C`: computed styles written on each element | 44 / 47 / 47 | Pseudo-elements and `content` text (`selectors-strings`, `unicode`) and cross-origin frames in all engines; `url-forms`, `frame-srcdoc` and `frame-src-linked` in Chrome only; 5.0 MB for 50 pages in Chrome against 23.8 KB for `RB` (about 210 times) |
 
-Recommendation (opinion, awaiting the owner): read `RB` in the walker's synchronous copy, as [B11d](../../todos/ready/B11d-walker-reads-stylesheets.md) already proposes, and add the rules in the section on what the route adds. `H` wins two more pages in Chrome, both cross-origin sheets whose server sends `Access-Control-Allow-Origin` but whose `link` has no `crossorigin` attribute (`xo-acao-no-attribute`, `xo-cors-import`). Those two wins come from the last fallback, a refetch of a sheet whose rules throw: one asynchronous `fetch`, outside the synchronous copy, whose text cannot be checked against live rules. Our reading is not to build it for the page route. The match check itself cost 2.5 to 5 times the `cssText` read.
+Recommendation (opinion, awaiting the owner): read `RB` in the walker's synchronous copy, as [B11d](../../todos/ready/B11d-walker-reads-stylesheets.md) already proposes, and add the rules in the section on what the route adds. `H` wins two more pages in Chrome, both cross-origin sheets whose server sends `Access-Control-Allow-Origin` but whose `link` has no `crossorigin` attribute (`xo-acao-no-attribute`, `xo-cors-import`). Those two wins come from the last fallback, a refetch of a sheet whose rules throw, and they hold in every engine. The refetch text cannot be checked against live rules. `H` also fetches every linked sheet to run its match check, which costs 2 to 6 times the `cssText` read before any fetch. Our reading is not to build `H`. A refetch of only the sheets whose rules throw could run in the later asynchronous phase, beside image bytes, and is an open question for the owner.
 
-The Firefox and WebKit counts hold false passes: `xo-import-from-local` for `S`, and it and `xo-no-cors` for `SB` and `H`. Playwright's request interception let `fetch` read a cross-origin sheet without the header (a hand-run probe in both engines showed a response with no `Access-Control-Allow-Origin`; its output was not kept). Without those, `S`, `SB` and `H` would score 32, 41 and 47 in every engine. Only Chrome's rows are valid for refetch. The `R`, `RB` and `C` rows do not depend on `fetch`.
+Firefox and WebKit refetch results for sheets without the header are void, because the counts hold false passes: `xo-import-from-local` for `S`, and it and `xo-no-cors` for `SB` and `H`. Playwright's request interception let `fetch` read a cross-origin sheet without the header (a hand-run probe in both engines showed a response with no `Access-Control-Allow-Origin`; its output was not kept). Without those, `S`, `SB` and `H` would score 32, 41 and 47 in every engine. Only Chrome's rows are valid for those pages. The `R`, `RB` and `C` rows do not depend on `fetch`.
 
 ## The setup used the repository's Chrome driver, a sinkhole and two cached engines
 
@@ -32,18 +32,18 @@ node perf.mjs chrome   # also firefox, webkit
 node analyse.mjs
 ```
 
-The 50 pages cover inline and linked sheets, `@import` chains with `media`, `layer()` and `supports()`, `@layer`, `@supports`, `@container`, nesting, `:is()`, `:where()`, `:has()`, `@scope`, vendor prefixes, rules the engine drops, `url()` in eight forms, `image-set()`, custom properties holding `url()`, `<base href>`, adopted sheets (document and shadow root), `insertRule`, `deleteRule`, CSSOM edits, shadow roots, three kinds of frame, `media`, disabled and alternate sheets, and six cross-origin arrangements. Image files differ by path, so an address read against the wrong base paints another colour or nothing. Re-screenshotting each live page differed by 0 pixels in every run.
+The 50 pages cover inline and linked sheets and `@import` chains with `media`, `layer()` and `supports()`. They hold modern rules (`@layer`, `@supports`, `@container`, nesting, `:is()`, `:where()`, `:has()`, `@scope`), vendor prefixes and rules the engine drops. They hold `url()` in eight forms, `image-set()`, custom properties with `url()` and `<base href>`. Sheets vary: adopted (document and shadow root), edited by `insertRule`, `deleteRule` or the CSSOM, in shadow roots, in three kinds of frame, with `media`, disabled, alternate, and in six cross-origin arrangements. Image files differ by path, so an address read against the wrong base paints another colour or nothing. Re-screenshotting each live page differed by 0 pixels in every run.
 
-An in-page reader, written with saved getters for the sheet reads and indexed loops (no `for...of`; the spike's own bookkeeping is looser), reads every sheet of each root in both ways at once. Chrome's own reading came from `CSS.getStyleSheetText`, as in the harness.
+An in-page reader, written with saved getters for the sheet reads and indexed loops (no `for...of`; the spike's own bookkeeping is looser), reads every sheet of each root in both ways at once. Served text is `textContent` for a `style` element and an in-page `fetch` for a linked or imported sheet. Chrome's own reading came from `CSS.getStyleSheetText`, as in the harness.
 
 ## The `url()` rule: resolve against the sheet's address, because `cssText` keeps addresses as written
 
-Every engine returns a relative `url()` unchanged from `cssText`, so `R` fails each page with a relative address (`linked-rel-url`, `base-href`, `url-forms`, `image-set`, `custom-prop-url`, `import-rel-url`, `shadow-link`, `frame-src-linked`). The rule that scores 0 on all of them in all three engines is:
+Every engine returns a relative `url()` unchanged from `cssText`, so `R` fails every page where the sheet's address differs from the document's (`linked-rel-url`, `xo-cors`, `base-href`, `url-forms`, `image-set`, `custom-prop-url`, `import-rel-url`, `shadow-link`, `frame-src-linked`). The rule that scores 0 on all of them in all three engines is:
 
 - A linked or imported sheet resolves against its `href`. `import-rel-url` shows an imported sheet resolving against its own address, not the importer's.
 - A `style` element and an adopted sheet resolve against the document's `baseURI`, so a `<base href>` counts for a `style` element (`base-href`). An adopted sheet passed with the same base (`adopted-document`), but that page has no `<base>`.
 - A custom property holding `url()` resolves against the sheet that defines and uses it (`custom-prop-url`); a property defined in one sheet and used in another was not tested.
-- A `data:` address stays as written.
+- A `data:` address stays as written (`linked-data-url`).
 
 The spike resolved addresses with a regular expression, which handles only `url()`. A string address inside `image-set()` was not tested, which is one reason the real rewriter must read tokens.
 
@@ -54,16 +54,16 @@ The spike resolved addresses with a regular expression, which handles only `url(
 | Alternate sheets report `disabled: false` in Chrome and WebKit (Firefox reports `true`) but do not apply | `disabled-alternate`: in the first Chrome run all four text readers drew a box the page did not; after the reader skipped a `link` whose `rel` holds `alternate`, they did not (the first run's output was not kept) | Skip it and a `disabled` sheet; a default or user-chosen alternate does apply and was not tested |
 | WebKit gives an imported sheet an empty `media` | `import-media`: the `print` import applied in WebKit; the import rule's own `media` was right | Read `media` from the import rule |
 | `layerName` and `supportsText` come without wrapper syntax | `import-layer`, `import-supports`: `base`, `display:grid` in all three engines | Write `@layer base {}` and `@supports (display:grid) {}` around the sheet's text |
-| An import whose `supports()` fails has no sheet in Chrome and Firefox; WebKit loads it | `import-supports` | Nothing to write; in WebKit the `@supports` wrapper keeps it inert |
+| An import whose `supports()` fails: Chrome drops the rule from `cssRules`, Firefox keeps it without a sheet, WebKit loads the sheet | `import-supports` | Nothing to write; in WebKit the `@supports` wrapper keeps it inert |
 | A cross-origin sheet without a CORS-enabled `link` throws `SecurityError` on `cssRules` | `xo-no-cors`, `xo-acao-no-attribute`, `xo-import-from-local`, `xo-cors-import` (all engines) | The page route reports a loss; the Chrome step supplies the text |
 | Chrome also throws on a CORS `link` whose request failed | `xo-attribute-no-acao` | Would report a false loss; B11d must tell the two apart (open) |
 | Rules of a cross-origin frame cannot be reached | `frame-cross-origin`: `contentDocument` is `null` | Same as the first row |
 
 An import's condition therefore survives: `media`, `layer()` and `supports()` each read correctly once the adjustments above are made (`layer(base)` and `supports(display:grid)` were tried; a bare `layer` and a complex `supports()` were not). Imports inline before the rest of the importer's rules, which the spike did and which scored 0 for `import-chain`, `import-media`, `import-layer` and `import-supports`.
 
-The fourth source, computed styles, recovered the cross-origin pages `xo-no-cors`, `xo-import-from-local`, `xo-acao-no-attribute` and `xo-cors-import` in every engine. It cannot take a pseudo-element or text in `content` (`selectors-strings`, `unicode`), fails `url-forms` and same-origin frames in Chrome, and writes about 250 times the bytes of `S`. It is no source for the walker.
+The sixth source, computed styles (`C`), recovered the cross-origin pages `xo-no-cors`, `xo-import-from-local`, `xo-acao-no-attribute` and `xo-cors-import` in every engine. It cannot take a pseudo-element or text in `content` (`selectors-strings`, `unicode`), fails `url-forms` and same-origin frames in Chrome, and writes about 210 times the bytes of `RB`. It is no source for the walker.
 
-## Edge cases from the todo
+## Every edge case in the todo has a result; served text misses CSSOM edits and adopted sheets
 
 | Input | Result |
 |---|---|
@@ -93,7 +93,7 @@ Median of 7 runs in the page (5 for the hybrid check, one run for the refetch), 
 | 2,000 rules (134 KB) | 0 / 0 / 0 ms | 3 / 4 / 2 ms | 17 / 11 / 6 ms | 3 / 4 / 5 ms |
 | One rule of 1 MiB | 0 / 1 / 0 ms | 4 / 1 / 5 ms | 24 / 6 / 10 ms | 45 / 11 / 15 ms |
 
-Order of figures: Chrome / Firefox / WebKit. The `cssText` of the first sheet is 1,466,900 characters against 1,048,595 served. The page's JavaScript heap kept 1.47 MB for it in Chrome after a forced collection. A served read kept about 100 bytes, because the string is shared with the document; native memory was not measured. The growth was 1.40 times for 27,887 small rules, 1.32 for 2,000 rules and 1.00 for one large rule; time follows the rule count. The `textLength` check of 1 MiB applies to the text the walker reads, so a served sheet of about 750 KB made of small rules can fail it.
+Order of figures: Chrome / Firefox / WebKit. The `cssText` of the first sheet is 1,466,900 characters against 1,048,595 served. The page's JavaScript heap kept 1.47 MB for it in Chrome after a forced collection. Whole-file sizes over the 50 pages in Chrome are `S` 20,497, `SB` 20,893, `R` 23,428, `RB` 23,818 and `H` 21,485 bytes. A served read kept about 100 bytes, because the string is shared with the document; native memory was not measured. The growth was 1.40 times for 27,887 small rules, 1.32 for 2,000 rules and 1.00 for one large rule; time follows the rule count. The `textLength` check of 1 MiB applies to the text the walker reads, so a served sheet of about 750 KB made of small rules can fail it.
 
 ## What was not tested
 
