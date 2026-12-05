@@ -26,6 +26,15 @@ function idOf(value: unknown, what: string): number {
     : refuse(`${what} is not a non-negative integer`)
 }
 
+/** A string that is kept though it is never written, so it has a limit of its own. */
+function shortText(value: unknown, what: string): string {
+  const text = textOf(value, what)
+  if (text.length > RECORD_LIMITS.attributeLength) {
+    refuse(`${what} holds ${text.length} code units, over ${RECORD_LIMITS.attributeLength}`)
+  }
+  return text
+}
+
 function booleanOf(value: unknown, what: string): boolean {
   return typeof value === 'boolean' ? value : refuse(`${what} is not a boolean`)
 }
@@ -72,6 +81,9 @@ function copyStylesheet(raw: Record<string, unknown>): StylesheetRecord {
   if (owner !== undefined) copy.owner = idOf(owner, 'owner')
   if (media !== undefined) copy.media = textOf(media, 'media')
   const length = segments.length
+  if (length > RECORD_LIMITS.nodes) {
+    refuse(`a stylesheet holds ${length} segments, over ${RECORD_LIMITS.nodes}`)
+  }
   let textLength = 0
   for (let index = 0; index < length; index += 1) {
     const segment: unknown = segments[index]
@@ -99,16 +111,9 @@ function copyElementState(raw: unknown): ElementState {
     case 'open':
       return { type: 'open', open: booleanOf(raw.open, 'open') }
     case 'canvas':
-      return { type: 'canvas', image: textOf(raw.image, 'image') }
-    case 'value': {
-      const value = textOf(raw.value, 'value')
-      if (value.length > RECORD_LIMITS.attributeLength) {
-        refuse(
-          `a state value holds ${value.length} code units, over ${RECORD_LIMITS.attributeLength}`,
-        )
-      }
-      return { type: 'value', value }
-    }
+      return { type: 'canvas', image: shortText(raw.image, 'image') }
+    case 'value':
+      return { type: 'value', value: shortText(raw.value, 'value') }
     default:
       return refuse('state has an unknown type')
   }

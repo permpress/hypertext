@@ -1,3 +1,4 @@
+import type { AbortGuard } from './abort.ts'
 import { base64Chunks, encodeUtf8 } from './bytes.ts'
 import { PackmeinError } from './errors.ts'
 import { RECORD_LIMITS } from './limits.ts'
@@ -24,15 +25,16 @@ function countOccurrences(text: string, part: string, limit: number): number {
   return count
 }
 
-/** Characters that may follow a token: the closing quote of an attribute, or the `&` of its escaped form inside `srcdoc`. */
-const TOKEN_ENDINGS = new Set(['"', '&'])
+/** What may follow a token: the closing quote of its attribute, which inside `srcdoc` is written as `&quot;`, or `&amp;quot;` one level deeper, and so on. */
+const TOKEN_ENDING = /["]|&(?:amp;)*quot;/y
 
 function checkAnchor(html: string, { use, at }: TokenSite): void {
   const lead = `data:${use.mediaType};base64,`
   const standsAfterLead = at >= lead.length && html.startsWith(lead, at - lead.length)
   if (!standsAfterLead) unsafe(`the token of resource "${use.handle}" does not follow "${lead}"`)
-  const after = html.charAt(at + use.token.length)
-  if (!TOKEN_ENDINGS.has(after)) {
+  TOKEN_ENDING.lastIndex = at + use.token.length
+  if (!TOKEN_ENDING.test(html)) {
+    const after = html.slice(at + use.token.length, at + use.token.length + 8)
     unsafe(`the token of resource "${use.handle}" is followed by ${JSON.stringify(after)}`)
   }
 }
@@ -49,7 +51,7 @@ function siteOf(html: string, use: ResourceUse): TokenSite {
 /**
  * Proves that the skeleton holds exactly the tokens the serializer wrote, each once and each in
  * the one place it can be replaced: the prefix appears as often as there are uses, every token
- * appears once, follows `data:<its media type>;base64,` and is followed by a double quote or `&`.
+ * appears once, follows `data:<its media type>;base64,` and is followed by a double quote or its escaped form.
  * A page cannot make up a token, because the prefix is a nonce, but text that a dropped element
  * split can join into one, and this is the check that refuses it. Returns the sites by position.
  */
@@ -72,8 +74,7 @@ export interface SkeletonOutput {
   spool: Spool
   /** Raw bytes of each resource that has a token, as counted when it arrived. */
   bytesOf: (handle: ResourceHandle) => number
-  /** Throws `ABORTED` once the caller's signal has aborted. */
-  checkAbort: () => void
+  abort: AbortGuard
 }
 
 /** At most three bytes per UTF-16 code unit, so a slice this long stays within one chunk. */
@@ -91,7 +92,7 @@ function sliceEnd(text: string, start: number): number {
 
 async function writeText(output: SkeletonOutput, text: string): Promise<void> {
   for (let start = 0; start < text.length; ) {
-    output.checkAbort()
+    output.abort.check()
     const end = sliceEnd(text, start)
     await output.sink.write(encodeUtf8(text.slice(start, end)))
     start = end
@@ -105,6 +106,7 @@ async function* checkedChunks(
 ): AsyncIterable<Uint8Array> {
   let total = 0
   for await (const chunk of output.spool.read(handle)) {
+    output.abort.check()
     if (!(chunk instanceof Uint8Array) || chunk.length > RECORD_LIMITS.chunkBytes) {
       unsafe(`the spool returned a bad chunk for resource "${handle}"`)
     }
@@ -118,7 +120,7 @@ async function* checkedChunks(
 
 async function writeResource(output: SkeletonOutput, handle: ResourceHandle): Promise<void> {
   for await (const encoded of base64Chunks(checkedChunks(output, handle))) {
-    output.checkAbort()
+    output.abort.check()
     await output.sink.write(encoded)
   }
 }

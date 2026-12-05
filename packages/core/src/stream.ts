@@ -1,6 +1,7 @@
+import type { AbortGuard } from './abort.ts'
 import { PackmeinError } from './errors.ts'
 import { copyItem } from './items.ts'
-import { RECORD_LIMITS } from './limits.ts'
+import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
 import type { CaptureOptions } from './options.ts'
 import type {
   CaptureItem,
@@ -40,11 +41,16 @@ export function readLimits(options: CaptureOptions | undefined): PackLimits {
     const raw: unknown = options?.limits
     if (raw !== undefined && !isRecordObject(raw)) refuse('limits is not an object')
     const { resourceBytes, totalBytes, nodes, frameDepth } = raw ?? {}
+    const depth = limitOf(frameDepth, 'frameDepth')
+    if (depth !== undefined && depth > MAX_FRAME_DEPTH) {
+      refuse(`limits.frameDepth is over ${MAX_FRAME_DEPTH}`)
+    }
     return {
       resourceBytes: limitOf(resourceBytes, 'resourceBytes'),
       totalBytes: limitOf(totalBytes, 'totalBytes'),
-      nodes: limitOf(nodes, 'nodes') ?? RECORD_LIMITS.nodes,
-      frameDepth: limitOf(frameDepth, 'frameDepth'),
+      // The serializer's own budget is RECORD_LIMITS.nodes, so a larger value cannot raise the limit.
+      nodes: Math.min(limitOf(nodes, 'nodes') ?? RECORD_LIMITS.nodes, RECORD_LIMITS.nodes),
+      frameDepth: depth,
     }
   } catch (cause) {
     if (cause instanceof PackmeinError) throw cause
@@ -77,8 +83,51 @@ export interface Capture {
 export interface ReaderEnvironment {
   spool: Spool
   limits: PackLimits
-  /** Throws `ABORTED` once the caller's signal has aborted. */
-  checkAbort: () => void
+  abort: AbortGuard
+}
+
+/** The most UTF-16 code units of page text, names, values and addresses the reader holds, as many as the serializer writes. */
+const MAX_HELD_UNITS = 2 ** 27
+
+function attributeUnits(attributes: readonly { name: string; value: unknown }[]): number {
+  let units = 0
+  for (const attribute of attributes) {
+    units += attribute.name.length
+    if (typeof attribute.value === 'string') units += attribute.value.length
+  }
+  return units
+}
+
+function opUnits(op: NodeOp): number {
+  if (op.op === 'text') return op.text.length
+  return op.op === 'element' ? op.name.length + attributeUnits(op.attributes) : 0
+}
+
+function resourceUnits(record: ResourceRecord): number {
+  const texts = [record.url, record.mediaType, record.sha256, record.via]
+  return texts.reduce((units, text) => units + (text?.length ?? 0), 0)
+}
+
+function stateUnits(item: StateRecord): number {
+  const { state } = item
+  if (state.type === 'value') return state.value.length
+  return state.type === 'canvas' ? state.image.length : 0
+}
+
+/** What an item adds to the text the reader holds. Stylesheets hold none. */
+function heldUnits(item: CaptureItem): number {
+  switch (item.kind) {
+    case 'frame':
+      return item.url.length
+    case 'resource':
+      return resourceUnits(item)
+    case 'nodes':
+      return item.ops.reduce((units, op) => units + opUnits(op), 0)
+    case 'state':
+      return stateUnits(item)
+    default:
+      return 0
+  }
 }
 
 const TOP_FRAME: FrameId = 0
@@ -91,7 +140,10 @@ function createReader(environment: ReaderEnvironment) {
   const { spool, limits } = environment
   const capture: Capture = { frames: new Map(), resources: new Map() }
   let nodeCount = 0
-  /** Frames, resources, shadow roots and records that are not written: a ceiling, so that none can pile up. */
+  /** Operations of every kind and unwritten records: the serializer's budget, applied before the bytes are spooled. */
+  let operationCount = 0
+  let heldUnitCount = 0
+  /** Frames and resources: a ceiling, so that none can pile up. */
   let otherCount = 0
   /** Bytes in the spool now. */
   let keptBytes = 0
@@ -99,9 +151,21 @@ function createReader(environment: ReaderEnvironment) {
   function countOthers(count: number): void {
     otherCount += count
     if (otherCount > RECORD_LIMITS.nodes) {
-      refuse(
-        `more than ${RECORD_LIMITS.nodes} frames, resources, shadow roots and unwritten records`,
-      )
+      refuse(`more than ${RECORD_LIMITS.nodes} frames and resources`)
+    }
+  }
+
+  function chargeOperations(count: number): void {
+    operationCount += count
+    if (operationCount > RECORD_LIMITS.nodes) {
+      refuse(`more than ${RECORD_LIMITS.nodes} operations and unwritten records`)
+    }
+  }
+
+  function chargeUnits(item: CaptureItem): void {
+    heldUnitCount += heldUnits(item)
+    if (heldUnitCount > MAX_HELD_UNITS) {
+      refuse(`the stream holds more than ${MAX_HELD_UNITS} code units of text`)
     }
   }
 
@@ -117,12 +181,9 @@ function createReader(environment: ReaderEnvironment) {
 
   function acceptNodes(frame: FrameState, ops: NodeOp[]): void {
     for (const op of ops) {
-      if (op.op === 'shadow') {
-        countOthers(1)
-      } else {
-        nodeCount += 1
-      }
+      if (op.op !== 'shadow') nodeCount += 1
     }
+    chargeOperations(ops.length)
     if (nodeCount > limits.nodes) {
       refuse(`more than ${limits.nodes} element and text operations (limits.nodes)`)
     }
@@ -177,6 +238,7 @@ function createReader(environment: ReaderEnvironment) {
   }
 
   async function accept(item: CaptureItem): Promise<void> {
+    chargeUnits(item)
     switch (item.kind) {
       case 'frame':
         return acceptFrame(item)
@@ -184,7 +246,7 @@ function createReader(environment: ReaderEnvironment) {
         return acceptNodes(frameOf(item.frame), item.ops)
       case 'stylesheet':
       case 'state':
-        countOthers(1)
+        chargeOperations(1)
         frameOf(item.frame).ignored.push(item)
         return
       case 'resource':
@@ -216,16 +278,45 @@ function createReader(environment: ReaderEnvironment) {
   return { accept, finish }
 }
 
-/** Reads a whole stream into a `Capture`, with resource bytes in the spool. */
+type ItemIterator = AsyncIterator<CaptureItem> | Iterator<CaptureItem>
+
+function iteratorOf(items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>): ItemIterator {
+  const asyncFactory = (items as AsyncIterable<CaptureItem>)[Symbol.asyncIterator]
+  return typeof asyncFactory === 'function'
+    ? asyncFactory.call(items)
+    : (items as Iterable<CaptureItem>)[Symbol.iterator]()
+}
+
+/** Not awaited: an iterator that is stuck would keep a close waiting just as long. */
+function closeWithoutWaiting(iterator: ItemIterator): void {
+  try {
+    Promise.resolve(iterator.return?.()).catch(() => {})
+  } catch {
+    // A failed close changes nothing: the read is already ending with its own error.
+  }
+}
+
+/**
+ * Reads a whole stream into a `Capture`, with resource bytes in the spool. Each wait for the
+ * next item gives way to an abort, and the iterator is closed when the read ends early.
+ */
 export async function readCapture(
   items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
   environment: ReaderEnvironment,
 ): Promise<Capture> {
+  const { abort } = environment
   const reader = createReader(environment)
-  for await (const raw of items) {
-    environment.checkAbort()
-    await reader.accept(copyItem(raw))
+  const iterator = iteratorOf(items)
+  try {
+    for (;;) {
+      const step = await abort.race(Promise.resolve(iterator.next()))
+      if (step.done) break
+      await reader.accept(copyItem(step.value))
+    }
+  } catch (error) {
+    closeWithoutWaiting(iterator)
+    throw error
   }
-  environment.checkAbort()
+  abort.check()
   return reader.finish()
 }

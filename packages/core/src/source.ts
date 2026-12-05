@@ -63,9 +63,12 @@ function copyAttribute(value: unknown): Attribute | undefined {
 
 function copyAttributes(value: unknown): Attribute[] | undefined {
   if (!Array.isArray(value)) return undefined
+  // Read once: a Proxy may report a new length on every read.
+  const length = value.length
+  if (length > RECORD_LIMITS.attributesPerElement) return undefined
   const copies: Attribute[] = []
   // An index loop, because a sparse array has holes that `every` and `map` skip.
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     const copy = copyAttribute(value[index])
     if (!copy) return undefined
     copies.push(copy)

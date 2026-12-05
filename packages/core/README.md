@@ -42,7 +42,13 @@ console.log(ERROR_CODES.includes(code)) // true
 ```ts
 import { memorySpool, pack } from '@packmein/core'
 
-const report = await pack(items, { verify, sink, route: 'page', version: '0.1.0', spool: memorySpool() })
+const report = await pack(items, {
+  verify,
+  sink,
+  route: 'page',
+  version: '0.1.0',
+  spool: memorySpool(),
+})
 console.log(report.status, report.resources.length)
 ```
 

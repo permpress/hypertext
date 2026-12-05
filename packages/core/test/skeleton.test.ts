@@ -71,12 +71,17 @@ test('checkTokens refuses characters after a token other than a quote or an ampe
     assertRefused(html.replace(`${first.token}"`, `${first.token}${tail}`))
   }
   assertRefused(html.replace(`${first.token}"`, `${first.token}`))
+  assertRefused(html.replace(`${first.token}"`, `${first.token}&lt;`))
+  assertRefused(html.replace(`${first.token}"`, `${first.token}&`))
+  assertRefused(html.replace(`${first.token}"`, `${first.token}&quot`))
 })
 
 test('checkTokens accepts a token whose quote is escaped inside srcdoc', () => {
   const { html, first } = serialized()
   const nested = html.replace(`${first.token}"`, `${first.token}&quot;`)
   assert.equal(checkTokens(nested, 'tok', serialized().uses).length, 2)
+  const deeper = html.replace(`${first.token}"`, `${first.token}&amp;amp;quot;`)
+  assert.equal(checkTokens(deeper, 'tok', serialized().uses).length, 2)
 })
 
 test('checkTokens refuses a prefix that appears without a use', () => {

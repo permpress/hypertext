@@ -1,7 +1,8 @@
+import { type AbortGuard, createAbortGuard } from './abort.ts'
 import { encodeUtf8 } from './bytes.ts'
 import { PackmeinError } from './errors.ts'
 import { DEFAULT_FRAME_DEPTH } from './limits.ts'
-import type { CaptureOptions } from './options.ts'
+import type { AbortSignalLike, CaptureOptions } from './options.ts'
 import type { CaptureItem, ResourceHandle, ResourceRecord } from './records.ts'
 import type { Loss, Report, ReportResource, ResourceOutcome } from './report.ts'
 import {
@@ -37,21 +38,11 @@ export interface PackOptions {
   randomHex?: (bytes: number) => string
 }
 
-function abortIfSignalled(options: CaptureOptions | undefined): () => void {
-  let signal: CaptureOptions['signal']
+function signalOf(options: CaptureOptions | undefined): AbortSignalLike | undefined {
   try {
-    signal = options?.signal
+    return options?.signal
   } catch (cause) {
     throw new PackmeinError('INVALID_INPUT', 'the options cannot be read', { cause })
-  }
-  return () => {
-    let isAborted: boolean
-    try {
-      isAborted = signal?.aborted === true
-    } catch (cause) {
-      throw new PackmeinError('INVALID_INPUT', 'the signal cannot be read', { cause })
-    }
-    if (isAborted) throw new PackmeinError('ABORTED', 'the capture was aborted')
   }
 }
 
@@ -119,23 +110,37 @@ function serializeTop(
 
 const MAX_REASON_LENGTH = 300
 
+/** A verifier or a caller may hand over a value that cannot become a string, such as an object with no prototype. */
 function shown(value: unknown): string {
-  return String(value).slice(0, MAX_REASON_LENGTH)
+  try {
+    return String(value).slice(0, MAX_REASON_LENGTH)
+  } catch {
+    return '(unprintable)'
+  }
 }
 
 /** Why the verifier refused, or `undefined` when it accepted. Anything but `ok: true` is a refusal. */
-async function refusalOf(verify: Verifier, skeleton: SerializedFrame): Promise<string | undefined> {
+async function refusalOf(
+  verify: Verifier,
+  skeleton: SerializedFrame,
+  abort: AbortGuard,
+): Promise<string | undefined> {
   try {
-    const result = await verify(encodeUtf8(skeleton.html), skeleton.tree)
+    const result = await abort.race(verify(encodeUtf8(skeleton.html), skeleton.tree))
     if (result.ok === true) return undefined
     return `${shown(result.reason)} at ${shown(result.path)}: ${shown(result.detail)}`
   } catch (cause) {
+    if (cause instanceof PackmeinError && cause.code === 'ABORTED') throw cause
     throw new PackmeinError('UNSAFE_OUTPUT', `the verifier failed: ${shown(cause)}`, { cause })
   }
 }
 
-async function verifySkeleton(verify: Verifier, skeleton: SerializedFrame): Promise<void> {
-  const refusal = await refusalOf(verify, skeleton)
+async function verifySkeleton(
+  verify: Verifier,
+  skeleton: SerializedFrame,
+  abort: AbortGuard,
+): Promise<void> {
+  const refusal = await refusalOf(verify, skeleton, abort)
   if (refusal !== undefined) throw new PackmeinError('UNSAFE_OUTPUT', `output refused: ${refusal}`)
 }
 
@@ -165,9 +170,15 @@ function copiedLosses(losses: readonly Loss[] | undefined): Loss[] {
   return (losses ?? []).map(({ code, detail }) => ({ code: shown(code), detail: shown(detail) }))
 }
 
-async function discardUnused(capture: Capture, skeleton: Skeleton, spool: Spool): Promise<void> {
+async function discardUnused(
+  capture: Capture,
+  skeleton: Skeleton,
+  spool: Spool,
+  abort: AbortGuard,
+): Promise<void> {
   const embedded = new Set(skeleton.serialized.uses.map((use) => use.handle))
   for (const [handle, entry] of capture.resources) {
+    abort.check()
     if (entry.record.status === 'loaded' && !embedded.has(handle)) await spool.discard(handle)
   }
 }
@@ -195,20 +206,19 @@ async function packThroughSpool(
   items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
   setup: PackOptions,
   spool: Spool,
+  abort: AbortGuard,
 ): Promise<Report> {
-  const checkAbort = abortIfSignalled(setup.options)
   const limits = readLimits(setup.options)
-  checkAbort()
-  const capture = await readCapture(items, { spool, limits, checkAbort })
+  abort.check()
+  const capture = await readCapture(items, { spool, limits, abort })
   const skeleton = serializeTop(capture, limits, setup.randomHex)
   const { html, uses } = skeleton.serialized
   const sites = checkTokens(html, skeleton.tokenPrefix, uses)
-  await discardUnused(capture, skeleton, spool)
-  checkAbort()
-  await verifySkeleton(setup.verify, skeleton.serialized)
-  checkAbort()
+  await discardUnused(capture, skeleton, spool, abort)
+  await verifySkeleton(setup.verify, skeleton.serialized, abort)
+  abort.check()
   const bytesOf = (handle: ResourceHandle) => capture.resources.get(handle)?.bytes ?? 0
-  await writeSkeleton({ sink: setup.sink, spool, bytesOf, checkAbort }, html, sites)
+  await writeSkeleton({ sink: setup.sink, spool, bytesOf, abort }, html, sites)
   return buildReport(setup, capture, skeleton)
 }
 
@@ -233,13 +243,17 @@ export async function pack(
   setup: PackOptions,
 ): Promise<Report> {
   const spool = setup.spool ?? memorySpool()
+  let abort: AbortGuard | undefined
   let report: Report
   try {
-    report = await packThroughSpool(items, setup, spool)
+    abort = createAbortGuard(signalOf(setup.options))
+    report = await packThroughSpool(items, setup, spool, abort)
   } catch (error) {
+    abort?.dispose()
     await releaseAfterFailure(spool)
     throw error
   }
+  abort.dispose()
   await spool.release()
   return report
 }

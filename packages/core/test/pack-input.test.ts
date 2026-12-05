@@ -193,7 +193,7 @@ test('the default node limit counts operations across records and frames', async
     text: 'x',
   }))
   const ops = [...shell, ...filler]
-  await assertInvalid([TOP, ...nodesItems(ops)], /element and text operations/)
+  await assertInvalid([TOP, ...nodesItems(ops)], /operations/)
 })
 
 test('a stylesheet of 3 segments of 600,000 units is refused', async () => {
