@@ -1,7 +1,13 @@
 export { base64Chunks, encodeUtf8 } from './bytes.ts'
 export { ERROR_CODES, type ErrorCode, PackmeinError } from './errors.ts'
 export type { CaptureFrame, CaptureHooks, FetchResource, ResourceRequest } from './hooks.ts'
-export { boundsViolation, DEFAULT_FRAME_DEPTH, MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+export {
+  boundsViolation,
+  DEFAULT_FRAME_DEPTH,
+  DEFAULT_REPAIR_STEPS,
+  MAX_FRAME_DEPTH,
+  RECORD_LIMITS,
+} from './limits.ts'
 export { matchTrees } from './match.ts'
 export {
   type AbortSignalLike,
@@ -9,6 +15,7 @@ export {
   OPTION_DEFAULTS,
 } from './options.ts'
 export { type PackOptions, pack } from './pack.ts'
+export { type PathStep, parsePath } from './path.ts'
 export type {
   Attribute,
   AttributeValue,
@@ -30,6 +37,17 @@ export type {
   StylesheetRecord,
   TextOp,
 } from './records.ts'
+export {
+  classifyDifference,
+  type RepairClass,
+  type RepairKind,
+  type RepairStep,
+  repairLosses,
+  repairOnce,
+  type Settled,
+  type SettleOptions,
+  settleNesting,
+} from './repair.ts'
 export {
   LOSS_CODES,
   type Loss,
@@ -56,3 +74,4 @@ export type {
   VerifyFailure,
   VerifyResult,
 } from './tree.ts'
+export { writeTree } from './tree.ts'
