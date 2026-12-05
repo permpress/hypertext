@@ -6,7 +6,9 @@
 
 ## The verdict is "pass": one read covers most kinds, three cases cannot be read, and a few more need a condition
 
-A walker that calls the saved `toDataURL` on a canvas read real pixels for every kind tried in Chrome 158.0.8127.108, Firefox 159.0 and WebKit 27.2, with three cases that cannot be read. A canvas tainted by a cross-origin image throws `SecurityError`. A WebGL canvas without `preserveDrawingBuffer` reads blank once the frame is presented. A canvas of 0 by 0 has no pixels. Other cases read only under a condition: a video needs a loaded frame, a closed shadow root needs an early hook, a cross-origin frame needs a read inside the frame, and a canvas moved to a worker can read blank right after the worker draws. A blank result is told from a drawn one by decoding the PNG and counting non-transparent pixels. That test cannot tell a lost WebGL buffer from a canvas the page left empty, and it misses a lost buffer in a context created with `alpha: false` (opaque black, not tested). The walker needs the context's attributes to flag the WebGL case. Every result below comes from one run per engine.
+A walker that calls the saved `toDataURL` on a canvas read real pixels for most kinds tried in Chrome 158.0.8127.108, Firefox 159.0 and WebKit 27.2. Three cases cannot be read. A canvas tainted by a cross-origin image throws `SecurityError`. A cross-origin video without CORS is tainted the same way. A WebGL canvas without `preserveDrawingBuffer` reads blank once the page has painted.
+
+A canvas of 0 by 0 has no pixels. Other cases read only under a condition: a video needs a loaded frame, a closed shadow root needs an early hook, a cross-origin iframe needs a read inside it, and a canvas moved to a worker can read blank right after the worker draws. A blank result is told from a drawn one by decoding the PNG and counting non-transparent pixels. That test cannot tell a lost WebGL buffer from a canvas the page left empty, and it misses a lost buffer in a context created with `alpha: false` (opaque black, not tested). The walker needs the context's attributes to flag the WebGL case. Every result below comes from one run per engine.
 
 ## The setup used two local origins, three engines and no public network
 
@@ -14,7 +16,7 @@ Chrome ran as the installed Google Chrome, headless, through the pinned `playwri
 
 ```sh
 cd spikes/canvas-frames
-./run-all.sh plain                                   # 25 pages plus dpr 2, three engines
+./run-all.sh plain                                   # 25 pages plus dpr 2 when the files were made; 26 now, with webgl-moments
 ./run-all.sh force webgl-pdb-true,webgl-pdb-false,webgl2-pdb-false,webgl-cleared-transparent,shadow-closed,noctx-probe,2d
 node run-matrix.mjs webkit plain bitmaprenderer-worker,offscreen-transferred workers   # after allowing blob: URLs
 node run-matrix.mjs <engine> plain webgl-moments moments                               # chrome, firefox, webkit
@@ -49,7 +51,7 @@ The closed shadow root needs an early hook that wraps `attachShadow`, a visible 
 
 ## Blank WebGL after the frame cannot be told from an empty canvas by pixels
 
-| Read moment, `preserveDrawingBuffer: false` | Chrome | Firefox | WebKit |
+| Read moment, WebGL (not WebGL2), `preserveDrawingBuffer: false` | Chrome | Firefox | WebKit |
 |---|---|---|---|
 | In the task of the draw | drawn | drawn | drawn |
 | In a microtask after the draw | drawn | drawn | drawn |
@@ -60,9 +62,9 @@ The closed shadow root needs an early hook that wraps `attachShadow`, a visible 
 
 Reads after the buffer was cleared decoded to fully transparent pixels in WebGL and WebGL2 alike. The element screenshot still showed the red fill in every engine, so the page was not blank, only the readback. A WebGL canvas that the page legitimately cleared to transparent decoded to the same pixels. No pixel test separates the two, and a lost buffer in an `alpha: false` context would read opaque black, so a transparency test would call it drawn. The order of the reads was not timestamped, so "same frame" is inferred from which reads were drawn.
 
-Two page-side facts do separate them. First, `getContext('webgl')` or `getContext('webgl2')` on a canvas that already has that context returns the same context, and `getContextAttributes().preserveDrawingBuffer` says whether the buffer survives. Second, an early hook that wraps `getContext` records the type and the requested `preserveDrawingBuffer` of each canvas as it is created, with no probe (the spike's recorder keeps nothing else and overwrites on each call; no attributes means false). Without an early hook there is no recorder, and the walker can only flag every WebGL context it can see or flag none. A probe on a canvas that has no context yet creates one: on a fresh canvas the probe made a WebGL2 context, and the page's later `getContext('webgl')` returned `null` in all three engines. The recorder avoids that harm, so it is the safer source.
+Two page-side facts do separate them. First, `getContext('webgl')` or `getContext('webgl2')` on a canvas that already has that context returns the same context, and `getContextAttributes().preserveDrawingBuffer` says whether the buffer survives. Second, an early hook that wraps `getContext` records the type and the requested `preserveDrawingBuffer` of each canvas as it is created, with no probe (the spike's recorder keeps nothing else and overwrites on each call; no attributes means false). Without an early hook there is no recorder. The walker then probes (and may harm an idle canvas), flags every WebGL canvas, or flags none. A probe on a canvas that has no context yet creates one: on a fresh canvas the probe made a WebGL2 context, and the page's later `getContext('webgl')` returned `null` in all three engines. The recorder avoids that harm, so it is the safer source.
 
-A hook that forces `preserveDrawingBuffer: true` made every later read return the drawn pixels in all three engines. It changes what the page sees in `getContextAttributes()`, and it keeps the buffer alive, which can cost frame time. I did not measure that cost. The pages only call `clear`, so the rescue is shown for them alone. In force mode `reader.js` loaded after the hook, so its probe also went through the wrapper, which is why the probe reported `true`.
+A hook that forces `preserveDrawingBuffer: true` made every later read return the drawn pixels in all three engines. It changes what the page sees in `getContextAttributes()`, and it keeps the buffer alive, which can cost frame time. I did not measure that cost. The pages only call `clear`, so the rescue is shown for them alone. In force mode `reader.js` loaded after the hook, so its saved `getContext` was the wrapper; the probe reported `true` because the forced attribute is the real one.
 
 ## A tainted canvas throws on every read, and the copy is tainted too
 
@@ -72,7 +74,7 @@ A hook that forces `preserveDrawingBuffer: true` made every later read return th
 | `drawImage` into a new canvas | does not throw; the copy is tainted |
 | `getImageData` or `toDataURL` on that copy | throws `SecurityError` |
 
-So `toDataURL` is the call that throws first, and the walker's fallback is the `elementImage` hook (a screenshot of the element, which showed the drawn red in all three engines about 700 ms after the draw on a static page), or a loss when no hook exists. By reasoning, not by test, redrawing the page's own image does not help, since the copy is tainted. A cross-origin image with `crossorigin="anonymous"` and a permissive header left the canvas readable, but the walker cannot add that header after the page drew.
+So `toDataURL` is the call that throws first, and the walker's fallback is the `elementImage` hook (a screenshot of the element, which showed the drawn red in all three engines about 700 ms after the draw on a static page), or a loss when no `elementImage` hook exists. By reasoning, not by test, redrawing the page's own image does not help, since the copy is tainted. A cross-origin image with `crossorigin="anonymous"` and a permissive header left the canvas readable, but the walker cannot add that header after the page drew.
 
 ## Zero-size canvases return an empty answer and are recorded as no image
 
@@ -109,20 +111,20 @@ The canvas held a gradient and 20,000 seeded random rectangles. The `toDataURL` 
 
 ## Recommendation (opinion): read synchronously inside the walk, record contexts early, and use the hook for what stays blank
 
-1. **Read each canvas with the saved `toDataURL('image/png')` inside the walk**, as B16 proposes. Test the decoded PNG for fully transparent pixels. `toBlob` blocks less (6 to 23 ms in Chrome and Firefox) but is asynchronous, so it cannot sit inside one synchronous copy. I did not measure the full `drawImage` path.
+1. **Read each canvas with the saved `toDataURL('image/png')` inside the walk**, as B16 proposes. Test the decoded PNG for fully transparent pixels. `toBlob` blocks less (6 to 23 ms in Chrome and Firefox) but is asynchronous, so it cannot sit inside one synchronous copy. `drawImage` itself took 0 to 14 ms at 4096; `drawImage` plus an encode was not measured.
 2. **Record each canvas's context at creation** in the early hook of [D22](../../plans/packmein-v1.md). This wraps `getContext`, which a page can see, so it goes beyond D22's saved getters. Do not probe `getContext` on a canvas that may have none. On late injection, with no recorder, report a risk loss for every WebGL canvas the walker can see, or accept no detection.
-3. **Treat a recorded WebGL canvas with `preserveDrawingBuffer` false that is read outside the draw's frame as unreadable, whatever its pixels.** It reports a risk loss, since pixels cannot say whether the page drew nothing (and `alpha: false` or a WebGL canvas in a worker evades the transparency test or the hook). No loss code for this exists yet; the owner would pick one and its D27 class. The walk has a short window, the same frame as the page's draw, in which such a buffer is still readable; a capture that runs later gets blank.
-4. **Call the `elementImage` hook for tainted canvases and for blank WebGL canvases.** A screenshot showed the drawn pixels for both in all three engines. Plan 5.1 flags images taken after the copy, and these would carry that flag. This spike did not test the hook as packmein would call it. That a hook alone costs a round trip per canvas is my opinion, not a measurement. The synchronous read plus the hook is the design; the hook alone costs a round trip for every canvas, and the read alone loses tainted and WebGL pages.
+3. **Treat a recorded WebGL canvas with `preserveDrawingBuffer` false that is read after the draw's task and its `requestAnimationFrame` callback as unreadable, whatever its pixels.** It reports a risk loss, since pixels cannot say whether the page drew nothing (and `alpha: false` or a WebGL canvas in a worker evades the transparency test or the early recorder). No loss code for this exists yet; the owner would pick one and its D27 class. The walk has a short window, the same frame as the page's draw, in which such a buffer is still readable; a capture that runs later gets blank.
+4. **Call the `elementImage` hook for tainted canvases and for blank WebGL canvases.** A screenshot, taken 700 ms or more after the draw, showed the drawn pixels for both in all three engines. Plan 5.1 flags images taken after the copy, and these would carry that flag. This spike did not test the hook as packmein would call it. The synchronous read plus the hook is the design. My opinion, not a measurement: the hook alone costs a round trip for every canvas, and the read alone loses tainted and WebGL pages.
 5. **Make `preserveDrawingBuffer` forcing an option, off by default.** It rescues WebGL pages in the three engines, but it changes the page's own context attributes.
 6. **Skip zero-size canvases without a loss.** Read a canvas moved to a worker, and expect that a read right after the worker finishes can be blank in WebKit.
-7. **For video, read the frame only when `readyState` is 2 or more** and the source is same-origin or CORS. Otherwise keep the poster as [B12e](../../todos/ready/B12e-media-option.md) does. A cross-origin video without CORS stays unreadable from the page; the hook is the only route.
+7. **For video, read the frame only when `readyState` is 2 or more** (a threshold from the specification; only 0 and 4 were seen) and the source is same-origin or CORS. Otherwise keep the poster as [B12e](../../todos/ready/B12e-media-option.md) does. A cross-origin video without CORS stays unreadable from the page; the hook is the only route.
 
-The cases that stay blank are WebGL read after the frame (when no hook exists), tainted canvases (same), and cross-origin video without CORS, plus the conditional cases above. The report should name each as a risk loss with the canvas's position. Whether such a file is `partial` is for the owner; blank detection by pixels is impossible for WebGL, so the loss has to come from the recorded attributes.
+The cases that stay blank are WebGL read after the paint (when no `elementImage` hook exists), tainted canvases (same), and cross-origin video without CORS, plus the conditional cases above. The report should name each as a risk loss with the canvas's position. Whether such a file is `partial` is for the owner; pixels cannot separate a lost WebGL buffer from an empty canvas, so the loss has to come from the recorded attributes.
 
 ## The result stops short of a GPU, real pages and several canvas kinds
 
 - **Not tested:** a real GPU. All three engines ran on this Mac in headless mode, and I did not confirm which WebGL backend they used. Readback timing on a GPU may differ, and the WebGL standard leaves the moment of clearing to the browser, as WebKit's later blank shows; the blank rules come from the specification and held in all three engines here.
-- **Not tested:** WebGPU canvases, WebGL with `alpha: false`, `antialias` or `premultipliedAlpha: false`, WebGL in a worker, wide-gamut color spaces, `willReadFrequently`, canvases above 4096, and a canvas in a sandboxed frame.
+- **Not tested:** WebGPU canvases, WebGL with `alpha: false`, ``antialias: false` or `premultipliedAlpha: false`, WebGL in a worker, wide-gamut color spaces, `willReadFrequently`, canvases above 4096, and a canvas in a sandboxed frame.
 - **Not tested:** the MP4 source, playing or ended video, MediaSource (`blob:`) video, protected (EME) video, `requestVideoFrameCallback`, and a poster while the video is playing.
 - **Not tested:** real pages or libraries (chart libraries, maps, games), and any site that sends `Cross-Origin-Embedder-Policy`.
 - **Not tested:** packmein's own walker, hook or screenshot route, and Safari itself rather than Playwright's WebKit. The frame results used Playwright's per-frame evaluate, not the bundle injected per frame.
