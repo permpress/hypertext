@@ -1,0 +1,151 @@
+import {
+  type CaptureOptions,
+  PackmeinError,
+  pack,
+  type Report,
+  type Sink,
+} from '@packmein/core'
+import { install, type Installed } from './install.ts'
+import { verifyBytes } from './verify.ts'
+import { VERSION } from './version.ts'
+import { walk } from './walk.ts'
+
+export interface SnapshotResult {
+  bytes: Uint8Array
+  report: Report
+}
+
+/** What each option may be for a page to honor it; the rest are `unsupportedInPage`'s list. */
+interface PageOptions {
+  javascript?: unknown
+  cookies?: unknown
+  scroll?: unknown
+  viewport?: unknown
+  timeouts?: unknown
+  allowPrivateNetwork?: unknown
+  formText?: unknown
+  signal?: CaptureOptions['signal']
+  /** Unchecked: `walk` refuses a value that is not a count, and `pack` the other limits. */
+  nodes?: unknown
+}
+
+/** Reads each option once: a page or a JSON string hands them over, and a getter that throws is a refusal. */
+function readPageOptions(options: CaptureOptions): PageOptions {
+  if (typeof options !== 'object' || options === null) {
+    throw new PackmeinError('INVALID_INPUT', 'the options are not an object')
+  }
+  try {
+    const { javascript, cookies, scroll, viewport, timeouts, allowPrivateNetwork, formText } =
+      options
+    const { signal, limits } = options
+    const nodes = typeof limits === 'object' && limits !== null ? limits.nodes : undefined
+    return {
+      javascript,
+      cookies,
+      scroll,
+      viewport,
+      timeouts,
+      allowPrivateNetwork,
+      formText,
+      signal,
+      nodes,
+    }
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the options cannot be read', { cause })
+  }
+}
+
+/**
+ * A page cannot turn scripts off, use cookie files or profiles, or resize itself, and nothing here
+ * waits, scrolls or reads typed text yet. Leaving out `cookies` is the honest way to ask for the
+ * page's own cookies, so `'isolated'` given explicitly is refused too.
+ */
+function unsupportedNames(read: PageOptions): string[] {
+  const names: string[] = []
+  if (read.javascript === false) names.push('javascript')
+  if (read.cookies !== undefined) names.push('cookies')
+  if (read.scroll === true) names.push('scroll')
+  if (read.viewport !== undefined) names.push('viewport')
+  if (read.timeouts !== undefined) names.push('timeouts')
+  if (read.allowPrivateNetwork === true) names.push('allowPrivateNetwork')
+  if (read.formText === true) names.push('formText')
+  return names
+}
+
+/** The names of the options that a page cannot honor, as `snapshot` refuses them. */
+export function unsupportedInPage(options: CaptureOptions): string[] {
+  return unsupportedNames(readPageOptions(options))
+}
+
+/** Gathers what the sink is given. The packer hands over a piece only after verification passed. */
+function collectingSink(): { sink: Sink; bytes: () => Uint8Array } {
+  const pieces: Uint8Array[] = []
+  return {
+    sink: {
+      async write(bytes) {
+        // The packer may reuse its buffer.
+        pieces.push(bytes.slice())
+      },
+    },
+    bytes() {
+      const joined = new Uint8Array(pieces.reduce((total, piece) => total + piece.length, 0))
+      let at = 0
+      for (const piece of pieces) {
+        joined.set(piece, at)
+        at += piece.length
+      }
+      return joined
+    },
+  }
+}
+
+/**
+ * The whole page route with the getters that `installedOf` supplies. It checks the signal and the
+ * options before anything is read, copies the page in one synchronous step (`walk` runs before the
+ * first await), then packs and verifies. `installedOf` runs after the checks, because a late
+ * install adds a frame to the page.
+ */
+export async function snapshotWith(
+  document: Document,
+  options: CaptureOptions,
+  installedOf: () => Installed,
+): Promise<SnapshotResult> {
+  const read = readPageOptions(options)
+  if (read.signal?.aborted === true) throw new PackmeinError('ABORTED', 'the capture was aborted')
+  const unsupported = unsupportedNames(read)
+  if (unsupported.length > 0) {
+    throw new PackmeinError(
+      'UNSUPPORTED_OPTION',
+      `a page cannot honor these options: ${unsupported.join(', ')}`,
+    )
+  }
+  // `walk` checks that `nodes` is a count.
+  const limits = read.nodes === undefined ? {} : { limits: { nodes: read.nodes as number } }
+  const walked = walk(document, installedOf(), limits)
+  // A report with nothing to flag leaves `flags` out.
+  const flags = walked.flags.length > 0 ? { flags: walked.flags } : {}
+  const output = collectingSink()
+  const report = await pack(walked.records, {
+    verify: verifyBytes,
+    sink: output.sink,
+    route: 'page',
+    version: VERSION,
+    losses: walked.losses,
+    getters: walked.getters,
+    ...flags,
+    url: walked.url,
+    options,
+  })
+  return { bytes: output.bytes(), report }
+}
+
+/**
+ * Saves `document` as one HTML file and says what it lost. In a page, the getters are saved now,
+ * after the page's scripts ran, so the report says `late-unflagged` or `late-flagged`; a host that
+ * can run a script at document start gets `early` or `isolated` from `INSTALL_SCRIPT` instead.
+ * Rejects with `UNSUPPORTED_OPTION` for an option a page cannot honor, `ABORTED` for an aborted
+ * signal, and `INVALID_INPUT` for a document that is not HTML or breaks a limit.
+ */
+export function snapshot(document: Document, options: CaptureOptions = {}): Promise<SnapshotResult> {
+  return snapshotWith(document, options, () => install('late', document))
+}

@@ -1,0 +1,82 @@
+import type { SavedGetters } from './getters.ts'
+import { readGetters } from './getters.ts'
+import { type Tree, readTree } from './walk.ts'
+
+/**
+ * `unavailable` means that the frame could not be made or read, so nothing was compared. The frame
+ * is only ever a comparison: its getters are never the source of what the walker records.
+ */
+export type FrameVerdict = 'same' | 'differs' | 'unavailable'
+
+function sameAttributes(a: Tree['ops'][number], b: Tree['ops'][number]): boolean {
+  if (a.op !== 'element' || b.op !== 'element') return false
+  if (a.attributes.length !== b.attributes.length) return false
+  for (let at = 0; at < a.attributes.length; at++) {
+    const left = a.attributes[at]
+    const right = b.attributes[at]
+    if (left === undefined || right === undefined) return false
+    if (left.name !== right.name || left.namespace !== right.namespace) return false
+    if (left.value !== right.value) return false
+  }
+  return true
+}
+
+/** Whether two reads found the same tree, compared one operation at a time. */
+export function sameTree(a: Tree, b: Tree): boolean {
+  if (a.url !== b.url || a.compatMode !== b.compatMode || a.ops.length !== b.ops.length) return false
+  for (let at = 0; at < a.ops.length; at++) {
+    const left = a.ops[at]
+    const right = b.ops[at]
+    if (left === undefined || right === undefined) return false
+    if (left.op !== right.op || left.id !== right.id || left.parent !== right.parent) return false
+    if (left.op === 'text' && right.op === 'text' && left.text !== right.text) return false
+    if (left.op === 'element' && right.op === 'element') {
+      if (left.namespace !== right.namespace || left.name !== right.name) return false
+      if (!sameAttributes(left, right)) return false
+    }
+  }
+  return true
+}
+
+/**
+ * Reads `document` again through the getters of a fresh `about:blank` frame, and compares that
+ * read with `pageRead`. A page that replaced a getter with a Proxy or a faked native function
+ * passes the other late checks and can still fail this one. The frame adds one node, two mutation
+ * records and one `load` event to the page, and is removed before the second read.
+ */
+export function compareWithFrame(
+  document: Document,
+  saved: SavedGetters,
+  pageRead: Tree,
+  nodeLimit: number,
+): FrameVerdict {
+  const { call, createElement, appendChild, remove, contentWindow } = saved
+  if (!createElement || !appendChild || !remove || !contentWindow) return 'unavailable'
+  let frame: Element | undefined
+  let removed = false
+  try {
+    frame = call(createElement, document, ['iframe'])
+    const host = call(saved.documentElement, document)
+    if (host === null) return 'unavailable'
+    call(appendChild, host, [frame])
+    const frameWindow = call(contentWindow, frame)
+    if (typeof frameWindow !== 'object' || frameWindow === null || frameWindow === globalThis) {
+      return 'unavailable'
+    }
+    const framed = readGetters(frameWindow as typeof globalThis)
+    // The frame must not be part of the tree that is read.
+    call(remove, frame)
+    removed = true
+    return sameTree(pageRead, readTree(document, framed.saved, nodeLimit)) ? 'same' : 'differs'
+  } catch {
+    return 'unavailable'
+  } finally {
+    if (frame !== undefined && !removed) {
+      try {
+        call(remove, frame)
+      } catch {
+        // The page refused the removal; the frame stays and the verdict is already settled.
+      }
+    }
+  }
+}

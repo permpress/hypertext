@@ -1,0 +1,216 @@
+// The DOM functions the walker reads a page with, saved once, so that code which runs later cannot
+// replace them. Nothing here runs on import: `Node` and the rest do not exist in Node or Bun.
+//
+// The call and storage rules come from experiment E10. A saved function is called only through the
+// saved `Reflect.apply`, never `.call`, and the walker keeps its state in null-prototype objects,
+// because a setter on `Object.prototype` or `Array.prototype` swallows `list.push(x)` and
+// `list[0] = x`. No code in the read path uses `for...of`, spread, `Map`, `JSON` or recursion.
+
+/** A saved native function: the walker never calls it directly, only through `SavedGetters.call`. */
+export type SavedFunction<Result = unknown> = (this: never, ...args: never[]) => Result
+
+/** The functions that frame tools need; each is missing when the page took it away or replaced it. */
+export interface FrameTools {
+  readonly createElement: SavedFunction<Element> | undefined
+  readonly appendChild: SavedFunction | undefined
+  readonly remove: SavedFunction | undefined
+  readonly contentWindow: SavedFunction<unknown> | undefined
+}
+
+export interface SavedGetters extends FrameTools {
+  /** `Reflect.apply(fn, self, args)`, with the saved `Reflect.apply`. Without `args`, none are passed. */
+  readonly call: <Result>(fn: SavedFunction<Result>, self: object, args?: readonly unknown[]) => Result
+  /** A new object with no prototype. */
+  readonly plain: () => Record<number, unknown>
+  /** Adds `value` at the end of `list` as an own property, which no setter on a prototype can catch. */
+  readonly append: (list: unknown[], value: unknown) => void
+
+  readonly documentElement: SavedFunction<Element | null>
+  readonly contentType: SavedFunction<string>
+  readonly url: SavedFunction<string>
+  readonly compatMode: SavedFunction<string>
+  readonly nodeType: SavedFunction<number>
+  readonly firstChild: SavedFunction<Node | null>
+  readonly nextSibling: SavedFunction<Node | null>
+  readonly localName: SavedFunction<string>
+  readonly namespaceURI: SavedFunction<string | null>
+  readonly attributes: SavedFunction<NamedNodeMap>
+  readonly shadowRoot: SavedFunction<ShadowRoot | null>
+  readonly attributesLength: SavedFunction<number>
+  readonly attributesItem: SavedFunction<Attr | null>
+  readonly attrName: SavedFunction<string>
+  readonly attrValue: SavedFunction<string>
+  readonly attrNamespaceURI: SavedFunction<string | null>
+  readonly data: SavedFunction<string>
+  readonly anchorHref: SavedFunction<string>
+  readonly areaHref: SavedFunction<string>
+}
+
+export interface ReadGetters {
+  saved: SavedGetters
+  /** Functions that are not native or named wrongly, such as `nonnative:firstChild`. */
+  suspects: string[]
+  /** Functions that the page took away; the walker cannot read without them. */
+  missing: string[]
+}
+
+type Kind = 'getter' | 'method'
+/** Where a saved function comes from: the key it is kept under, its owner, its name and its kind. */
+type Source = readonly [key: string, owner: string, name: string, kind: Kind]
+
+const WALK_SOURCES: readonly Source[] = [
+  ['documentElement', 'Document', 'documentElement', 'getter'],
+  ['contentType', 'Document', 'contentType', 'getter'],
+  ['url', 'Document', 'URL', 'getter'],
+  ['compatMode', 'Document', 'compatMode', 'getter'],
+  ['nodeType', 'Node', 'nodeType', 'getter'],
+  ['firstChild', 'Node', 'firstChild', 'getter'],
+  ['nextSibling', 'Node', 'nextSibling', 'getter'],
+  ['localName', 'Element', 'localName', 'getter'],
+  ['namespaceURI', 'Element', 'namespaceURI', 'getter'],
+  ['attributes', 'Element', 'attributes', 'getter'],
+  ['shadowRoot', 'Element', 'shadowRoot', 'getter'],
+  ['attributesLength', 'NamedNodeMap', 'length', 'getter'],
+  ['attributesItem', 'NamedNodeMap', 'item', 'method'],
+  ['attrName', 'Attr', 'name', 'getter'],
+  ['attrValue', 'Attr', 'value', 'getter'],
+  ['attrNamespaceURI', 'Attr', 'namespaceURI', 'getter'],
+  ['data', 'CharacterData', 'data', 'getter'],
+  ['anchorHref', 'HTMLAnchorElement', 'href', 'getter'],
+  ['areaHref', 'HTMLAreaElement', 'href', 'getter'],
+]
+
+const FRAME_SOURCES: readonly Source[] = [
+  ['createElement', 'Document', 'createElement', 'method'],
+  ['appendChild', 'Node', 'appendChild', 'method'],
+  ['remove', 'Element', 'remove', 'method'],
+  ['contentWindow', 'HTMLIFrameElement', 'contentWindow', 'getter'],
+]
+
+/** The built-ins that the walker itself relies on, with the name each must carry. */
+const HELPER_NAMES = [
+  'Reflect.apply',
+  'Object.create',
+  'Object.defineProperty',
+  'Object.getOwnPropertyDescriptor',
+  'Object.prototype.hasOwnProperty',
+  'Function.prototype.toString',
+  'String.prototype.indexOf',
+] as const
+
+const NO_ARGUMENTS: readonly unknown[] = []
+const NATIVE_MARK = ['[native code]']
+
+/**
+ * Reads the functions from `scope`'s prototypes, which are the page's own in an early or late read
+ * and a fresh frame's in the frame comparison. It calls nothing on a prototype but the saved
+ * built-ins, and it reads a descriptor's `get` or `value` only when the descriptor owns it, so a
+ * `get` on `Object.prototype` cannot stand in for a data property.
+ *
+ * Saved before page code runs, the functions are the browser's own. Saved later, they are whatever
+ * the page left, so `suspects` lists those that do not look native: its text must hold
+ * `[native code]` and its name must be `get ` plus the property, or the method's name. A page can
+ * defeat both tests, so an empty list is no guarantee.
+ */
+export function readGetters(scope: typeof globalThis): ReadGetters {
+  const apply = scope.Reflect.apply
+  const create = scope.Object.create
+  const defineProperty = scope.Object.defineProperty
+  const getOwnDescriptor = scope.Object.getOwnPropertyDescriptor
+  const hasOwn = scope.Object.prototype.hasOwnProperty
+  const functionToString = scope.Function.prototype.toString
+  const indexOf = scope.String.prototype.indexOf
+
+  const call = <Result>(
+    fn: SavedFunction<Result>,
+    self: object,
+    args: readonly unknown[] = NO_ARGUMENTS,
+  ): Result => apply(fn, self as never, args as never)
+  const plain = (): Record<number, unknown> => apply(create, scope.Object, [null])
+
+  const descriptor = plain() as unknown as PropertyDescriptor
+  descriptor.writable = true
+  descriptor.enumerable = true
+  descriptor.configurable = true
+  const append = (list: unknown[], value: unknown): void => {
+    descriptor.value = value
+    apply(defineProperty, scope.Object, [list, list.length, descriptor])
+  }
+
+  const looksNative = (fn: unknown): boolean => {
+    if (typeof fn !== 'function') return false
+    const text: unknown = apply(functionToString, fn, NO_ARGUMENTS)
+    return typeof text === 'string' && apply(indexOf, text, NATIVE_MARK) >= 0
+  }
+
+  /** The function an own descriptor holds, and the name it must have. */
+  const take = (prototype: object, name: string, kind: Kind) => {
+    const found = apply(getOwnDescriptor, scope.Object, [prototype, name])
+    const field = kind === 'getter' ? 'get' : 'value'
+    const owned = found !== undefined && apply(hasOwn, found, [field])
+    const fn: unknown = owned ? found[field] : undefined
+    return { fn, expectedName: kind === 'getter' ? `get ${name}` : name }
+  }
+
+  const saved = plain() as Record<string, unknown>
+  saved.call = call
+  saved.plain = plain
+  saved.append = append
+  const suspectNames = plain() as Record<number, string>
+  let suspectCount = 0
+  const suspect = (reason: string, name: string) => {
+    suspectNames[suspectCount++] = `${reason}:${name}`
+  }
+  const missingNames = plain() as Record<number, string>
+  let missingCount = 0
+
+  const readSources = (
+    sources: readonly Source[],
+    onProblem: (source: Source, why: string) => void,
+  ) => {
+    for (let at = 0; at < sources.length; at++) {
+      const source = sources[at] as Source
+      const owner = (scope as unknown as Record<string, { prototype: object } | undefined>)[
+        source[1]
+      ]
+      const { fn, expectedName } =
+        owner === undefined
+          ? { fn: undefined, expectedName: '' }
+          : take(owner.prototype, source[2], source[3])
+      if (typeof fn !== 'function') onProblem(source, 'missing')
+      else if (!looksNative(fn)) onProblem(source, 'nonnative')
+      else if ((fn as { name: unknown }).name !== expectedName) onProblem(source, 'name')
+      else saved[source[0]] = fn
+    }
+  }
+  readSources(WALK_SOURCES, (source, why) => {
+    if (why === 'missing') missingNames[missingCount++] = source[2]
+    else suspect(why, source[2])
+  })
+  // A frame tool the page took away or replaced is not a sign of tampering with the read: the frame
+  // comparison is skipped and reported as unavailable instead.
+  readSources(FRAME_SOURCES, () => {})
+
+  const helpers = [apply, create, defineProperty, getOwnDescriptor, hasOwn, functionToString, indexOf]
+  for (let at = 0; at < helpers.length; at++) {
+    if (!looksNative(helpers[at])) suspect('nonnative', HELPER_NAMES[at] as string)
+  }
+
+  const suspects: string[] = []
+  for (let at = 0; at < suspectCount; at++) append(suspects, suspectNames[at])
+  const missing: string[] = []
+  for (let at = 0; at < missingCount; at++) append(missing, missingNames[at])
+
+  return { saved: saved as unknown as SavedGetters, suspects, missing }
+}
+
+let saved: ReadGetters | undefined
+
+/**
+ * `readGetters` for the page's own globals, once: a second call returns the first read, so a page
+ * that replaces a getter between two captures cannot change what is read.
+ */
+export function saveGetters(): ReadGetters {
+  saved ??= readGetters(globalThis)
+  return saved
+}

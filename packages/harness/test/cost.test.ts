@@ -42,6 +42,12 @@ test('markup is the file without the bytes of its data addresses, in every writt
   )
 })
 
+test('the data: keyword of a content security policy is markup, not an address', async () => {
+  const policy = `<meta http-equiv="content-security-policy" content="img-src data:; font-src data: https:; frame-src 'self' data:">`
+  const { outputBytes, markupBytes } = await readOutputSize(await write(policy))
+  assert.equal(markupBytes, outputBytes)
+})
+
 for (const name of ['image', 'font']) {
   test(`the saved file of "${name}" is within its size budget`, BROWSER_TEST, async () => {
     const server = await startFixtureServer()
