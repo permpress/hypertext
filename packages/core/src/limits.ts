@@ -87,5 +87,10 @@ export function boundsViolation(item: CaptureItem): string | undefined {
       return urlViolation(item.url)
     case 'state':
       return undefined
+    default: {
+      // A new item kind fails to compile until it gets a branch above.
+      const unhandled: never = item
+      return unhandled
+    }
   }
 }

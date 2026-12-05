@@ -79,7 +79,20 @@ test('a stylesheet segment over the text limit fails and many small segments pas
 })
 
 test('a media string, a frame url and a resource url over the limit fail', () => {
-  const tooLong = 'a'.repeat(RECORD_LIMITS.attributeLength + 1)
+  const atLimit = 'a'.repeat(RECORD_LIMITS.attributeLength)
+  const tooLong = `${atLimit}a`
+  assert.equal(
+    boundsViolation({ kind: 'stylesheet', frame: 0, scope: 0, media: atLimit, segments: [] }),
+    undefined,
+  )
+  assert.equal(
+    boundsViolation({ kind: 'frame', frame: 0, url: atLimit, compatMode: 'standards' }),
+    undefined,
+  )
+  assert.equal(
+    boundsViolation({ kind: 'resource', handle: 'r1', url: atLimit, status: 'loaded' }),
+    undefined,
+  )
   assert.match(
     boundsViolation({ kind: 'stylesheet', frame: 0, scope: 0, media: tooLong, segments: [] }) ?? '',
     /media/,

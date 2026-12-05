@@ -11,7 +11,13 @@ The types describe the records a capture route emits (nodes, styles, element sta
 ```ts
 import { boundsViolation, RECORD_LIMITS } from '@packmein/core'
 
-const chunk = { kind: 'chunk', handle: 'r1', index: 0, data: new Uint8Array(RECORD_LIMITS.chunkBytes + 1), last: true } as const
+const chunk = {
+  kind: 'chunk',
+  handle: 'r1',
+  index: 0,
+  data: new Uint8Array(RECORD_LIMITS.chunkBytes + 1),
+  last: true,
+} as const
 console.log(boundsViolation(chunk)) // 'chunk 0 of resource "r1" holds 262145 bytes, over 262144'
 ```
 

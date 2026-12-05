@@ -82,6 +82,8 @@ test('a stream in the documented order', () => {
         },
       ],
     },
+    { kind: 'stylesheet', frame: 0, scope: 0, segments: ['img { width: 5px }'] },
+    { kind: 'state', frame: 0, node: 2, state: { type: 'open', open: true } },
     {
       kind: 'resource',
       handle: 'r1',
@@ -92,7 +94,16 @@ test('a stream in the documented order', () => {
     { kind: 'chunk', handle: 'r1', index: 0, data: new Uint8Array([1, 2, 3]), last: false },
     { kind: 'chunk', handle: 'r1', index: 1, data: new Uint8Array([4, 5]), last: true },
   ]
-  const lastChunks = stream.filter((item) => item.kind === 'chunk' && item.last)
-  assert.equal(lastChunks.length, 1)
-  assert.equal(stream[0]?.kind, 'frame')
+  const kinds = stream.map((item) => item.kind)
+  assert.equal(kinds.indexOf('frame'), 0)
+  assert.ok(kinds.indexOf('resource') < kinds.indexOf('chunk'))
+  const chunks = stream.filter((item) => item.kind === 'chunk')
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.index),
+    [0, 1],
+  )
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.last),
+    [false, true],
+  )
 })
