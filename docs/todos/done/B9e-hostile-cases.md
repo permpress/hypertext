@@ -169,6 +169,6 @@ Topics and counts are the `MINIMUM_PER_TOPIC` table in `hostile.test.ts`: invali
 
 ### Owner questions
 
-1. Should the offline check's depth limit and the verifier's agree (an image 8 frames down is released and then flagged)?
-2. B9d's scan is stricter than the plan's text (fragments, `style` attributes, foreign elements). Keep it, and update the plan wording?
+1. Open, with the numbers worked out in "Our reading of D26 to D29" in the plan (the scan counts a `data:` address as one more level than the packer counts a frame): should the offline check's depth limit and the verifier's agree (an image 8 frames down is released and then flagged)?
+2. Decided: see D28 (keep it strict; the plan wording is updated). B9d's scan is stricter than the plan's text (fragments, `style` attributes, foreign elements). Keep it, and update the plan wording?
 3. The slowest test file is the hostile file; move it to a nightly target if `make test` time matters?
