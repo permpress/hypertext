@@ -12,7 +12,7 @@
 | Branch | `docs/e11-css-source` |
 | PR title | `docs(research): record E11 CSS source in a page results` |
 | Size | M (a results page of about 150 lines; spike code stays on its branch) |
-| PR | pending |
+| PR | [#60](https://github.com/permpress/packmein/pull/60) |
 
 ## Goal
 
