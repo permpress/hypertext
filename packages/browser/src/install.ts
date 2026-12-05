@@ -16,7 +16,7 @@ import type { Tree, WalkOptions, WalkResult } from './walk.ts'
 export type InstallMode = 'new-document' | 'isolated-world' | 'late'
 
 /** What a late install can only say once the page was read: how far that read can be trusted. */
-export interface Judgement {
+interface Judgement {
   readonly getters: GettersSource
   readonly flags: ReportFlag[]
   readonly losses: Loss[]
