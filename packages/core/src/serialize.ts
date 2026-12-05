@@ -67,6 +67,9 @@ const NONCE_ATTEMPTS = 4
 const COUNTER_WIDTH = 8
 const COUNTER_BASE = 36
 const COUNTER_LIMIT = COUNTER_BASE ** COUNTER_WIDTH
+/** Letters and digits only, so a token is valid base64 in a `data:` address. */
+const TOKEN_PREFIX = /^[a-z0-9]+$/
+const TOKEN_COUNTER = /^[a-z0-9]{8}$/
 const WHITESPACE_ONLY = /^[\t\n\f\r ]*$/
 
 /** Core names no `crypto` type, so the one global it needs is described here. */
@@ -138,7 +141,44 @@ type PlacedNode =
   /** A shadow root, or something inside one; shadow roots are not written yet. */
   | { kind: 'unwritten' }
 
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isAttributeShape(value: unknown): boolean {
+  if (!isRecordObject(value) || typeof value.name !== 'string') return false
+  if (value.namespace !== undefined && typeof value.namespace !== 'string') return false
+  const attributeValue = value.value
+  return (
+    typeof attributeValue === 'string' ||
+    (isRecordObject(attributeValue) && typeof attributeValue.resource === 'string')
+  )
+}
+
+/** Records may come from JSON built by a page, so a shape the types forbid is refused, not trusted. */
+function hasValidShape(op: unknown): boolean {
+  if (!isRecordObject(op) || !Number.isInteger(op.id)) return false
+  switch (op.op) {
+    case 'text':
+      return Number.isInteger(op.parent) && typeof op.text === 'string'
+    case 'shadow':
+      return Number.isInteger(op.host)
+    case 'element':
+      return (
+        Number.isInteger(op.parent) &&
+        typeof op.name === 'string' &&
+        (op.namespace === 'html' || op.namespace === 'svg' || op.namespace === 'math') &&
+        Array.isArray(op.attributes) &&
+        op.attributes.every(isAttributeShape)
+      )
+    default:
+      return false
+  }
+}
+
 function checkBounds(frame: FrameId, ops: readonly NodeOp[]): void {
+  const malformed = ops.findIndex((op) => !hasValidShape(op))
+  if (malformed >= 0) throw invalidInput(frame, `operation ${malformed} has a shape no record has`)
   if (ops.length > RECORD_LIMITS.nodes) {
     throw invalidInput(frame, `${ops.length} operations, over ${RECORD_LIMITS.nodes}`)
   }
@@ -159,14 +199,15 @@ function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): Sour
     if (op.id === 0 || placed.has(op.id))
       throw invalidInput(frame, `node id ${op.id} is not unique`)
     if (op.op === 'shadow') {
-      if (placed.get(op.host)?.kind !== 'element') {
+      const host = placed.get(op.host)
+      if (host?.kind !== 'element' && host?.kind !== 'unwritten') {
         throw invalidInput(frame, `shadow root ${op.id} has no host element ${op.host}`)
       }
       placed.set(op.id, { kind: 'unwritten' })
-      log.note('element-dropped', '#shadow-root')
+      // A root inside a root that is already dropped is part of that loss.
+      if (host.kind === 'element') log.note('element-dropped', '#shadow-root')
       continue
     }
-    if (op.op !== 'element' && op.op !== 'text') throw invalidInput(frame, 'unknown operation')
 
     const parent = op.parent === 0 ? 'document' : placed.get(op.parent)
     if (parent === undefined || (parent !== 'document' && parent.kind === 'text')) {
@@ -292,7 +333,11 @@ function resourceAddress(
     writer.log.note('media-type-refused', record.mediaType ?? 'none')
     return undefined
   }
-  const token = writer.context.tokenPrefix + writer.context.nextToken()
+  const counter = writer.context.nextToken()
+  if (!TOKEN_COUNTER.test(counter)) {
+    throw new PackmeinError('INVALID_INPUT', 'a token counter must be 8 characters of 0-9 and a-z')
+  }
+  const token = writer.context.tokenPrefix + counter
   writer.uses.push({ handle, token, mediaType })
   return `data:${mediaType};base64,${token}`
 }
@@ -336,14 +381,16 @@ function keptAttributes(
   attributes: readonly Attribute[],
 ): [string, string][] {
   const kept: [string, string][] = []
+  const keptNames = new Set<string>()
   for (const attribute of attributes) {
     const value = attributeValue(writer, elementName, attribute)
     if (value === undefined) continue
     // A parser keeps the first of two attributes with one name.
-    if (kept.some(([name]) => name === attribute.name)) {
+    if (keptNames.has(attribute.name)) {
       writer.log.note('attribute-dropped', attribute.name)
       continue
     }
+    keptNames.add(attribute.name)
     kept.push([attribute.name, value])
   }
   return kept
@@ -353,9 +400,9 @@ type ElementFate = { writeAs: string } | { drop: LossCode | undefined; label: st
 
 function metaFate(op: ElementOp): ElementFate {
   const names = op.attributes.map((attribute) => attribute.name.toLowerCase())
+  if (names.includes('http-equiv')) return { drop: 'element-dropped', label: 'meta' }
   // The scaffold declares the charset, so a page's own declaration needs no loss.
   if (names.includes('charset')) return { drop: undefined, label: 'meta' }
-  if (names.includes('http-equiv')) return { drop: 'element-dropped', label: 'meta' }
   return { writeAs: 'meta' }
 }
 
@@ -477,6 +524,9 @@ export function serializeFrame(
   context: SerializeContext,
   ignored: readonly (StylesheetRecord | StateRecord)[] = [],
 ): SerializedFrame {
+  if (!TOKEN_PREFIX.test(context.tokenPrefix)) {
+    throw new PackmeinError('INVALID_INPUT', 'the token prefix must be letters and digits')
+  }
   const log = createLossLog()
   const source = buildSource(frame.frame, ops, log)
   const writer: Writer = { parts: ['<!doctype html>'], log, uses: [], context }

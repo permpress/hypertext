@@ -21,6 +21,8 @@ export const RECORD_LIMITS = {
   textLength: 1_048_576,
   /** UTF-16 code units in one attribute value, `url` or `media` string. */
   attributeLength: 4_194_304,
+  /** Attributes on one element. Our own number, not from E4. */
+  attributesPerElement: 1_000,
   /** Elements plus text nodes in one capture. */
   nodes: 100_000,
 } as const
@@ -69,7 +71,14 @@ function nodeOpViolation(op: NodeOp): string | undefined {
     case 'text':
       return overLimit(`text node ${op.id}`, op.text.length, RECORD_LIMITS.textLength, 'code units')
     case 'element':
-      return firstViolation(op.attributes, attributeViolation)
+      return (
+        overLimit(
+          `element ${op.id}`,
+          op.attributes.length,
+          RECORD_LIMITS.attributesPerElement,
+          'attributes',
+        ) ?? firstViolation(op.attributes, attributeViolation)
+      )
     case 'shadow':
       return undefined
     default:

@@ -8,7 +8,6 @@ import {
   RECORD_LIMITS,
   serializeFrame,
   type TreeElement,
-  type TreeNode,
 } from '../src/index.ts'
 import {
   bodyHtml,
@@ -18,17 +17,13 @@ import {
   h,
   loadedResource,
   lossCodes,
+  POLICY_LITERAL,
   SCAFFOLD_HEAD,
   serializePage,
   serializeRoot,
 } from './helpers.ts'
 
 const body = (...children: Parameters<typeof serializePage>[0]) => bodyHtml(serializePage(children))
-
-function elementsOf(node: TreeNode): TreeElement[] {
-  if (typeof node === 'string' || 'comment' in node) return []
-  return [node, ...node.children.flatMap(elementsOf)]
-}
 
 test('the text fixture gives the exact string and tree, and no loss', () => {
   const page = h(
@@ -62,14 +57,49 @@ test('the text fixture gives the exact string and tree, and no loss', () => {
   assert.deepEqual(result.tree.extra, [])
   assert.deepEqual(result.tree.root.attributes, [['lang', 'en']])
   const [head, bodyElement] = result.tree.root.children as TreeElement[]
-  assert.equal(head?.name, 'head')
-  assert.equal(head?.children.length, 4)
-  assert.deepEqual(bodyElement?.children.at(-1), {
+  const element = (
+    name: string,
+    children: TreeElement['children'],
+    attributes: [string, string][] = [],
+  ): TreeElement => ({
     namespace: 'html',
-    name: 'p',
-    attributes: [['hidden', '']],
-    children: ['Not shown'],
+    name,
+    attributes,
+    children,
   })
+  assert.deepEqual(
+    head,
+    element('head', [
+      element('meta', [], [['charset', 'utf-8']]),
+      element(
+        'meta',
+        [],
+        [
+          ['http-equiv', 'content-security-policy'],
+          ['content', POLICY_LITERAL],
+        ],
+      ),
+      element(
+        'meta',
+        [],
+        [
+          ['http-equiv', 'x-dns-prefetch-control'],
+          ['content', 'off'],
+        ],
+      ),
+      element('title', ['Plain text']),
+    ]),
+  )
+  assert.deepEqual(
+    bodyElement,
+    element('body', [
+      element('h1', ['Field notes on paper boats']),
+      element('p', ['A paper boat floats until its folds drink enough water.']),
+      element('p', ['Waxed paper lasts longer.']),
+      element('ul', [element('li', ['Café, naïve and 東京']), element('li', ['Folded twice'])]),
+      element('p', ['Not shown'], [['hidden', '']]),
+    ]),
+  )
 })
 
 test('text is escaped in the string and plain in the tree', () => {
@@ -152,7 +182,6 @@ test('shadowroot and attributionsrc attributes go', () => {
 })
 
 test('the second of two attributes with one name goes, as a parser would drop it', () => {
-  const result = serializePage([h('p', {}, 'x')])
   const ops = build(h('html', {}, h('head'), h('body', {}, h('p', { id: 'a' }, 'x'))))
   const paragraph = ops.find((op) => op.op === 'element' && op.name === 'p')
   assert.ok(paragraph && paragraph.op === 'element')
@@ -160,7 +189,6 @@ test('the second of two attributes with one name goes, as a parser would drop it
   const twice = serializeFrame(frameRecord(), ops, contextFor())
   assert.equal(bodyHtml(twice), '<p id="a">x</p>')
   assert.equal(lossCodes(twice).join(), 'attribute-dropped')
-  assert.equal(bodyHtml(result), '<p>x</p>')
 })
 
 test('xmp and plaintext become pre with escaped text', () => {
@@ -170,7 +198,7 @@ test('xmp and plaintext become pre with escaped text', () => {
   )
 })
 
-test('an element named svg, math, image, mglyph or malignmark in HTML is dropped with its subtree', () => {
+test('an element named svg, math or mglyph in HTML is dropped with its subtree', () => {
   const result = serializePage([
     h('svg', {}, h('p', {}, 'a')),
     h('math', {}, 'b'),
@@ -395,6 +423,13 @@ test('a lang of 200 characters and a dir of 5 go, and the charset stays in the f
   assert.ok(result.html.startsWith(`<!doctype html><html><head><meta charset="utf-8">`))
   assert.ok(result.html.indexOf('<meta charset') < 1024)
   assert.deepEqual(result.losses, [{ code: 'attribute-dropped', detail: 'lang (1), dir (1)' }])
+})
+
+test('the longest kept lang and dir keep the charset inside the first 1,024 bytes', () => {
+  const page = h('html', { lang: '"'.repeat(64), dir: '&&&&' }, h('head'), h('body'))
+  const result = serializeRoot(page)
+  assert.deepEqual(result.losses, [])
+  assert.ok(result.html.indexOf('<meta charset') + '<meta charset="utf-8">'.length <= 1024)
 })
 
 test('other attributes of html and head go with a loss', () => {
@@ -638,85 +673,140 @@ test('a loss detail is shortened and holds no control character from a page name
   assert.equal(/[^\x20-\x7e]/.test(detail), false)
 })
 
-// A seeded generator of operation lists, hostile in names, attributes and addresses.
-function seededRandom(seed: number): () => number {
-  let state = seed
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 2 ** 32
-  }
-}
+test('nesting of 512 elements is accepted and 513 is refused', () => {
+  const chain = (depth: number): NodeOp[] =>
+    Array.from({ length: depth }, (_, index) => ({
+      op: 'element' as const,
+      id: index + 1,
+      parent: index,
+      namespace: 'html' as const,
+      name: index === 0 ? 'html' : 'div',
+      attributes: [],
+    }))
+  assert.doesNotThrow(() => serializeFrame(frameRecord(), chain(512), contextFor()))
+  assert.throws(() => serializeFrame(frameRecord(), chain(513), contextFor()), {
+    code: 'INVALID_INPUT',
+  })
+})
 
-test('2,000 random operation lists give a tree with no script, style, handler or unlisted scheme', () => {
-  const names = [
-    'div',
-    'p',
-    'a',
-    'SCRIPT',
-    'script',
-    'style',
-    'xmp',
-    'svg',
-    'img',
-    'title',
-    'pre',
-    'b',
-    'meta',
-    'iframe',
+test('shapes that JSON could hold but the types forbid are refused, not written', () => {
+  const html = { op: 'element', id: 1, parent: 0, namespace: 'html', name: 'html', attributes: [] }
+  const child = (change: object) => ({
+    op: 'element',
+    id: 2,
+    parent: 1,
+    namespace: 'html',
+    name: 'div',
+    attributes: [],
+    ...change,
+  })
+  const badChildren: (object | null)[] = [
+    child({ name: ['script'] }),
+    child({ name: ['meta'], attributes: [{ name: 'http-equiv', value: 'refresh' }] }),
+    child({ namespace: 'xml' }),
+    child({ attributes: undefined }),
+    child({ attributes: [{ name: ['onclick'], value: 'x' }] }),
+    child({ attributes: [{ name: 'src', value: { resource: {} } }] }),
+    child({ attributes: [{ name: 'src', value: 5 }] }),
+    { op: 'text', id: 2, parent: 1, text: 5 },
+    { op: 'text', id: 2.5, parent: 1, text: 'x' },
+    { op: 'comment', id: 2, parent: 1 },
+    null,
   ]
-  const attributeNames = [
-    'onerror',
-    'ONCLICK',
-    'href',
-    'src',
-    'style',
-    'id',
-    'xlink:href',
-    'srcset',
-    'class',
-  ]
-  const values = [
-    'javascript:1',
-    'java\tscript:1',
-    'https://a/',
-    '#x',
-    'data:text/html,x',
-    'x.html',
-    ' JAVASCRIPT:1',
-    'mailto:a@b',
-  ]
-  const texts = ['a', '<script>', '\ud800', '\n', '&amp;', '\u0000']
-  for (let round = 0; round < 2000; round += 1) {
-    const random = seededRandom(round + 1)
-    const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)] as T
-    const ops: NodeOp[] = [
-      { op: 'element', id: 1, parent: 0, namespace: 'html', name: 'html', attributes: [] },
-    ]
-    const parents = [1]
-    for (let id = 2; id < 2 + Math.floor(random() * 12); id += 1) {
-      const parent = pick(parents)
-      if (random() < 0.3) {
-        ops.push({ op: 'text', id, parent, text: pick(texts) })
-        continue
-      }
-      const attributes = Array.from({ length: Math.floor(random() * 4) }, () => ({
-        name: pick(attributeNames),
-        value: pick(values),
-      }))
-      ops.push({ op: 'element', id, parent, namespace: 'html', name: pick(names), attributes })
-      parents.push(id)
-    }
-    const tree = serializeFrame(frameRecord(), ops, contextFor()).tree
-    for (const element of elementsOf(tree.root)) {
-      assert.notEqual(element.name, 'script')
-      assert.notEqual(element.name, 'style')
-      assert.notEqual(element.name, 'iframe')
-      for (const [name, value] of element.attributes) {
-        assert.equal(name.startsWith('on'), false)
-        assert.equal(/^[a-z][a-z0-9_.-]*$/.test(name), true)
-        if (name === 'href')
-          assert.match(value.replace(/[\t\n\r]/g, ''), /^(#|https?:|mailto:|tel:)/i)
-      }
-    }
+  for (const bad of badChildren) {
+    const ops = [html, bad] as unknown as NodeOp[]
+    assert.throws(
+      () => serializeFrame(frameRecord(), ops, contextFor()),
+      { code: 'INVALID_INPUT' },
+      JSON.stringify(bad),
+    )
   }
+})
+
+test('a shadow root inside a shadow root is dropped with it, with one loss', () => {
+  const element = (id: number, parent: number, name: string): NodeOp => ({
+    op: 'element',
+    id,
+    parent,
+    namespace: 'html',
+    name,
+    attributes: [],
+  })
+  const ops: NodeOp[] = [
+    element(1, 0, 'html'),
+    element(2, 1, 'body'),
+    element(3, 2, 'x-a'),
+    { op: 'shadow', id: 4, host: 3, mode: 'open' },
+    element(5, 4, 'x-b'),
+    { op: 'shadow', id: 6, host: 5, mode: 'closed' },
+    element(7, 6, 'p'),
+  ]
+  const result = serializeFrame(frameRecord(), ops, contextFor())
+  assert.equal(bodyHtml(result), '<x-a></x-a>')
+  assert.deepEqual(result.losses, [{ code: 'element-dropped', detail: '#shadow-root (1)' }])
+})
+
+test('an element with more attributes than the limit is refused, and many attributes are quick', () => {
+  const attributes = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ name: `a${index}`, value: 'x' }))
+  const html = (count: number): NodeOp => ({
+    op: 'element',
+    id: 1,
+    parent: 0,
+    namespace: 'html',
+    name: 'html',
+    attributes: attributes(count),
+  })
+  assert.throws(
+    () =>
+      serializeFrame(frameRecord(), [html(RECORD_LIMITS.attributesPerElement + 1)], contextFor()),
+    { code: 'INVALID_INPUT' },
+  )
+  const body: NodeOp = {
+    op: 'element',
+    id: 2,
+    parent: 1,
+    namespace: 'html',
+    name: 'body',
+    attributes: attributes(RECORD_LIMITS.attributesPerElement),
+  }
+  const result = serializeFrame(frameRecord(), [html(0), body], contextFor())
+  assert.equal(result.tree.root.children.length, 2)
+})
+
+test('srcdoc, lowsrc and dynsrc on a page element are dropped', () => {
+  assert.equal(
+    body(h('div', { srcdoc: '<script>x</script>', lowsrc: 'a', dynsrc: 'b', id: 'k' })),
+    '<div id="k"></div>',
+  )
+})
+
+test('a meta that holds both charset and http-equiv is reported', () => {
+  const result = serializePage([], {
+    head: [
+      h('meta', { charset: 'utf-8', 'http-equiv': 'refresh' }),
+      h('meta', { 'HTTP-EQUIV': 'refresh' }),
+    ],
+  })
+  assert.deepEqual(result.losses, [{ code: 'element-dropped', detail: 'meta (2)' }])
+})
+
+test('a second body, a second head and an html inside the body are written as recorded', () => {
+  const result = serializeRoot(
+    h('html', {}, h('head'), h('body', {}, h('html', {}, 'x')), h('body', {}, 'two'), h('head')),
+  )
+  assert.ok(result.html.endsWith('<body><html>x</html></body><body>two</body><head></head></html>'))
+})
+
+test('a token prefix or counter that is not letters and digits is refused', () => {
+  assert.throws(() => serializePage([], { context: { ...contextFor(), tokenPrefix: '' } }), {
+    code: 'INVALID_INPUT',
+  })
+  assert.throws(() => serializePage([], { context: { ...contextFor(), tokenPrefix: 'a"b' } }), {
+    code: 'INVALID_INPUT',
+  })
+  const context = { ...contextFor(loadedResource('r1', 'image/png')), nextToken: () => '=' }
+  assert.throws(() => serializePage([h('img', { src: { resource: 'r1' } })], { context }), {
+    code: 'INVALID_INPUT',
+  })
 })

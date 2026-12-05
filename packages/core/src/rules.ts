@@ -87,6 +87,10 @@ export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
   'manifest',
   'longdesc',
   'codebase',
+  'lowsrc',
+  'dynsrc',
+  // Ours: a page's own document, which only the frame step may write.
+  'srcdoc',
 ])
 
 /** E2: "Strip shadowrootmode and related attributes" and `on*`; `attributionsrc` is flagged by the harness scan. */

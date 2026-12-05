@@ -13,7 +13,7 @@ import { createTokenCounter, serializeFrame } from '../src/index.ts'
 
 const TEST_PREFIX = 'tok'
 
-const POLICY_LITERAL =
+export const POLICY_LITERAL =
   "default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'"
 
 export const SCAFFOLD_HEAD = `<meta charset="utf-8"><meta http-equiv="content-security-policy" content="${POLICY_LITERAL}"><meta http-equiv="x-dns-prefetch-control" content="off">`
