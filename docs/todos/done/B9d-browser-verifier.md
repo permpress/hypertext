@@ -171,11 +171,11 @@ make ci
 ### What was built
 
 - Core: `matchTrees` in `packages/core/src/match.ts`. It scans the parsed tree for a closed shadow root, then for violations, then compares it with the intended tree in document order, `srcdoc` frames and `template` content included. A failure carries a `path` in the grammar of the last risk above. It throws on a parsed tree of the wrong shape, and a throw is a refusal.
-- Package `@packmein/browser`, private, version 0.0.3 like core, depending on `@packmein/core` only. It holds `parseTree` (one self-contained function, so `parseTree.toString()` runs in Chrome), `decodeUtf8Strict`, `verifyWith(parse)` and `verifyBytes`. Its `dist/` declarations name no DOM type, so the harness needs `skipLibCheck` for nothing here.
+- Package `@packmein/browser`, private, version 0.0.3 like core, depending on `@packmein/core` only. It holds `parseTree` (one self-contained function, so `parseTree.toString()` runs in Chrome), `decodeUtf8Strict`, `verifyWith(parse)` and `verifyBytes`. Its `dist/` declarations name no DOM type, so the harness's `skipLibCheck` setting is not what lets them compile.
 - Harness: `src/in-chrome.ts` with `openChromeSession`, `evaluateInChrome` and `chromeVerify`. `watchPage` now calls a new `attachNewPage`; `TIME_LIMIT_MS`, `pageFailure` and `withCleanUp` are exported. Tests: `test/verify-browser.test.ts` (33 cases) and its page builder `test/verify-pages.ts`.
 - Root `check-code` builds before it typechecks. `docs/agents/layout.md` and `commands.md` say so.
 - No changeset: the new package is private, and D23 holds for core's new export.
-- The Chrome run used 158.0.8127.108 (installed Google Chrome, sealed and sinkholed). Every row of the edge-case table has a test: 81 hand-built cases in core, 14 in the browser package, and 33 in Chrome.
+- The Chrome run used 158.0.8127.108 (installed Google Chrome, sealed and sinkholed). Every row of the edge-case table has a test: 97 hand-built cases in core, 14 in the browser package, and 33 in Chrome.
 
 ### Clean-clone check
 
@@ -202,10 +202,10 @@ The todo expected TS2307 from the harness typecheck before the build-first chang
 
 ### Reviews
 
-- Round one, Opus: 8 findings. Fixed: list attributes that start with a fragment, SVG animation and foreign elements, meta content, the order of closed roots, the isolated world, the refused-connection check and the `Verifier` contract (a rejection means refuse). The docs commit was already pending.
-- Round two, Opus, on the fixed diff: 8 findings. Fixed: the charset-first rule on the bytes, a stale isolated world after navigation, deep trees, the meta content gap, fragments on `src`, and the `iframe` test of the cut frame. Left alone: the one-time time limit of the session (documented on `chromeVerify`) and a double `AggregateError` wrapper in `evaluateInChrome` when the session itself failed.
-- Readability review by a fresh subagent: see the commit that follows this record.
-- This record was drafted with the `writing` skill. The `writing-review` pass is a self-review, run by the same agent that wrote it.
+- Round one, Opus: 8 findings. Fixed: list attributes that start with a fragment, SVG animation and foreign elements, meta content, the order of closed roots, the isolated world, the refused-connection check and the `Verifier` contract (a rejection means refuse).
+- Round two, Opus, on the fixed diff: 8 findings. Fixed: the charset-first rule on the bytes, a stale isolated world after navigation, deep trees, the meta content gap, fragments on `src`, and the `iframe` test of the cut frame. Left alone: the session-wide time limit (documented on `chromeVerify`) and a double `AggregateError` wrapper in `evaluateInChrome` when the session itself failed.
+- Readability review by a fresh subagent (given the diff command and the skill, none of the author's reasoning): 10 findings and 6 nits. Fixed in a separate commit: a comment that cited a todo, the unexplained order of the three passes, the exact-case test on `shadowrootmode`, the order inside `isAllowedLink`, the name of the doctype test, the order of the node constants, the run-on contract of `verifyWith`, and several comments in `in-chrome.ts`. Not changed: folding the two scan passes into one, extracting helpers from `openChromeSession`, and a shared `isTreeElement` helper. Each would move code for little gain.
+- This record was drafted with the `writing` skill. The `writing-review` pass is a self-review, run by the agent that wrote the record, not by a fresh reader. It found two awkward sentences and one stale count, which are fixed.
 
 ### Still open
 

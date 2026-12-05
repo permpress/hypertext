@@ -53,11 +53,13 @@ async function navigate(
   url: string,
   lost: AbortSignal,
 ): Promise<void> {
-  let heard = 0
+  // Counts the events of every session; `fallQuiet` only needs to see activity stop.
+  let eventsSeen = 0
   const loaded = Promise.withResolvers<void>()
+  // The empty page's own load event came before our request, so it must not end the wait.
   let isNavigating = false
   devTools.listen((event) => {
-    heard += 1
+    eventsSeen += 1
     const isLoad = event.method === 'Page.loadEventFired' && event.sessionId === sessionId
     if (isNavigating && isLoad) loaded.resolve()
   })
@@ -68,7 +70,7 @@ async function navigate(
   )
   if (errorText) throw new Error(`could not open ${url}: ${errorText}`)
   await unlessAborted(lost, loaded.promise)
-  await fallQuiet(() => heard + sinkhole.arrivals(), lost)
+  await fallQuiet(() => eventsSeen + sinkhole.arrivals(), lost)
 }
 
 async function evaluateIn(
@@ -107,6 +109,8 @@ async function evaluateIn(
 export async function openChromeSession(options: InChromeOptions = {}): Promise<ChromeSession> {
   const { url = 'about:blank', localOrigins, tempRoot, timeLimitMs = TIME_LIMIT_MS } = options
   const sinkhole = await startSinkhole(localOrigins)
+  // `ready` settles with the session, or fails if the start fails; `closing` is settled by `close()`;
+  // `ended` is the browser's whole run, which `close()` waits for.
   const ready = Promise.withResolvers<ChromeSession>()
   const closing = Promise.withResolvers<void>()
   const chromeOptions = { proxyPort: sinkhole.port, timeLimitMs, tempRoot }
@@ -134,7 +138,8 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
         sessionId,
       ),
     )
-    // A new document gets new worlds, and an old context number may name another one then.
+    // Registered once the world exists: a navigation before this point is the page's own load, but
+    // a new document later gets new worlds, and an old context number may name another one then.
     devTools.listen((event) => {
       const frame = (event.params as { frame?: { parentId?: string } }).frame
       const isMainFrame =
@@ -188,17 +193,15 @@ export async function evaluateInChrome(
  * A `Verifier` that decodes in Node, parses in an isolated world of the session's Chrome with
  * `parseTree` (so that script of a page opened with `url` cannot patch the DOM it reads) and
  * judges in Node with `matchTrees`. The session's time limit runs from the browser's start, so a
- * long-lived session ends at it and every later verdict is refused. Each verdict is independent: the parse runs in a new `DOMParser`
- * document and keeps nothing.
+ * long-lived session ends at it and every later verdict is refused.
+ * Each verdict is independent: the parse runs in a new `DOMParser` document and keeps nothing.
  */
 export function chromeVerify(session: ChromeSession): Verifier {
-  return verifyWith(
-    // `matchTrees` throws on a tree of the wrong shape, so a page cannot turn a cast into a pass.
-    async (text, depthLimit) => {
-      // As JSON text: a tree nested near the parser's limit is too deep to return by value.
-      const call = `(${parseTree})(${JSON.stringify(text)}, ${depthLimit})`
-      const json = await session.evaluateIsolated(`JSON.stringify(${call})`)
-      return JSON.parse(String(json)) as TreeDocument
-    },
-  )
+  return verifyWith(async (text, depthLimit) => {
+    // As JSON text: a tree nested near the parser's limit is too deep to return by value.
+    const call = `(${parseTree})(${JSON.stringify(text)}, ${depthLimit})`
+    const json = await session.evaluateIsolated(`JSON.stringify(${call})`)
+    // `matchTrees` throws on a tree of the wrong shape, so a page cannot turn this cast into a pass.
+    return JSON.parse(String(json)) as TreeDocument
+  })
 }

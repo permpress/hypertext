@@ -21,11 +21,12 @@ export function parseTree(html: string, depthLimit = 8): TreeDocument {
     ['http://www.w3.org/2000/svg', 'svg'],
     ['http://www.w3.org/1998/Math/MathML', 'math'],
   ])
+  // The `Node` constants, by value; this function may name nothing outside itself.
+  const ELEMENT_NODE = 1
   const TEXT_NODE = 3
   const PROCESSING_INSTRUCTION_NODE = 7
   const COMMENT_NODE = 8
   const DOCTYPE_NODE = 10
-  const ELEMENT_NODE = 1
 
   const readNode = (node: Node, remaining: number): TreeNode => {
     if (node.nodeType === ELEMENT_NODE) return readElement(node as Element, remaining)

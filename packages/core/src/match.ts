@@ -55,7 +55,7 @@ const LOADING_ATTRIBUTES: ReadonlySet<string> = new Set(
 /** A resource address as the serializer writes it. Anchored at both ends; `$` matches only at the end without the `m` flag. */
 const DATA_ADDRESS = /^data:([a-z0-9]+\/[a-z0-9.+-]+);base64,[A-Za-z0-9+/]+={0,2}$/
 
-/** Element nesting across frames is at most `MAX_ELEMENT_DEPTH`; the scaffold and templates add a few levels. */
+/** Element nesting across frames is at most `MAX_ELEMENT_DEPTH`; the factor of 2 leaves room for the scaffold and template levels, and stops the scan well before the call stack ends. */
 const MAX_SCAN_DEPTH = 2 * MAX_ELEMENT_DEPTH
 const SHOWN_VALUE_LENGTH = 60
 
@@ -103,9 +103,10 @@ function isAllowedAddress(element: TreeElement, attribute: string, value: string
 
 /** `href` on an `a` or `area` may be a kept link; anywhere else only a fragment is inert. */
 function isAllowedLink(element: TreeElement, value: string): boolean {
+  // A fragment names a place in the document itself, on any element.
+  if (FRAGMENT_ADDRESS.test(value)) return true
   const isLinkElement =
     element.namespace === 'html' && (element.name === 'a' || element.name === 'area')
-  if (FRAGMENT_ADDRESS.test(value)) return true
   return isLinkElement && isKeptLinkAddress(value)
 }
 
@@ -116,6 +117,7 @@ function attributeProblem(element: TreeElement, name: string, value: string): st
   const localName = lowerName.slice(lowerName.lastIndexOf(':') + 1)
   if (lowerName.startsWith('on')) return `event handler ${name}`
   if (lowerName.startsWith('shadowroot')) {
+    // Exact case on purpose: a parser lowercases the names of HTML attributes, so any other case is foreign.
     const isOpenRoot =
       element.namespace === 'html' &&
       element.name === 'template' &&
@@ -335,9 +337,11 @@ function compareDocuments(
   prefix: string,
 ): Failure | undefined {
   const documentPath = join(prefix, '#document')
-  const isStandards = parsed.doctypeName === 'html' && parsed.compatMode === 'standards'
+  // Only a plain `<!doctype html>` in standards mode may pass, whatever the intended tree says.
+  const isPlainStandardsDocument =
+    parsed.doctypeName === 'html' && parsed.compatMode === 'standards'
   if (
-    !isStandards ||
+    !isPlainStandardsDocument ||
     intended.doctypeName !== parsed.doctypeName ||
     intended.compatMode !== parsed.compatMode
   ) {
@@ -359,13 +363,15 @@ function compareDocuments(
  * frames included. A `path` names the first difference: steps joined by `/`, each `name[i]`,
  * `#text[i]` or `#comment[i]` with `i` counted among all children of the parent, from `html[0]`;
  * `content` and `srcdoc` steps enter a template or a frame; `#document` is a document field; and
- * `#missing[i]` is a node the parser read where nothing was intended. It throws on a parsed tree
- * of the wrong shape, which a caller treats as a refusal.
+ * `#missing[i]` is a node the parser read where nothing was intended. The parsed tree is untrusted
+ * data, so the comparison checks the shape of each field it reads; it throws on a tree of the wrong
+ * shape, which a caller treats as a refusal.
  */
 export function matchTrees(intended: TreeDocument, parsed: TreeDocument): VerifyResult {
   const rootPath = stepOf(parsed.root, 0)
   return (
-    // A closed root is named before any violation, as the todo says, wherever it stands.
+    // Three passes: closed roots first, so that a closed root is named even when an earlier
+    // element holds another violation; then violations; then the comparison.
     scanElement(parsed.root, rootPath, 0, closedRootCheck) ??
     scanElement(parsed.root, rootPath, 0, violationCheck) ??
     compareDocuments(intended, parsed, '') ?? { ok: true }

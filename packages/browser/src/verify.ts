@@ -39,10 +39,14 @@ function charsetIsFirst(text: string): boolean {
 }
 
 /**
- * A verifier that decodes the bytes as UTF-8, parses the text with `parse`, then judges the
- * result with `matchTrees`; it also requires the charset declaration first in `head`, inside the first 1,024 bytes. `parse` may run elsewhere, such as in Chrome. It reads as many `srcdoc`
- * levels as the intended tree holds, so that anything deeper in the bytes is a `depth` failure. A
- * throw from `parse` or from the judge is a refusal: this never releases on a parse it cannot trust.
+ * A verifier that decodes the bytes as UTF-8, parses the text with `parse`, and judges the result
+ * with `matchTrees`. `parse` may run elsewhere, such as in Chrome.
+ *
+ * It returns an `encoding` failure for bytes that are not UTF-8, and a `mismatch` for bytes that do
+ * not start with the charset declaration. Otherwise `parse` reads as many `srcdoc` levels as the
+ * intended tree holds, so that anything deeper in the bytes is a `depth` failure, and the verdict
+ * is `matchTrees`'s. A throw from `parse` or from the judge rejects the promise: refuse, because
+ * this never releases on a parse it cannot trust.
  */
 export function verifyWith(
   parse: (text: string, depthLimit: number) => TreeDocument | Promise<TreeDocument>,
