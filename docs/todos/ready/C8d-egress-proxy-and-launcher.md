@@ -1,0 +1,105 @@
+# C8d: Run the egress policy as a resolving proxy and wire it into the launcher
+
+| Field | Value |
+|---|---|
+| ID | `C8d` |
+| Status | `ready` |
+| Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.3, 5.4, 5.6 and 9.4 (row C8d) |
+| Depends on | C8b, C3 |
+| ADRs | None |
+| Branch | `feat/c8d-egress-proxy` |
+| PR title | `feat(node): block private and local addresses for every request Chrome makes` |
+| Size | M (planned 300 lines with tests) |
+| PR | — |
+
+> The design below is **proposed** and is written before C8a has a result. C8a may change it. When C8a is done, update this todo's design section first, then build. If C8a recommends a different mechanism, change the title and the Target files in the claiming commit.
+
+## Goal
+
+Make the plan's network rule true for a Chrome that packmein starts. Every request, from every frame, worker and socket, passes the policy of [C8b](C8b-egress-proxy.md), also after redirects and name re-resolution. `allowPrivateNetwork: true` turns the blocking off. A refused top-level navigation is the error `BLOCKED_ADDRESS`. This todo is the proxy, the launcher flags and the error mapping.
+
+## Context
+
+- Plan section 5.6: "Server network access: every request from Chrome or the packer, including frames and sockets, passes a policy that blocks private and local addresses, also after redirects and name re-resolution." Section 5.4: `BLOCKED_ADDRESS`. Section 5.3: `allowPrivateNetwork?: boolean // false`. Section 5.6, Conduct: no impersonation; honour robots for automated capture (the runner of H1 does this outside the route).
+- [C8a](C8a-egress-policy-research.md): the experiment that picks the mechanism and lists residual cases. This todo builds what it recommends. [C8b](C8b-egress-proxy.md) holds the address table and the resolver.
+- `packages/harness/src/sinkhole.ts`: parses SOCKS5 requests that carry names. `packages/harness/src/chrome.ts`: `--proxy-server`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`, `--disable-quic`, and the WebRTC preference. They show the flags that keep Chrome from resolving or sending anything itself.
+- [H1](H1-real-page-runner.md) proposes its own `public-proxy.ts` with an `isPublicAddress` and a list of ranges. Two address tables would drift. Proposed: this todo owns the table, in `@packmein/node`, and the harness imports it. H1 is not edited here (see the risks).
+
+## Scope
+
+**In scope:** `startEgressProxy` (SOCKS5, proposed) with the injectable resolver and connector of C8b; one proxy per capture on a random loopback port; the launcher flags; recording each refusal; the mapping from a refused navigation to `BLOCKED_ADDRESS` and from a refused subresource to a `blocked` resource; `allowPrivateNetwork`.
+
+**Out of scope:** the egress test matrix through the whole route (C8c); a supplied endpoint (C8a says whether a per-context proxy can serve it; this todo builds only what C8a recommends and makes the endpoint route say `UNSUPPORTED_OPTION` for `allowPrivateNetwork: false` if the policy cannot apply there); robots rules; Workers.
+
+## Target files
+
+| File | Change |
+|---|---|
+| `packages/node/src/egress/socks.ts` | (new) request parsing for the proxy (CONNECT by name only) |
+| `packages/node/src/egress/proxy.ts` | (new) `startEgressProxy(options)` returning `{ port, refused(), close() }` |
+| `packages/node/src/launch.ts` | add the proxy flags and `--host-resolver-rules`; start and stop the proxy with the browser |
+| `packages/core/src/report.ts`, `losses.ts`, `index.ts` | the code `private-network-allowed`, classified `false` (informational) |
+| `packages/core/test/report.test.ts` | the classification test |
+| `packages/node/src/egress/map-errors.ts` | (new) `blockedFrom(refused, navigationError)` |
+| `packages/node/test/egress-proxy.test.ts`, `egress-errors.test.ts` | (new) the proxy and the error mapping |
+| `docs/agents/layout.md`, `packages/node/README.md` | the policy and its limits |
+
+## Steps
+
+- [ ] `startEgressProxy`: listen on `127.0.0.1` port 0; accept SOCKS5 with no authentication; only the CONNECT command; only destinations given as names (Chrome sends names) or addresses; resolve, judge, connect to the first checked address that connects (in order), then pipe. A refusal answers "not allowed by ruleset" or "host unreachable" and records `{ name, port, reason, at }`. Bind, UDP associate and every other command are refused.
+- [ ] Ports: proposal, no port policy of ours; Chrome's own restricted-port list applies (`ERR_UNSAFE_PORT`). Needs the owner (risks).
+- [ ] Launch flags: `--proxy-server=socks5://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`, `--disable-quic`, and the WebRTC preference of C2a. Whether more are needed (DNS-over-HTTPS off, prefetch off) comes from C8a.
+- [ ] The proxy has no credentials, so any local process can use it while a capture runs. With the policy on it refuses private addresses like any client, so it cannot lead into the private network; it can fetch public pages for a local process (documented, not fixed; C8a records whether Chrome supports an authenticated proxy). With `allowPrivateNetwork: true` no proxy is started at all, so there is no open relay into the private network.
+- [ ] `blockedFrom`: given the refused list and a navigation or request failure, say whether the failure is a policy refusal: same host and port, within the request's time window. A top-level navigation that fails this way throws `PackmeinError('BLOCKED_ADDRESS', ...)`; the message names the host and the range class (`private`, `loopback`, `link-local`, `metadata`), not the full URL.
+- [ ] `allowPrivateNetwork: true`: the classifier accepts private and loopback ranges (not the always-refused ones above), and the report adds the loss `private-network-allowed` (informational, classified `false`), so a saved file's report shows the policy was off.
+- [ ] Tests with an injected resolver and connector; no real DNS. The classifier, resolver and connector are parameters of an internal function, never read from the environment, and `packages/node` reads no environment variable that changes policy. The test hook design is decided here, not in C8c.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| A refused top-level navigation | `BLOCKED_ADDRESS`, message with host and range class only |
+| A refused subresource | The resource is `blocked`; the capture goes on |
+| A SOCKS5 BIND, UDP ASSOCIATE, or an IPv4 or IPv6 address type (Chrome sends literals as names) | Refused; the proxy keeps serving |
+| 1,000 connections at once | Proxy stays up; each decision is independent |
+| The proxy is asked for port 0 | Refused |
+| `allowPrivateNetwork: true` and a loopback fixture | No proxy is started; the loss `private-network-allowed` is in the report |
+| `allowPrivateNetwork: true` and `169.254.169.254` | Proposed to stay refused, which needs the proxy; so with the option on, the proxy runs with only the always-refused list. Owner decision (risk 1); the "no proxy" row above holds if the owner drops this rule |
+
+## Acceptance criteria
+
+The unit tests pass on Node and Bun. A launched Chrome with the proxy flags loads the `frames` fixture only with `allowPrivateNetwork: true`, and fails with `BLOCKED_ADDRESS` without it. The proxy closes with the browser, also on failure.
+
+## Tests
+
+At least 8 proxy cases and 4 mapping cases. Planted fault: connect to a fresh lookup instead of the checked address, and show that the rebinding test fails.
+
+## Verification
+
+```sh
+pnpm --filter @packmein/node exec node --test test/egress-proxy.test.ts test/egress-errors.test.ts
+bun test packages/node/test/egress-proxy.test.ts
+make ci
+```
+
+## Docs to update
+
+`packages/node/README.md` (what the policy stops and what it does not), `docs/agents/layout.md`, plan section 5.6 (the mechanism, once built), `docs/todos/ready/README.md`.
+
+## Risks and open questions
+
+1. **Metadata addresses with the option on.** Whether `allowPrivateNetwork: true` should still refuse the metadata addresses. Proposed: yes. Needs the owner.
+2. **Ports.** Proposed: no port policy beyond Chrome's. H1 proposes 80, 443, 8080 and 8443 for its harness. A web page on another port is normal on a developer's own network. Needs the owner.
+4. **A supplied endpoint.** If C8a finds no way to apply the policy there, an endpoint capture with `allowPrivateNetwork: false` is `UNSUPPORTED_OPTION`. That limits Browser Run on this route to the Workers step's own answer.
+5. **The proxy is security code.** It needs the second review pass done as security review, not only readability.
+6. **Chrome's own traffic.** The harness needed five features switched off to silence Chrome's connections to Google. If one of them reaches the proxy as a refused destination, the capture should not fail for it; C8c lists what it saw.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added

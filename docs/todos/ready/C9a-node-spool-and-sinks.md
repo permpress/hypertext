@@ -1,0 +1,102 @@
+# C9a: Spool large pages to disk and write output files only after verification
+
+| Field | Value |
+|---|---|
+| ID | `C9a` |
+| Status | `ready` |
+| Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.2, 5.1, 9.1 (E4, D18, D26) and 9.4 (row C9a) |
+| Depends on | C2a |
+| ADRs | None |
+| Branch | `feat/c9a-node-spool-and-sinks` |
+| PR title | `feat(node): add a file spool and file and stream sinks for packed output` |
+| Size | M (planned 300 lines with tests) |
+| PR | — |
+
+## Goal
+
+Give the Node and Bun route the two storage pieces core leaves to the host. One is a `Spool` that keeps resource bytes on disk, so that a 200 MiB page does not live in memory. The other is `Sink`s that receive the packed file only after verification, as a file (written atomically) or as a stream (standard output).
+
+## Context
+
+- `packages/core/src/spool.ts`: the `Spool` and `Sink` interfaces and `memorySpool()`; `pack` "gets output only after verification passed" and says a failed sink leaves incomplete bytes the caller must discard. Plan section 5.2: "A caller that streams output receives it only after verification."
+- [E4](../../research/capture-engine/large-page-memory.md): the spooling packer reached 200 MiB of output, "pack in memory is the shape to avoid", chunks of 256 KiB raw in the design. Decision D26: the spool is bounded only by `resourceBytes` for each resource and the ceiling of 100,000 items (about 24 GiB of chunks), so a host that spools must bound it itself. Decision D18.
+- [C6a](C6a-cdp-bytes-at-load.md): the eager read budget of 1 GiB is a proposal that this spool must be able to enforce.
+- [C8b](C8b-egress-proxy.md) and C2a own the temporary folders of a capture; the spool lives in a folder of its own with mode 0700.
+
+## Scope
+
+**In scope:** `fileSpool(directory, limits)`; `fileSink(path)` (writes to a temporary file in the same folder and renames on success); `streamSink(writable)` for standard output; a total-bytes limit for the spool that the host sets; cleanup on success, failure and abort.
+
+**Out of scope:** the capture function that uses them (C9b); the CLI flags (C11); object storage for Workers.
+
+## Target files
+
+| File | Change |
+|---|---|
+| `packages/node/src/spool.ts` | (new) `fileSpool` |
+| `packages/node/src/sinks.ts` | (new) `fileSink`, `streamSink` |
+| `packages/node/src/index.ts` | exports |
+| `packages/node/test/spool.test.ts`, `sinks.test.ts` | (new) |
+| `docs/agents/layout.md`, `packages/node/README.md` | the new modules |
+
+## Steps
+
+- [ ] Read `Spool` and `Sink` in core. Implement `fileSpool(directory, { maxBytes })` with the same contract as `memorySpool` (same tests, run against both). A write past `maxBytes` throws `INVALID_INPUT` naming the limit; the host's own budget is not the same as `limits.totalBytes` (D26).
+- [ ] The spool's folder is made with `mkdtemp` under the capture's temporary root, mode 0700; files are created with mode 0600. `release()` removes everything and is safe to call twice.
+- [ ] `fileSink(path)`: refuse an existing directory; write to `<path>.<random>.partial` in the same folder; on a successful `close` rename it over `path`; on `discard` or error remove the partial file. An existing `path` is replaced only after success. Never follow a symbolic link at the final path (use `O_NOFOLLOW` semantics: check with `lstat`, then rename, which replaces the link rather than writing through it).
+- [ ] `streamSink(writable)`: respect back-pressure (wait for `drain`); `discard` cannot unsend bytes, so `pack` only calls `write` after verification (confirmed in core's tests); a closed pipe (`EPIPE`) rejects with the error and stops.
+- [ ] Run the core spool tests against `fileSpool` (import the shared cases if core exposes them; if not, copy the cases and say so).
+- [ ] Tests for limits, cleanup after errors and after an abort, and for the sinks.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| A resource written in 3 chunks and read back | Bytes equal; order kept |
+| A write that would pass `maxBytes` | `INVALID_INPUT` naming the limit; the spool stays usable for release |
+| `release()` twice, or after an error | No error; the folder is gone |
+| The process aborts mid-write | The folder is removed by the capture's cleanup; a leftover is the OS's temporary folder, mode 0700 |
+| `fileSink` to a path in a missing folder | Clear error; nothing created |
+| `fileSink` to a path that is a directory | Refused |
+| `fileSink` to a path that is a symbolic link to a file elsewhere | The link is replaced by the new file; the target is untouched |
+| Verification fails (the sink is never written) | No file and no partial file at the path |
+| The disk is full during a write | The partial file is removed; the error names the path, not its contents |
+| `streamSink` and a slow reader | Memory stays flat (back-pressure) |
+| `streamSink` and a closed pipe | Rejects; no unhandled error event |
+| A 200 MiB page | Spool on disk; Node's peak resident size stays below the E4 figure for the "pack" shape (recorded, not asserted to the megabyte) |
+
+## Acceptance criteria
+
+The `fileSpool` passes every contract test of `memorySpool`. A 200 MiB packed page runs through `pack` with the file spool and file sink on Node and on Bun, and leaves one output file and no temporary folder. A planted verification failure leaves no file.
+
+## Tests
+
+At least 12 cases above; the large run is one case that takes under one minute on a laptop (record the time). Planted fault: write the output file before verification, and show that the "no file on failed verification" test fails.
+
+## Verification
+
+```sh
+pnpm --filter @packmein/node exec node --test test/spool.test.ts test/sinks.test.ts
+bun test packages/node/test/spool.test.ts packages/node/test/sinks.test.ts
+make ci
+```
+
+## Docs to update
+
+`packages/node/README.md`, `docs/agents/layout.md`, plan section 9.4.
+
+## Risks and open questions
+
+- **Spool bound.** The default for `maxBytes` is ours: proposal 4 GiB, so a page can use `totalBytes` times a few, but not 24 GiB. D26 makes the bound the host's call; the owner may set another number.
+- **Temporary folder location.** Under the system's temporary folder by default. A page of 200 MiB may fill a small `tmpfs`. The README says how to choose the folder; no option is added yet.
+- **Atomic rename across file systems.** The partial file is in the target folder, so rename is atomic. A target on a network share is unmeasured.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
