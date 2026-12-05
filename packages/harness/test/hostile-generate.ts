@@ -28,7 +28,7 @@ const CHAOTIC_MATH = words(
   'math mi mo mn ms mtext mglyph malignmark annotation-xml mrow style script semantics maction img p div table template',
 )
 const MILD_HTML = words(
-  'div span section article b i em ul pre textarea style template img a video iframe iframe',
+  'div span section article b i em ul pre textarea style template img a video iframe iframe img img',
 )
 
 const CHAOTIC_ATTRIBUTES = words(
@@ -143,7 +143,13 @@ type ResourceName = keyof typeof RESOURCE_TYPES
 
 const encode = (text: string) => new TextEncoder().encode(text)
 const RESOURCE_BYTES: Record<ResourceName, Uint8Array> = {
-  png: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]),
+  // A one-pixel PNG, so that the packer has an image it can keep.
+  png: Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    ),
+    (character) => character.charCodeAt(0),
+  ),
   svg: encode(
     `<svg xmlns="http://www.w3.org/2000/svg" onload="${MARKER}"><script>1</script></svg>`,
   ),
@@ -248,6 +254,10 @@ class PageDrawer {
     const namespace = this.namespace(parent)
     const name = this.elementName(namespace, parent)
     const attributes = this.attributes()
+    // An image that survives needs a source, which chance alone rarely gives it.
+    if (namespace === 'html' && name === 'img' && this.chance(0.6)) {
+      attributes.push({ name: 'src', value: { resource: this.pick(Object.keys(RESOURCE_TYPES)) } })
+    }
     const piece: Piece = { namespace, name, attributes, children: [] }
     if (namespace === 'html' && name === 'iframe' && this.framesLeft > 0 && depth < MAX_DEPTH) {
       this.framesLeft -= 1
