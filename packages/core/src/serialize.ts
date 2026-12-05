@@ -1,5 +1,5 @@
 import { PackmeinError } from './errors.ts'
-import { MAX_FRAME_DEPTH } from './limits.ts'
+import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
 import { createLossLog, type LossCode, type LossLog } from './losses.ts'
 import type {
   Attribute,
@@ -72,10 +72,11 @@ export interface SerializeContext {
   frames: ReadonlyMap<FrameId, FrameInput>
   /**
    * The deepest depth at which a captured child frame is written; the top document is depth 0.
-   * An integer from 0 to `MAX_FRAME_DEPTH`; `DEFAULT_FRAME_DEPTH` when the options set none.
+   * Required: an integer from 0 to `MAX_FRAME_DEPTH`. The caller passes `DEFAULT_FRAME_DEPTH`
+   * when the options set none.
    */
   frameDepth: number
-  /** The most UTF-16 code units one frame may write; `DEFAULT_SKELETON_LENGTH` if absent. */
+  /** The most UTF-16 code units all frames of one call may write, nested copies included; `DEFAULT_SKELETON_LENGTH` if absent. */
   maxSkeletonLength?: number
 }
 
@@ -153,8 +154,13 @@ export function createTokenCounter(): () => string {
 
 /** What every document of one `serializeFrame` call shares: nested frames write into the same log, uses and counters. */
 interface Shared {
-  /** The most code units one document may write. */
+  /**
+   * The most code units all documents together may write. A frame is written inside its parent
+   * as well, and the tree keeps both copies, so each copy counts.
+   */
   maxLength: number
+  /** What the documents have used so far; one object, so every document updates the same count. */
+  used: { codeUnits: number; nodes: number }
   /** The counters of the tokens taken so far, to refuse a repeat. */
   counters: Set<string>
   /** Frames already written or being written; a frame is written once, which also ends cycles. */
@@ -167,8 +173,6 @@ interface Shared {
 /** The output of one document. */
 interface Writer extends Shared {
   parts: string[]
-  /** Code units written so far. */
-  length: number
   /** 0 for the top document, 1 for a frame inside it, and so on. */
   depth: number
 }
@@ -176,13 +180,13 @@ interface Writer extends Shared {
 function tooLong(writer: Writer): PackmeinError {
   return new PackmeinError(
     'INVALID_INPUT',
-    `the frame writes more than ${writer.maxLength} code units`,
+    `the frames write more than ${writer.maxLength} code units`,
   )
 }
 
 function emit(writer: Writer, text: string): void {
-  writer.length += text.length
-  if (writer.length > writer.maxLength) throw tooLong(writer)
+  writer.used.codeUnits += text.length
+  if (writer.used.codeUnits > writer.maxLength) throw tooLong(writer)
   writer.parts.push(text)
 }
 
@@ -430,10 +434,36 @@ interface ChildDocument {
 }
 
 /** A reason is what the loss names; the frame is then written as an empty document. */
-type ChildFrame = { unreadable: string } | { id: FrameId; input: FrameInput; source: SourceElement }
+type ChildFrame =
+  | { unreadable: string }
+  | { id: FrameId; document: DocumentSource & { source: SourceElement } }
 
-function resolveChildFrame(writer: Writer, op: ElementOp): ChildFrame {
-  const { childFrame } = op
+/** The records of a frame, each property read once, or a refusal if one cannot be read. */
+function readFrameInput(
+  id: FrameId,
+  input: FrameInput,
+): { ops: unknown; document: DocumentSource } | undefined {
+  try {
+    const { frame, ops, ignored } = input
+    if (!isRecordObject(frame)) return undefined
+    const compatMode = frame.compatMode === 'quirks' ? 'quirks' : 'standards'
+    return { ops, document: { compatMode, ignored: countIgnored(id, ignored) } }
+  } catch (cause) {
+    if (cause instanceof PackmeinError) throw cause
+    throw new PackmeinError('INVALID_INPUT', `frame ${id}: its records cannot be read`, { cause })
+  }
+}
+
+/** A frame holds at most `RECORD_LIMITS.nodes` operations, and all frames of a call together as many. */
+function countNodes(writer: Shared, frame: FrameId, ops: unknown): void {
+  writer.used.nodes += Array.isArray(ops) ? ops.length : 0
+  if (writer.used.nodes > RECORD_LIMITS.nodes) {
+    throw invalidInput(frame, `the frames hold more than ${RECORD_LIMITS.nodes} operations`)
+  }
+}
+
+function resolveChildFrame(writer: Writer, source: SourceElement): ChildFrame {
+  const { childFrame } = source.op
   if (childFrame === undefined) return { unreadable: 'no captured frame' }
   const { frameDepth } = writer.context
   if (writer.depth + 1 > frameDepth) {
@@ -441,30 +471,28 @@ function resolveChildFrame(writer: Writer, op: ElementOp): ChildFrame {
   }
   if (writer.framesInUse.has(childFrame)) return { unreadable: 'frame already written' }
   const input = writer.context.frames.get(childFrame)
-  if (!input || !isRecordObject(input.frame)) return { unreadable: 'no records for the frame' }
-  const source = buildSource(childFrame, input.ops)
-  if (source?.op.namespace !== 'html' || source.op.name !== 'html') {
+  const records = isRecordObject(input)
+    ? readFrameInput(childFrame, input as FrameInput)
+    : undefined
+  if (!records) return { unreadable: 'no records for the frame' }
+  const { ops, document } = records
+  countNodes(writer, childFrame, ops)
+  const root = buildSource(childFrame, ops, source.depth)
+  if (root?.op.namespace !== 'html' || root.op.name !== 'html') {
     return { unreadable: 'root is not html' }
   }
-  return { id: childFrame, input, source }
+  return { id: childFrame, document: { ...document, source: root } }
 }
 
-function writeChildDocument(writer: Writer, op: ElementOp): ChildDocument {
-  const resolved = resolveChildFrame(writer, op)
+function writeChildDocument(writer: Writer, source: SourceElement): ChildDocument {
+  const resolved = resolveChildFrame(writer, source)
   if ('unreadable' in resolved) {
     writer.log.note('frame-unreadable', resolved.unreadable)
     // An empty string would parse as a quirks-mode document, so the child has a full scaffold.
-    return writeDocument(writer, { compatMode: 'standards', ignored: [] }, writer.depth + 1)
+    return writeDocument(writer, { compatMode: 'standards', ignored: NO_IGNORED }, writer.depth + 1)
   }
-  const { id, input, source } = resolved
-  const { ignored } = input
-  writer.framesInUse.add(id)
-  const compatMode = input.frame.compatMode === 'quirks' ? 'quirks' : 'standards'
-  return writeDocument(
-    writer,
-    { compatMode, ignored: Array.isArray(ignored) ? ignored : [], source },
-    writer.depth + 1,
-  )
+  writer.framesInUse.add(resolved.id)
+  return writeDocument(writer, resolved.document, writer.depth + 1)
 }
 
 /**
@@ -483,14 +511,18 @@ function writeFrame(writer: Writer, source: SourceElement, parent: TreeElement):
       )
     }
   }
+  if (source.shadow) writer.log.note('element-dropped', '#shadow-root')
   // A parser reads an iframe's content as text that is never shown, so only an element is a loss.
   for (const child of source.children) {
     if (isElement(child)) writer.log.note('invalid-nesting-dropped', child.op.name)
   }
   const attributes = keptAttributes(writer, 'iframe', allowed)
-  const child = writeChildDocument(writer, source.op)
-  // Count the escaped size first: escaping can grow a long document fivefold at each level.
-  if (writer.length + escapedAttributeLength(child.html) > writer.maxLength) throw tooLong(writer)
+  const child = writeChildDocument(writer, source)
+  // Count the escaped size first: escaping can grow a long document sixfold, and that string
+  // must not be built if it is over the limit.
+  if (writer.used.codeUnits + escapedAttributeLength(child.html) > writer.maxLength) {
+    throw tooLong(writer)
+  }
   attributes.push(['sandbox', ''], ['srcdoc', child.html])
   const element = appendElement(writer, parent, 'iframe', attributes)
   element.srcdoc = child.tree
@@ -571,24 +603,48 @@ function writeStrays(
   }
 }
 
+/** How many records of each kind a frame holds that are not written. */
+interface IgnoredCounts {
+  stylesheets: number
+  others: number
+}
+
+const NO_IGNORED: IgnoredCounts = { stylesheets: 0, others: 0 }
+
+/** Counts the records by kind, reading each once. Frames come from a capture, so a count is bounded. */
+function countIgnored(frame: FrameId, ignored: unknown): IgnoredCounts {
+  if (ignored === undefined) return NO_IGNORED
+  if (!Array.isArray(ignored)) throw invalidInput(frame, 'the ignored records are not a list')
+  if (ignored.length > RECORD_LIMITS.nodes) {
+    throw invalidInput(frame, `${ignored.length} ignored records, over ${RECORD_LIMITS.nodes}`)
+  }
+  const counts = { stylesheets: 0, others: 0 }
+  for (let index = 0; index < ignored.length; index += 1) {
+    const record: unknown = ignored[index]
+    const kind = isRecordObject(record) ? record.kind : undefined
+    if (kind === 'stylesheet') counts.stylesheets += 1
+    else counts.others += 1
+  }
+  return counts
+}
+
 /** What one document is written from; no `source` writes the empty scaffold. */
 interface DocumentSource {
   compatMode: 'standards' | 'quirks'
-  ignored: readonly (StylesheetRecord | StateRecord)[]
+  ignored: IgnoredCounts
   source?: SourceElement
 }
 
-function noteIgnoredRecords(log: LossLog, ignored: readonly unknown[]): void {
-  for (const record of ignored) {
-    const kind = isRecordObject(record) ? record.kind : undefined
-    if (kind === 'stylesheet') log.note('style-dropped', 'stylesheet record')
-    else log.note('state-dropped', 'state record')
+function noteIgnoredRecords(log: LossLog, ignored: IgnoredCounts): void {
+  for (let count = 0; count < ignored.stylesheets; count += 1) {
+    log.note('style-dropped', 'stylesheet record')
   }
+  for (let count = 0; count < ignored.others; count += 1) log.note('state-dropped', 'state record')
 }
 
 /** Writes one document: the scaffold, then what the page held. Nested frames are written inside it. */
 function writeDocument(shared: Shared, document: DocumentSource, depth: number): ChildDocument {
-  const writer: Writer = { ...shared, parts: [], length: 0, depth }
+  const writer: Writer = { ...shared, parts: [], depth }
   const { source } = document
   emit(writer, '<!doctype html>')
   if (document.compatMode === 'quirks') writer.log.note('quirks-mode-changed', 'quirks')
@@ -606,6 +662,17 @@ function writeDocument(shared: Shared, document: DocumentSource, depth: number):
 
   const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }
   return { html: writer.parts.join(''), tree }
+}
+
+function checkedMaxLength(maxLength: number | undefined): number {
+  if (maxLength === undefined) return DEFAULT_SKELETON_LENGTH
+  if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > DEFAULT_SKELETON_LENGTH) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `maxSkeletonLength must be an integer from 1 to ${DEFAULT_SKELETON_LENGTH}`,
+    )
+  }
+  return maxLength
 }
 
 function checkFrameDepth(frameDepth: number): void {
@@ -632,19 +699,25 @@ export function serializeFrame(
     throw new PackmeinError('INVALID_INPUT', 'the token prefix must be letters and digits')
   }
   checkFrameDepth(context.frameDepth)
-  const source = buildSource(frame.frame, ops)
+  const maxLength = checkedMaxLength(context.maxSkeletonLength)
+  const frameId = frame.frame
+  const compatMode = frame.compatMode
+  const ignoredCounts = countIgnored(frameId, ignored)
+  const source = buildSource(frameId, ops)
   if (source?.op.namespace !== 'html' || source.op.name !== 'html') {
-    throw invalidInput(frame.frame, 'the root element is not an html element')
+    throw invalidInput(frameId, 'the root element is not an html element')
   }
   const log = createLossLog()
   const shared: Shared = {
-    maxLength: context.maxSkeletonLength ?? DEFAULT_SKELETON_LENGTH,
+    maxLength,
+    used: { codeUnits: 0, nodes: 0 },
     counters: new Set(),
-    framesInUse: new Set([frame.frame]),
+    framesInUse: new Set([frameId]),
     log,
     uses: [],
     context,
   }
-  const { html, tree } = writeDocument(shared, { compatMode: frame.compatMode, ignored, source }, 0)
+  countNodes(shared, frameId, ops)
+  const { html, tree } = writeDocument(shared, { compatMode, ignored: ignoredCounts, source }, 0)
   return { html, tree, losses: log.losses(), uses: shared.uses }
 }

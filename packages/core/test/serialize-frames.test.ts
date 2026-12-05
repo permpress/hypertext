@@ -5,6 +5,7 @@ import {
   DEFAULT_FRAME_DEPTH,
   type FrameInput,
   MAX_FRAME_DEPTH,
+  RECORD_LIMITS,
   serializeFrame,
   type TreeElement,
 } from '../src/index.ts'
@@ -20,6 +21,7 @@ import {
   lossCodes,
   SCAFFOLD_HEAD,
   withFrames,
+  withShadow,
 } from './helpers.ts'
 
 /** Written independently of the serializer: the characters an attribute value escapes. */
@@ -357,4 +359,123 @@ test('a prefix chosen over the strings of every frame avoids one that a child fr
     () => draws.shift() ?? '',
   )
   assert.equal(prefix, `pm${'b'.repeat(32)}`)
+})
+
+function nestedDivs(levels: number, innermost: Parameters<typeof h>[2]) {
+  let inner = innermost
+  for (let level = 0; level < levels; level += 1) inner = h('div', {}, inner)
+  return inner
+}
+
+test('eight nested empty frames at the default depth are written', () => {
+  const inputs = Array.from({ length: 8 }, (_, id) =>
+    frameInput(id + 1, id < 7 ? [iframeOf(id + 2)] : []),
+  )
+  const result = serializeWithFrames([iframeOf(1)], inputs)
+  assert.deepEqual(result.losses, [])
+})
+
+test('elements nested across frames share one limit, so the call stack stays bounded', () => {
+  const inputs = Array.from({ length: 9 }, (_, id) =>
+    frameInput(id + 1, [nestedDivs(500, id < 8 ? iframeOf(id + 2) : 'x')]),
+  )
+  assert.throws(() => serializeWithFrames([iframeOf(1)], inputs), { code: 'INVALID_INPUT' })
+  const few = inputs.slice(0, 1).map((input) => ({ ...input }))
+  const single = frameInput(1, [nestedDivs(200, iframeOf(2))])
+  assert.doesNotThrow(() =>
+    serializeWithFrames(
+      [nestedDivs(200, iframeOf(1))],
+      [single, frameInput(2, [nestedDivs(100, 'x')])],
+    ),
+  )
+  assert.equal(few.length, 1)
+})
+
+test('the length limit counts every nested copy of a document', () => {
+  const body = [h('p', {}, 'x'.repeat(3000))]
+  const inputs = [frameInput(1, [iframeOf(2)]), frameInput(2, [iframeOf(3)]), frameInput(3, body)]
+  const top = frameInput(0, [iframeOf(1)])
+  const fits = withFrames({ ...contextFor(), maxSkeletonLength: 20_000 }, [top, ...inputs])
+  assert.doesNotThrow(() => serializeFrame(top.frame, top.ops, fits))
+  const tight = withFrames({ ...contextFor(), maxSkeletonLength: 9_000 }, [top, ...inputs])
+  assert.throws(() => serializeFrame(top.frame, top.ops, tight), { code: 'INVALID_INPUT' })
+})
+
+test('the operations of all frames together stay within the node limit', () => {
+  const many = Array.from({ length: RECORD_LIMITS.nodes / 2 }, () => h('b'))
+  const inputs = [frameInput(1, many), frameInput(2, many)]
+  const top = frameInput(0, [iframeOf(1), iframeOf(2), h('i')])
+  const context = withFrames(contextFor(), [top, ...inputs])
+  assert.throws(() => serializeFrame(top.frame, top.ops, context), { code: 'INVALID_INPUT' })
+})
+
+test('a child frame whose properties are getters is read once', () => {
+  let reads = 0
+  const child = frameInput(1, [h('p', {}, 'x')])
+  const trap = {
+    get frame() {
+      reads += 1
+      return reads > 1 ? undefined : child.frame
+    },
+    get ops() {
+      reads += 1
+      return child.ops
+    },
+  } as unknown as FrameInput
+  const top = frameInput(0, [iframeOf(1)])
+  const context = withFrames(contextFor(), [top])
+  const frames = new Map(context.frames).set(1, trap)
+  assert.doesNotThrow(() => serializeFrame(top.frame, top.ops, { ...context, frames }))
+  const throwing = {
+    get frame(): never {
+      throw new Error('boom')
+    },
+    ops: [],
+  } as unknown as FrameInput
+  assert.throws(
+    () =>
+      serializeFrame(top.frame, top.ops, { ...context, frames: new Map(frames).set(1, throwing) }),
+    { code: 'INVALID_INPUT' },
+  )
+})
+
+test('ignored records that are not a bounded list are refused', () => {
+  const top = frameInput(0, [iframeOf(1)])
+  const context = withFrames(contextFor(), [top])
+  for (const ignored of ['x', new Array(2 ** 32 - 1), new Array(RECORD_LIMITS.nodes + 1)]) {
+    const child = { ...frameInput(1, []), ignored } as unknown as FrameInput
+    const frames = new Map(context.frames).set(1, child)
+    assert.throws(() => serializeFrame(top.frame, top.ops, { ...context, frames }), {
+      code: 'INVALID_INPUT',
+    })
+    assert.throws(() => serializeFrame(top.frame, top.ops, context, ignored as never), {
+      code: 'INVALID_INPUT',
+    })
+  }
+})
+
+test('maxSkeletonLength must be an integer from 1 to the default', () => {
+  const top = frameInput(0, [])
+  for (const maxSkeletonLength of [Number.NaN, 0, 1.5, 2 ** 30]) {
+    const context = { ...withFrames(contextFor(), [top]), maxSkeletonLength }
+    assert.throws(() => serializeFrame(top.frame, top.ops, context), { code: 'INVALID_INPUT' })
+  }
+})
+
+test('a shadow root on an iframe is dropped with a loss', () => {
+  const host = withShadow(iframeOf(undefined), [h('p', {}, 'hidden')])
+  const result = serializeWithFrames([host], [])
+  assert.equal(result.html.includes('hidden'), false)
+  assert.ok(result.losses.some((loss) => loss.code === 'element-dropped'))
+})
+
+test('a malformed child frame fails the capture, as a malformed top frame does', () => {
+  const bad: FrameInput = {
+    frame: { ...frameRecord(), frame: 1 },
+    ops: [{ op: 'text', id: 1, parent: 9, text: 'x' }],
+  }
+  const top = frameInput(0, [iframeOf(1)])
+  assert.throws(() => serializeFrame(top.frame, top.ops, withFrames(contextFor(), [top, bad])), {
+    code: 'INVALID_INPUT',
+  })
 })

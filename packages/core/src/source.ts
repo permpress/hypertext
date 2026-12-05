@@ -16,6 +16,8 @@ export interface SourceShadow {
 export interface SourceElement {
   op: ElementOp
   children: SourceChild[]
+  /** Elements open from the top document down to this one, frames above it included. */
+  depth: number
   /** The element's shadow root, which every host has at most once. */
   shadow?: SourceShadow
 }
@@ -26,7 +28,7 @@ export function isElement(child: SourceChild): child is SourceElement {
 }
 
 type PlacedNode =
-  | { kind: 'element'; source: SourceElement; depth: number }
+  | { kind: 'element'; source: SourceElement }
   | { kind: 'shadow'; shadow: SourceShadow }
   | { kind: 'text' }
 
@@ -124,7 +126,8 @@ type Container = { children: SourceChild[]; depth: number }
 
 /** Where the children of a placed node go, or `undefined` for a node that cannot have any. */
 function containerOf(placed: PlacedNode | undefined): Container | undefined {
-  if (placed?.kind === 'element') return { children: placed.source.children, depth: placed.depth }
+  if (placed?.kind === 'element')
+    return { children: placed.source.children, depth: placed.source.depth }
   if (placed?.kind === 'shadow') return placed.shadow
   return undefined
 }
@@ -132,8 +135,14 @@ function containerOf(placed: PlacedNode | undefined): Container | undefined {
 /**
  * Builds the tree of operations, and refuses an order or a shape that no document has. The root
  * is `undefined` when the operations hold no element; whether it is `html` is the caller's call.
+ * `openElements` counts the elements above a frame's document, so that frames inside frames share
+ * one nesting limit, as the writer's call stack does.
  */
-export function buildSource(frame: FrameId, rawOps: unknown): SourceElement | undefined {
+export function buildSource(
+  frame: FrameId,
+  rawOps: unknown,
+  openElements = 0,
+): SourceElement | undefined {
   const ops = copyAndCheckBounds(frame, rawOps)
   const placed = new Map<NodeId, PlacedNode>()
   let root: SourceElement | undefined
@@ -150,7 +159,7 @@ export function buildSource(frame: FrameId, rawOps: unknown): SourceElement | un
       if (host.source.shadow) {
         throw invalidInput(frame, `element ${op.host} has a second shadow root, node ${op.id}`)
       }
-      const shadow: SourceShadow = { children: [], depth: host.depth + 1 }
+      const shadow: SourceShadow = { children: [], depth: host.source.depth + 1 }
       host.source.shadow = shadow
       placed.set(op.id, { kind: 'shadow', shadow })
       continue
@@ -167,8 +176,8 @@ export function buildSource(frame: FrameId, rawOps: unknown): SourceElement | un
       continue
     }
 
-    const source: SourceElement = { op, children: [] }
-    const depth = container ? container.depth + 1 : 1
+    const depth = container ? container.depth + 1 : openElements + 1
+    const source: SourceElement = { op, children: [], depth }
     if (depth > MAX_ELEMENT_DEPTH) {
       throw invalidInput(frame, `nesting deeper than ${MAX_ELEMENT_DEPTH}`)
     }
@@ -178,7 +187,7 @@ export function buildSource(frame: FrameId, rawOps: unknown): SourceElement | un
       if (root) throw invalidInput(frame, `a second root element, node ${op.id}`)
       root = source
     }
-    placed.set(op.id, { kind: 'element', source, depth })
+    placed.set(op.id, { kind: 'element', source })
   }
   return root
 }
