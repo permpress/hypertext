@@ -1,6 +1,6 @@
 # B11d: Read stylesheets from a live page into records
 
-> Depends on research: [E11](E11-css-source-in-a-page.md) fixes where the walker reads CSS from. The steps below assume its recommendation (the CSSOM text) and say where a different result changes them.
+> Research done: [E11](../done/E11-css-source-in-a-page.md) recommends the CSSOM text, as below. **Recommended, awaiting owner** ([results](../../research/capture-engine/css-source.md), 2026-12-05). The steps are unchanged except the four additions under "What E11 found".
 
 | Field | Value |
 |---|---|
@@ -22,7 +22,7 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 
 - Plan section 5.1: "one synchronous copy of live state". The sheet text is read in that copy; resource bytes come after, through the hook ([B12b](B12b-page-fetch-and-images.md)). Section 5.7: `@font-face` leave shadow trees (that is [B12d](B12d-fonts.md), not here).
 - [B10](B10-page-walker-and-bundle.md): the walker reads through saved getters and null-prototype state (E10 call rules); it records `style` elements as written and a `snapshot` that takes no hooks. [B13](B13-shadow-trees.md) and [B14](B14-frames.md) add the walks of roots and frames; this todo adds the sheet read at each.
-- [B11a](B11a-css-reference-rewriter.md), [B11b](B11b-serializer-writes-stylesheets.md), [B11e](B11e-inline-style-attributes.md): the rewriter and the serializer. [E11](E11-css-source-in-a-page.md): the source.
+- [B11a](B11a-css-reference-rewriter.md), [B11b](B11b-serializer-writes-stylesheets.md), [B11e](B11e-inline-style-attributes.md): the rewriter and the serializer. [E11](../done/E11-css-source-in-a-page.md): the source.
 - Harness: `packages/harness/fixtures/stylesheet/` (a linked sheet with an `@import`, a custom property and a hidden element), the styles measure of `resources.ts`.
 
 ## Scope
@@ -45,6 +45,15 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 | `packages/harness/fixtures/stylesheet/fixture.json`, `state/fixture.json` | policy losses expected on the `page` route |
 | `docs/agents/layout.md`, `packages/browser/README.md` | document it |
 
+## What E11 found (2026-12-05, recommended, awaiting owner)
+
+Over 50 pages in Chrome 158, Firefox 159 and WebKit 27.2, the `cssText` of each rule with `url()` resolved against the sheet's base drew the live page's pixels on 45 pages in each engine. These four additions follow from it:
+
+- **Base rule.** `cssText` keeps relative addresses as written, in all three engines, so the base below is required, not optional. A `<base href>` counts for `style` elements and adopted sheets.
+- **Skip alternate sheets.** A `link` whose `rel` holds `alternate` reports `disabled: false` but does not apply; skip it as well as a `disabled` sheet.
+- **Import conditions.** Read `media` from the import rule, not from the imported sheet (WebKit leaves the sheet's empty). `layerName` is `base` for `layer(base)` and `''` for a bare `layer`; `supportsText` comes without parentheses, so write `@supports (display:grid) { }`. An import whose `supports()` fails has no sheet in Chrome.
+- **Unreadable sheets.** A cross-origin sheet without CORS throws `SecurityError` on `cssRules`, as does every sheet of a cross-origin frame (`contentDocument` is `null`). No served-text refetch: it won two more pages in Chrome only, costs about five times the time and leaves the synchronous copy.
+
 ## What it does (proposals unless E11 says otherwise)
 
 - **Order.** Sheets of a root in `styleSheets` order, then adopted sheets; one record each; `owner` is the node id of the `style` or `link` element, absent for adopted.
@@ -58,7 +67,7 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 
 ## Steps
 
-- [ ] Record the E11 result's source and base rule at the top of this file before starting (if E11 recommends fetched text, replace "Text" above and depend on the fetch hook for sheets).
+- [ ] Check that the owner accepted the E11 recommendation (CSSOM text, base rule, the four additions above). If the owner chose fetched text instead, replace "Text" below and depend on the fetch hook for sheets.
 - [ ] Add `base` to `StylesheetRecord`; update tests of core.
 - [ ] Write `walk-styles.ts` and the getters; add the call sites.
 - [ ] Write `resolveStylesheets` and connect it to the hook of B12b.
@@ -102,8 +111,8 @@ Plan sections 5.7 and 9.2 (D24's replacement is complete), `docs/agents/layout.m
 ## Risks and open questions
 
 - **Policy losses in `fixture.json`.** The `stylesheet` fixture holds a `link`, and `state` holds a `script`. Core now reports policy drops of `link` and `script` as `element-dropped-by-policy`, which keeps the file `complete` (D32). Put that code in the `page` route of each fixture's `fixture.json` (a target file here).
-- **Styles score and CSSOM text.** The harness reads declarations from the served text through the debugging interface; `cssText` re-serializes values (`rgb(31 78 160)` becomes `rgb(31, 78, 160)`). E11 must say whether the two agree. If they do not, the styles measure needs a normalizing step in `css.ts`, which this todo then adds.
-- **E11 may change the source.** If the CSSOM text loses rules the harness reads, the fixture will say so. Not decided.
+- **Styles score and CSSOM text.** E11 answered: the strict comparison scores 0 of 50 pages, because `cssText` respells every value (`#e33` becomes `rgb(238, 51, 51)`, shorthands become longhands, an engine's alias replaces a prefixed name). Passing both the debugger's text and the walker's text through a constructed sheet in Chrome (`replaceSync`, then `cssText`) matched all declarations on 41 of 50 pages; the nine misses are unreadable sheets (5), a debugger text older than a CSSOM edit (3) and an alternate sheet (1). Add that normalizing step to `css.ts`, as the todo already proposes. The stale debugger text means a fixture with `insertRule` needs the pixels measure, not the styles measure.
+- **E11 changed nothing about the source.** The CSSOM text loses only rules the engine drops at parse time (no effect on pixels in any engine) and re-spells values; cost is about 30 ms and 1.4 times the bytes for a 1 MiB sheet, so the `textLength` check applies to the text read, not the served size.
 - **`StylesheetRecord.base`** is our proposal; the alternative is to resolve addresses in the walker, which would put the tokenizer in the synchronous copy.
 - **Cross-origin sheets in a page** are lost. The owner may prefer that the page route refuse the call; our reading is partial output with a loss.
 - **Order with `link` sheets loaded late** is the browser's `styleSheets` order, which is cascade order.

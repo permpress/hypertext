@@ -1,5 +1,7 @@
 # B11b: Write stylesheet records as `style` elements
 
+> **Note, 2026-12-05:** the walker wraps an import's text in `@media`, `@layer` or `@supports` before it reaches the serializer, so a record's text may open with such a wrapper; nothing here changes. ([E11 results](../../research/capture-engine/css-source.md); recommended, awaiting owner)
+
 | Field | Value |
 |---|---|
 | ID | `B11b` |
