@@ -10,7 +10,7 @@
 | Branch | `feat/b9b-shadow-and-frames` |
 | PR title | `feat(core): serialize open shadow roots and sandboxed srcdoc frames` |
 | Size | M (planned 250 to 350 lines, tests included) |
-| PR | PRNUM |
+| PR | [#47](https://github.com/permpress/packmein/pull/47) |
 
 ## Goal
 
