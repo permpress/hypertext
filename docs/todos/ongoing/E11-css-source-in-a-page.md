@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `E11` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7 and 9.2 (row 11 onward) |
 | Depends on | None |
 | ADRs | None |
