@@ -15,7 +15,6 @@ import {
   installScript,
   type RunResult,
   randomHookName,
-  runExpression,
   type ServedPages,
   servePages,
   treeOfRecords,
