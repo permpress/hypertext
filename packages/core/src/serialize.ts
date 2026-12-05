@@ -59,8 +59,12 @@ export interface SerializeContext {
   tokenPrefix: string
   /** The counter part of the next token, from one `createTokenCounter` for the whole capture. */
   nextToken: () => string
+  /** The most UTF-16 code units one frame may write; `DEFAULT_SKELETON_LENGTH` if absent. */
+  maxSkeletonLength?: number
 }
 
+/** A string cannot pass about 2^29 code units, so a frame is refused well before that. */
+const DEFAULT_SKELETON_LENGTH = 2 ** 27
 const NONCE_BYTES = 16
 const NONCE_HEX_LENGTH = NONCE_BYTES * 2
 const NONCE_PATTERN = new RegExp(`^[0-9a-f]{${NONCE_HEX_LENGTH}}$`)
@@ -148,53 +152,91 @@ function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isAttributeShape(value: unknown): boolean {
-  if (!isRecordObject(value) || typeof value.name !== 'string') return false
-  if (value.namespace !== undefined && typeof value.namespace !== 'string') return false
-  const attributeValue = value.value
-  return (
-    typeof attributeValue === 'string' ||
-    (isRecordObject(attributeValue) && typeof attributeValue.resource === 'string')
-  )
+/** A copy of one attribute, with each property read once, or `undefined` if it has a forbidden shape. */
+function copyAttribute(value: unknown): Attribute | undefined {
+  if (!isRecordObject(value)) return undefined
+  const { name, namespace, value: attributeValue } = value
+  if (typeof name !== 'string') return undefined
+  if (namespace !== undefined && typeof namespace !== 'string') return undefined
+  const copied: Attribute = { name, value: '' }
+  if (namespace !== undefined) copied.namespace = namespace
+  if (typeof attributeValue === 'string') {
+    copied.value = attributeValue
+  } else if (isRecordObject(attributeValue) && typeof attributeValue.resource === 'string') {
+    copied.value = { resource: attributeValue.resource }
+  } else {
+    return undefined
+  }
+  return copied
 }
 
-/** Records may come from JSON built by a page, so a shape the types forbid is refused, not trusted. */
-function hasValidShape(op: unknown): boolean {
-  if (!isRecordObject(op) || !Number.isInteger(op.id)) return false
+function copyAttributes(value: unknown): Attribute[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const copies: Attribute[] = []
+  // An index loop, because a sparse array has holes that `every` and `map` skip.
+  for (let index = 0; index < value.length; index += 1) {
+    const copy = copyAttribute(value[index])
+    if (!copy) return undefined
+    copies.push(copy)
+  }
+  return copies
+}
+
+/**
+ * A plain copy of one operation, or `undefined` for a shape no record has. Records may come from
+ * a page, so each property is read once, here, and only the copy is judged and written: a getter
+ * cannot show one value to a check and another to the writer.
+ */
+function copyOperation(op: unknown): NodeOp | undefined {
+  if (!isRecordObject(op)) return undefined
+  const { id, parent, host, text, name, namespace, mode } = op
+  if (typeof id !== 'number' || !Number.isInteger(id)) return undefined
   switch (op.op) {
     case 'text':
-      return Number.isInteger(op.parent) && typeof op.text === 'string'
+      if (typeof parent !== 'number' || !Number.isInteger(parent) || typeof text !== 'string') {
+        return undefined
+      }
+      return { op: 'text', id, parent, text }
     case 'shadow':
-      return Number.isInteger(op.host)
-    case 'element':
-      return (
-        Number.isInteger(op.parent) &&
-        typeof op.name === 'string' &&
-        (op.namespace === 'html' || op.namespace === 'svg' || op.namespace === 'math') &&
-        Array.isArray(op.attributes) &&
-        op.attributes.every(isAttributeShape)
-      )
+      if (typeof host !== 'number' || !Number.isInteger(host)) return undefined
+      return { op: 'shadow', id, host, mode: mode === 'closed' ? 'closed' : 'open' }
+    case 'element': {
+      const attributes = copyAttributes(op.attributes)
+      const isNamespace = namespace === 'html' || namespace === 'svg' || namespace === 'math'
+      if (typeof parent !== 'number' || !Number.isInteger(parent) || typeof name !== 'string') {
+        return undefined
+      }
+      if (!isNamespace || !attributes) return undefined
+      return { op: 'element', id, parent, namespace, name, attributes }
+    }
     default:
-      return false
+      return undefined
   }
 }
 
-function checkBounds(frame: FrameId, ops: readonly NodeOp[]): void {
-  const malformed = ops.findIndex((op) => !hasValidShape(op))
-  if (malformed >= 0) throw invalidInput(frame, `operation ${malformed} has a shape no record has`)
+/** Refuses what no document has, and what is over the limits, before anything is read deeply. */
+function copyAndCheckBounds(frame: FrameId, ops: unknown): NodeOp[] {
+  if (!Array.isArray(ops)) throw invalidInput(frame, 'the operations are not a list')
   if (ops.length > RECORD_LIMITS.nodes) {
     throw invalidInput(frame, `${ops.length} operations, over ${RECORD_LIMITS.nodes}`)
   }
-  for (let start = 0; start < ops.length; start += RECORD_LIMITS.opsPerBatch) {
-    const batch = ops.slice(start, start + RECORD_LIMITS.opsPerBatch)
+  const copies: NodeOp[] = []
+  for (let index = 0; index < ops.length; index += 1) {
+    const copy = copyOperation(ops[index])
+    if (!copy) throw invalidInput(frame, `operation ${index} has a shape no record has`)
+    copies.push(copy)
+  }
+  for (let start = 0; start < copies.length; start += RECORD_LIMITS.opsPerBatch) {
+    const batch = copies.slice(start, start + RECORD_LIMITS.opsPerBatch)
     const violation = boundsViolation({ kind: 'nodes', frame, ops: batch })
     if (violation) throw invalidInput(frame, violation)
   }
+  return copies
 }
 
 /** Builds the tree of operations, and refuses an order or a shape that no document has. */
-function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): SourceElement {
-  checkBounds(frame, ops)
+function buildSource(frame: FrameId, rawOps: unknown, log: LossLog): SourceElement {
+  const ops = copyAndCheckBounds(frame, rawOps)
   const placed = new Map<NodeId, PlacedNode>()
   let root: SourceElement | undefined
 
@@ -253,6 +295,11 @@ function buildSource(frame: FrameId, ops: readonly NodeOp[], log: LossLog): Sour
 
 interface Writer {
   parts: string[]
+  /** Code units written so far, and the most a frame may write. */
+  length: number
+  maxLength: number
+  /** The counters of the tokens taken in this frame. */
+  counters: Set<string>
   log: LossLog
   uses: ResourceUse[]
   context: SerializeContext
@@ -279,10 +326,21 @@ function escapeAttribute(value: string): string {
   return value.replace(/[&"<>\r]/g, (character) => ATTRIBUTE_ESCAPES[character] ?? character)
 }
 
+function emit(writer: Writer, text: string): void {
+  writer.length += text.length
+  if (writer.length > writer.maxLength) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `the frame writes more than ${writer.maxLength} code units`,
+    )
+  }
+  writer.parts.push(text)
+}
+
 /** Writes a start tag and returns the element the parser must read from it. */
 function openElement(writer: Writer, name: string, attributes: [string, string][]): TreeElement {
   const written = attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')
-  writer.parts.push(`<${name}${written}>`)
+  emit(writer, `<${name}${written}>`)
   return { namespace: 'html', name, attributes, children: [] }
 }
 
@@ -298,7 +356,7 @@ function appendElement(
 }
 
 function closeElement(writer: Writer, element: TreeElement): void {
-  if (!VOID_ELEMENTS.has(element.name)) writer.parts.push(`</${element.name}>`)
+  if (!VOID_ELEMENTS.has(element.name)) emit(writer, `</${element.name}>`)
 }
 
 function appendText(writer: Writer, parent: TreeElement, text: string): void {
@@ -307,7 +365,7 @@ function appendText(writer: Writer, parent: TreeElement, text: string): void {
   const isFirstChild = parent.children.length === 0
   const needsExtraNewline =
     isFirstChild && LEADING_NEWLINE_ELEMENTS.has(parent.name) && text.startsWith('\n')
-  writer.parts.push((needsExtraNewline ? '\n' : '') + escapeText(text))
+  emit(writer, (needsExtraNewline ? '\n' : '') + escapeText(text))
 
   const last = parent.children.at(-1)
   if (typeof last === 'string') {
@@ -337,9 +395,10 @@ function claimResourceAddress(
     writer.log.note('resource-unreadable', handle)
     return undefined
   }
-  const mediaType = (record.mediaType ?? '').toLowerCase()
+  const declaredType = typeof record.mediaType === 'string' ? record.mediaType : undefined
+  const mediaType = (declaredType ?? '').toLowerCase()
   if (!allowedTypes.has(mediaType)) {
-    writer.log.note('media-type-refused', record.mediaType ?? 'none')
+    writer.log.note('media-type-refused', declaredType ?? 'none')
     return undefined
   }
   const counter = writer.context.nextToken()
@@ -349,6 +408,10 @@ function claimResourceAddress(
       `a token counter must be ${COUNTER_WIDTH} characters of 0-9 and a-z`,
     )
   }
+  if (writer.counters.has(counter)) {
+    throw new PackmeinError('INVALID_INPUT', `the token counter repeated ${counter}`)
+  }
+  writer.counters.add(counter)
   const token = writer.context.tokenPrefix + counter
   writer.uses.push({ handle, token, mediaType })
   return `data:${mediaType};base64,${token}`
@@ -560,7 +623,16 @@ export function serializeFrame(
   }
   const log = createLossLog()
   const source = buildSource(frame.frame, ops, log)
-  const writer: Writer = { parts: ['<!doctype html>'], log, uses: [], context }
+  const writer: Writer = {
+    parts: [],
+    length: 0,
+    maxLength: context.maxSkeletonLength ?? DEFAULT_SKELETON_LENGTH,
+    counters: new Set(),
+    log,
+    uses: [],
+    context,
+  }
+  emit(writer, '<!doctype html>')
 
   if (frame.compatMode === 'quirks') log.note('quirks-mode-changed', 'quirks')
   for (const record of ignored) {
