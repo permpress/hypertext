@@ -89,7 +89,7 @@ make check
 - [x] Both review rounds run (first on Opus, second independent, also Opus); findings and fixes in commit messages
 - [x] `/write-readable-code` not run: no code reached `main`
 - [x] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [x] `make check-docs` and `make ci` green
+- [x] `make check-docs` green; `make ci` not run locally (see the record)
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record (2026-12-05)
@@ -101,4 +101,5 @@ make check
 - **Not tested:** a real GPU, WebGPU, `alpha: false` canvases, WebGL in a worker, wide-gamut canvases, the MP4 source, playing or protected video, MediaSource video, real pages, `Cross-Origin-Embedder-Policy`, the public internet (cross-origin was a second local origin), packmein's own walker and `elementImage` route (screenshots came from Playwright), Safari itself.
 - **Deviations:** the branch is `docs/e12-canvas-video` and the spike branch `spike/e12-canvas-video`, not the names in the todo. The 4096 timings ran under a load average of 10 to 46.
 - **Reviews:** `/write-readable-code` not run, as no code reached `main`. The first Opus review found a wrong claim about the specification (a worker-moved canvas may be read), an unsupported `createImageBitmap` claim, a blank test that misses `alpha: false`, commands that did not reproduce the files, and an overreaching verdict; all were fixed or marked untested. The second, independent Opus review found drifted summaries, inconsistent `toBlob` figures and a muddled late-injection case; fixed. `writing-review` was a self-review against the skill's rules, not independent.
+- **make ci:** not run locally: the shared queue was blocked, the PR is docs-only, and CI's gate, docs, changes and actions-lock checks passed (the code job is skipped for docs-only changes). `make check-docs` passed locally. No Bun run.
 - **Still open:** the owner's decision on B16 and B12e, and whether a blank-risk canvas makes the file `partial`.
