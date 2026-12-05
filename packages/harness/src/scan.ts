@@ -2,6 +2,8 @@
 // small tokenizer and a browser agree on where every tag is. A tree parser is not used: browsers keep
 // elements that tree parsers drop. Anything outside the form is a finding.
 
+import { DEFAULT_FRAME_DEPTH } from '@packmein/core'
+
 export type FindingKind = 'unreadable' | 'markup' | 'closed-root' | 'script' | 'load' | 'secret'
 
 export interface Finding {
@@ -45,7 +47,9 @@ interface Tag {
   attributes: [string, string][]
 }
 
-const MAX_DEPTH = 8
+// The packer writes frames down to `DEFAULT_FRAME_DEPTH`, and a `data:` address in the deepest one is
+// scanned one level lower, so the scan accepts every file the packer releases and nothing deeper.
+const MAX_DEPTH = DEFAULT_FRAME_DEPTH + 1
 // A browser looks for the declared encoding in this many bytes at the start of a file.
 const ENCODING_PRESCAN_BYTES = 1024
 // Each decoding shortens the text, so the bound only limits the time a hostile file can take.

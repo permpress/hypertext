@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { DEFAULT_FRAME_DEPTH } from '@packmein/core'
 import {
   frame,
   htmlDocument,
@@ -107,6 +108,17 @@ test('frames nested too deeply are unreadable', () => {
   let nested = ''
   for (let depth = 0; depth < 10; depth++) nested = frame(nested)
   assertReason(scan(htmlDocument(nested)), 'unreadable', 'nested too deeply')
+})
+
+test('an image in the deepest frame the packer writes passes, and one frame deeper is unreadable', () => {
+  const image = '<img src="data:image/png;base64,iVBO">'
+  const nestedBelowTop = (levels: number) => {
+    let document = htmlDocument(image)
+    for (let depth = 0; depth < levels; depth++) document = htmlDocument(frame(document))
+    return document
+  }
+  assert.deepEqual(scan(nestedBelowTop(DEFAULT_FRAME_DEPTH)), [])
+  assertReason(scan(nestedBelowTop(DEFAULT_FRAME_DEPTH + 1)), 'unreadable', 'nested too deeply')
 })
 
 test('CSS that never ends is reported without delay', () => {
