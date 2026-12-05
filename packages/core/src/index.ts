@@ -56,3 +56,4 @@ export type {
   VerifyFailure,
   VerifyResult,
 } from './tree.ts'
+export { writeTree } from './tree.ts'
