@@ -1,13 +1,13 @@
 # H1: Score real pages live, three captures each
 
-> **On hold.** This todo cannot start until the Chrome and command line step has todos, and one of them delivers a route that captures a real page. Nobody has written those todos yet. The todo that delivers the egress tests of plan section 5.6 must be among them, because the route's own Chrome reaches the public internet from CI. When they exist, add them to `Depends on` below. Until then `Depends on` is incomplete, and this banner overrides it (see the [todos README](../README.md)).
+> **On hold.** This todo cannot start until the Chrome and command line step has delivered a route that captures a real page and the egress tests of plan section 5.6. The todos are written (plan section 9.4): [C11b](C11b-cli-binary-and-output.md) delivers the `packmein` command that this runner starts, and [C8c](C8c-egress-tests.md) delivers the egress tests, which must pass before the route's own Chrome reaches the public internet from CI. Both are in `Depends on` below. This banner stays until both are in `done/`, and it overrides `Depends on` until then (see the [todos README](../README.md)).
 
 | Field | Value |
 |---|---|
 | ID | `H1` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.6, 7.2, 7.3, 8 and 9.2 |
-| Depends on | B7 |
+| Depends on | B7, C11b, C8c |
 | ADRs | [0002](../../decisions/0002-mit-clean-implementation.md), [0003](../../decisions/0003-read-copyleft-source-for-ideas.md) (ADR, architecture decision record; accepted, its safeguards still proposed) |
 | Branch | `test/h1-real-page-runner` |
 | PR title | `test(harness): score real pages live, three captures each` |
@@ -25,7 +25,7 @@ Add a runner to `packages/harness` that loads at least 100 public pages live and
 - Plan section 5.6, "Conduct": no paywall bypass, CAPTCHA solving or crawler impersonation; automated capture honours robots rules and identifies itself.
 - `packages/harness/src/thresholds.ts`: the `REAL_PAGE_*` thresholds and `pixelVerdict`, which already holds the "needs human review" band.
 - `packages/harness/src/compare.ts`, `cost.ts`, `open-live.ts`, `open-offline.ts`, `sinkhole.ts` and `chrome.ts`: the measures, the live reading and the isolated browser. The browser reaches only a sinkhole today.
-- The Chrome and command line step, which has no todos yet, supplies the route. Plan section 5.5 gives its command line and exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
+- The Chrome and command line step supplies the route (plan section 9.4: C11b is the command, C8c the egress tests). Plan section 5.5 gives its command line and exit codes: 0 complete, 2 partial, 1 failed, 64 wrong usage.
 
 ## Scope
 
