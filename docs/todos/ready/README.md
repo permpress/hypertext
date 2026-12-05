@@ -6,7 +6,6 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 |---|---|
 | [H1](H1-real-page-runner.md) | On hold: the real-page runner |
 | [H2](H2-scheduled-real-page-runs.md) | On hold: nightly and weekly real-page runs |
-| [B9c](B9c-spooling-packer.md) | Spooling packer |
 | [B9e](B9e-hostile-cases.md) | E2's hand-written hostile cases |
 | [B9f](B9f-hostile-generated-trees.md) | Seeded random trees |
 | [B9g](B9g-nesting-repair.md) | Repair three nesting classes behind the exact match |

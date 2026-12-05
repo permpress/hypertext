@@ -14,7 +14,7 @@
 
 ## Goal
 
-Decide, for the bytes handed to it (the skeleton, by the owner's choice of design A in D20; see the decision at the top of [B9c](B9c-spooling-packer.md)), whether a browser reads exactly the tree the serializer intended. The browser parses; core judges. A mismatch, a closed shadow root, a bad encoding or a frame nested too deep fails closed.
+Decide, for the bytes handed to it (the skeleton, by the owner's choice of design A in D20; see the decision at the top of [B9c](../done/B9c-spooling-packer.md)), whether a browser reads exactly the tree the serializer intended. The browser parses; core judges. A mismatch, a closed shadow root, a bad encoding or a frame nested too deep fails closed.
 
 ## Where the verifier lives
 
