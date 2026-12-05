@@ -21,7 +21,7 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 ## Context
 
 - Plan section 5.1: "one synchronous copy of live state". The sheet text is read in that copy; resource bytes come after, through the hook ([B12b](B12b-page-fetch-and-images.md)). Section 5.7: `@font-face` leave shadow trees (that is [B12d](B12d-fonts.md), not here).
-- [B10](B10-page-walker-and-bundle.md): the walker reads through saved getters and null-prototype state (E10 call rules); it records `style` elements as written and a `snapshot` that takes no hooks. [B13](B13-shadow-trees.md) and [B14](B14-frames.md) leave one call site per root and per document for the sheet reader.
+- [B10](B10-page-walker-and-bundle.md): the walker reads through saved getters and null-prototype state (E10 call rules); it records `style` elements as written and a `snapshot` that takes no hooks. [B13](B13-shadow-trees.md) and [B14](B14-frames.md) add the walks of roots and frames; this todo adds the sheet read at each.
 - [B11a](B11a-css-reference-rewriter.md), [B11b](B11b-serializer-writes-stylesheets.md), [B11e](B11e-inline-style-attributes.md): the rewriter and the serializer. [E11](E11-css-source-in-a-page.md): the source.
 - Harness: `packages/harness/fixtures/stylesheet/` (a linked sheet with an `@import`, a custom property and a hidden element), the styles measure of `resources.ts`.
 
@@ -41,7 +41,7 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 | `packages/browser/src/getters.ts` | save `styleSheets`, `adoptedStyleSheets`, `cssRules`, `cssText`, `href`, `media`, `disabled`, `ownerNode`, `baseURI`, and the `CSSImportRule` `styleSheet`, `media`, `layerName` and `supportsText` descriptors |
 | `packages/browser/src/snapshot.ts` | after the walk, `resolveStylesheets`: for each record call `rewriteCss` with `handleFor` that registers the address with the fetch hook |
 | `packages/harness/test/snapshot-style.test.ts` | (new) end-to-end on the fixtures below |
-| `packages/harness/fixtures/css-sources/` | (new) `page.html`, `fixture.json`, `saved.html`: constructed sheet, `insertRule`, nested `@import` with `media`, `@layer`, background image, `image-set()` |
+| `packages/harness/fixtures/css-sources/` | (new) `page.html`, `fixture.json`, `saved.html`: constructed sheet, `insertRule`, nested `@import` with `media`, a background image. `@layer` imports and `image-set()` are covered by unit cases only: the styles measure prefixes `@layer`, and `image-set()` is neutralized by design |
 | `packages/harness/fixtures/stylesheet/fixture.json`, `state/fixture.json` | policy losses expected on the `page` route |
 | `docs/agents/layout.md`, `packages/browser/README.md` | document it |
 
@@ -76,7 +76,7 @@ After this todo the `stylesheet` fixture, captured through the bundle in Chrome,
 | Cross-origin sheet without CORS | `resource-unreadable`, record absent |
 | A `style` element with `media="print"` | Kept with `media`; not applied on screen; boxes unchanged |
 | A `url()` that the hook cannot fetch | Handle kept; `resource-unreadable`; the declaration uses the neutral address |
-| `style` attribute with a relative `url()` | `{ css }` with a handle |
+| `style` attribute with a relative `url()` | `{ css }` with a handle; proved by pixels, since the styles measure reads sheets only |
 | `getComputedStyle` replaced by the page | No effect: the walker never calls it |
 | A sheet of 1 MiB plus one unit | `INVALID_INPUT` naming `textLength` |
 
@@ -101,7 +101,7 @@ Plan sections 5.7 and 9.2 (D24's replacement is complete), `docs/agents/layout.m
 
 ## Risks and open questions
 
-- **Policy losses in `fixture.json`.** The `stylesheet` fixture holds a `link` and a `script`-free page, but `state` and others hold `script`. Policy drops will get non-content codes through a core change in flight. Before claiming, read `losses.ts`, and put the expected policy codes in the `page` route of each fixture's `fixture.json` (a target file here).
+- **Policy losses in `fixture.json`.** The `stylesheet` fixture holds a `link`, and `state` holds a `script`. Policy drops will get non-content codes through a core change in flight. Before claiming, read `losses.ts`, and put the expected policy codes in the `page` route of each fixture's `fixture.json` (a target file here).
 - **Styles score and CSSOM text.** The harness reads declarations from the served text through the debugging interface; `cssText` re-serializes values (`rgb(31 78 160)` becomes `rgb(31, 78, 160)`). E11 must say whether the two agree. If they do not, the styles measure needs a normalizing step in `css.ts`, which this todo then adds.
 - **E11 may change the source.** If the CSSOM text loses rules the harness reads, the fixture will say so. Not decided.
 - **`StylesheetRecord.base`** is our proposal; the alternative is to resolve addresses in the walker, which would put the tokenizer in the synchronous copy.

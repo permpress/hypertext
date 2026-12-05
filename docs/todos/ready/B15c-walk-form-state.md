@@ -44,7 +44,7 @@ Make the walker read what a reader sees in a form: checked boxes and radios, sel
 
 ## What it does (proposals)
 
-- After the elements are recorded, one `state` record per control: `checked` for `checkbox` and `radio`; `selected` per `option`; `value` for text-like inputs and `textarea` only when `formText` is true; `open` for `dialog` and `details`. All reads use saved getters.
+- B10 records no `value` attribute on any input. This todo restores it for `checkbox`, `radio`, `button`, `submit`, `reset` and `image`, the types that [B15a](B15a-secret-fields-in-markup.md) keeps. After the elements are recorded, one `state` record per control: `checked` for `checkbox` and `radio`; `selected` per `option`; `value` for text-like inputs and `textarea` only when `formText` is true; `open` for `dialog` and `details`. All reads use saved getters.
 - A control for which `isSecretField` is true is not read at all. Its value never leaves the page. The walker returns the count so the report holds `state-dropped`.
 - A `select` with a secret `autocomplete` is skipped with its options.
 - A dialog opened with `showModal()` matches `:modal`. It is recorded as open, and `state-dropped` names `modal dialog`, because written non-modal it renders elsewhere.
@@ -72,7 +72,8 @@ Make the walker read what a reader sees in a form: checked boxes and radios, sel
 | `dialog.showModal()` | `open` recorded; `state-dropped` detail `modal dialog` |
 | `details open` toggled by script | `open` recorded; the new harness line passes |
 | `select` with `autocomplete="cc-exp-month"` | Not read |
-| A very large `value` | `INVALID_INPUT` from the packer's bounds |
+| A `value` over `RECORD_LIMITS.textLength` | `INVALID_INPUT` naming the limit, from `boundsViolation` |
+| `<input type=submit value="Send">` | The `value` is recorded as an attribute and survives (B10 recorded none) |
 
 ## Acceptance criteria
 

@@ -20,7 +20,7 @@ Make the serializer write the `state` records it drops today. A `checked`, `sele
 
 - [B8](../done/B8-record-and-report-types.md): `ElementState` is `checked`, `value`, `selected`, `open` or `canvas`; `boundsViolation` does not check a `value` text (an open item this todo closes).
 - [B9a](../done/B9a-serializer-documents.md): `serializeFrame` takes state records as `ignored` and notes `state-dropped` for each. [B9b](../done/B9b-serializer-shadow-and-frames.md): frames carry their own `ignored` records.
-- Pending owner answer (2026-12-05): `state-dropped` counts as content, so a file is `partial`, until state is written. A canvas record stays dropped until [B16](B16-canvas-to-image.md), so B16, not this todo, flips the code to informational. Check `losses.ts` before claiming, since the change that sets the entry to `true` is in flight.
+- Pending owner answer (2026-12-05): `state-dropped` counts as content, so a file is `partial`, until state is written. A core change that sets the entry to `true` is in flight; today it is `false`. A canvas record stays dropped until [B16](B16-canvas-to-image.md), so B16, not this todo, sets it back to `false`. This todo does not touch the table.
 - [B7](../done/B7-state-and-cost-measures.md): the harness state measure reads checkbox and radio lines, `value:` lines, selected options, `dialog:open` and canvas hashes. It reads no `details` element.
 
 ## Scope
@@ -35,12 +35,13 @@ Make the serializer write the `state` records it drops today. A `checked`, `sele
 |---|---|
 | `packages/core/src/serialize.ts`, `source.ts` | attach state records to nodes; write them; stop counting non-canvas state as ignored |
 | `packages/core/src/limits.ts` | `boundsViolation` checks a `value` state against `RECORD_LIMITS.textLength` |
-| `packages/core/test/serialize-state.test.ts` | (new) |
+| `packages/core/test/serialize-state.test.ts`, `packages/harness/test/pack-state.test.ts` | (new) the core cases; the Chrome case that reads state back with `readSavedState` |
+| `packages/core/src/pack.ts` | `capturedStrings` also yields state `value` text |
 | `docs/agents/layout.md`, `packages/core/README.md` | document |
 
 ## What it does (proposals)
 
-- A state record on a node replaces the markup default: `checked` is written only on a checked checkbox or radio; `selected` only on selected options; `open` only on an open `dialog` or `details`; a `value` on a text-like input is written as the `value` attribute and on a `textarea` as its text child.
+- A state record replaces the markup default. `checked` is written only on a checked checkbox or radio. `selected` is written only on selected options, and `open` only on an open `dialog` or `details`. A `value` becomes the `value` attribute of a text-like input, or the text child of a `textarea`.
 - State for a secret field (`isSecretField`, B15a), or a `value` when `formText` is false, is not written and notes `state-dropped` with the element name.
 - A `select` with a secret `autocomplete` keeps no `selected` attributes; the same list rule applies.
 - A record on a node that cannot hold that state is dropped with `state-dropped`. A `canvas` record keeps today's behaviour until B16.
@@ -71,11 +72,11 @@ Make the serializer write the `state` records it drops today. A `checked`, `sele
 
 ## Acceptance criteria
 
-Hand-built records for the `forms` page of [B15c](B15c-walk-form-state.md) pack and verify in Chrome and read back the same state. Existing tests pass with their changes noted. The report notes `state-dropped` only for what was withheld, plus a canvas record.
+Hand-built records for a small form page (built in the test, not the `forms` fixture of [B15c](B15c-walk-form-state.md)) pack and verify in Chrome and read back the same state. Existing tests pass with their changes noted. The report notes `state-dropped` only for what was withheld, plus a canvas record.
 
 ## Tests
 
-Core cases for each row (at least 20, Node and Bun) and one Chrome case through `pack` and the real verifier that opens the file and reads the state with the harness's `readSavedState`. Planted fault: write `checked` on every radio and show the radio row fail.
+Core cases for each row (at least 20, Node and Bun) and one Chrome case through `pack` and the real verifier that opens the file and reads the state with the harness's `readSavedState`. Planted fault: write `checked` on every radio and show the radio row fail in the core test (a parser keeps only the last, so the Chrome readback alone would miss it).
 
 ## Verification
 
@@ -91,7 +92,7 @@ Plan sections 5.6 and 9.2; `docs/agents/layout.md`; `packages/core/README.md`.
 ## Risks and open questions
 
 - **Owner:** with `formText` false, are markup `value` defaults "typed text"? Our reading: yes, as in [B15a](B15a-secret-fields-in-markup.md).
-- **A window of `partial`.** Until B16, any withheld secret or typed text makes the file `partial`, as the pending owner answer says.
+- **A window of `partial`.** Once the in-flight change lands and until B16, any withheld secret or typed text makes the file `partial`, as the pending owner answer says.
 
 ## Definition of done
 

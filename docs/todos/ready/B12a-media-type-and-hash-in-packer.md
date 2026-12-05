@@ -14,7 +14,7 @@
 
 ## Goal
 
-Stop trusting a route for two facts about a resource. The packer reads the type from the first bytes it spools (images and fonts here; media signatures come with [B12e](B12e-media-option.md)) and computes `bytes` and `sha256` while it spools, so every route reports the same values. This closes two owner questions left open in [B8](../done/B8-record-and-report-types.md): where `sha256` comes from, and which side names the media type.
+Stop trusting a route for two facts about a resource. The packer reads the type from the first bytes it spools (images, media and fonts; B12e uses the media types) and computes `bytes` and `sha256` while it spools, so every route reports the same values. This closes two owner questions left open in [B8](../done/B8-record-and-report-types.md): where `sha256` comes from, and which side names the media type.
 
 ## Context
 
@@ -26,9 +26,9 @@ Stop trusting a route for two facts about a resource. The packer reads the type 
 
 ## Scope
 
-**In scope:** an incremental SHA-256 and a signature sniffer for PNG, JPEG, GIF, WebP, AVIF and the font types (WOFF2, WOFF, TTF, OTF) in core; `stream.ts` computes both while it reads; the report and the serializer take the sniffed type; what happens when the header disagrees.
+**In scope:** an incremental SHA-256 and a signature sniffer for PNG, JPEG, GIF, WebP, AVIF, the media types (MP4, Ogg, WAV, WebM, MP3) and the font types (WOFF2, WOFF, TTF, OTF) in core; `stream.ts` computes both while it reads; the report and the serializer take the sniffed type; what happens when the header disagrees.
 
-**Out of scope:** media signatures ([B12e](B12e-media-option.md)); the `fonts` option ([B12d](B12d-fonts.md)); fetching ([B12b](B12b-page-fetch-and-images.md)); SVG (no signature is added; SVG stays refused, see [B18](B18-svg-and-mathml.md)).
+**Out of scope:** the `fonts` option ([B12d](B12d-fonts.md)); fetching ([B12b](B12b-page-fetch-and-images.md)); SVG (no signature is added; SVG stays refused, see [B18](B18-svg-and-mathml.md)).
 
 ## Target files
 
@@ -44,9 +44,9 @@ Stop trusting a route for two facts about a resource. The packer reads the type 
 
 ## Rules (proposals)
 
-- The sniffer reads at most 16 bytes. `png` (89 50 4E 47 0D 0A 1A 0A), `jpeg` (FF D8 FF), `gif` (`GIF87a` or `GIF89a`), `webp` (`RIFF....WEBP`) and `avif` (`....ftypavif` or `avis`); fonts: `woff2` (`wOF2`), `woff` (`wOFF`), `ttf` (`00 01 00 00` or `true`), `otf` (`OTTO`). Types are `font/woff2`, `font/woff`, `font/ttf` and `font/otf`. Anything else is `undefined`.
+- The sniffer reads at most 16 bytes. `png` (89 50 4E 47 0D 0A 1A 0A), `jpeg` (FF D8 FF), `gif` (`GIF87a` or `GIF89a`), `webp` (`RIFF....WEBP`) and `avif` (`....ftypavif` or `avis`); media: `mp4` (`....ftyp`), `ogg` (`OggS`), `wav` (`RIFF....WAVE`), `webm` (`1A 45 DF A3`) and `mp3` (`ID3` or an MPEG frame sync); fonts: `woff2` (`wOF2`), `woff` (`wOFF`), `ttf` (`00 01 00 00` or `true`), `otf` (`OTTO`). Types are `font/woff2`, `font/woff`, `font/ttf` and `font/otf`. Anything else is `undefined`.
 - The packer ignores `ResourceRecord.mediaType` for the decision and uses the sniffed type. A header that names another family is not an error; the loss detail on a refusal names the sniffed type, or `unknown`.
-- A `bytes` or `sha256` in the header that differs from the computed value keeps B9c's rule: the resource is marked `failed` and reported `resource-unreadable`. The report holds the computed values. B9c's tests for header values change to match, and the packer's behaviour for `bytes` does not.
+- A `bytes` or `sha256` in the header that differs from the computed value is handled as B9c handles a differing `bytes` (`stream.ts` marks the resource `failed`, reported `resource-unreadable`); a differing `sha256` is new and gets the same treatment. The report holds the computed values. B9c's tests for header values change to match.
 - Hashing is incremental, so a 25 MiB resource is never joined in memory. The implementation is written from the FIPS 180-4 text, tested against known vectors and `node:crypto` in the tests only.
 
 ## Steps
@@ -54,7 +54,7 @@ Stop trusting a route for two facts about a resource. The packer reads the type 
 - [ ] Write `sha256.ts` and its vector tests (empty, `abc`, the million-`a` vector, chunk splits at 1, 63, 64 and 65 bytes).
 - [ ] Write `sniff.ts` and the signature table with a test per row.
 - [ ] Change `stream.ts` and `pack.ts`; keep the spool order and the abort rules.
-- [ ] Update B9c's tests that expect a header's `sha256` or `bytes` to pass through, and its test names.
+- [ ] Update the tests that label bytes by header: `packages/core/test/pack-helpers.ts` labels `sampleBytes` (not PNG) as `image/png`, and `packages/harness/test/hostile-cases-resources.ts` uses every playable type. Give them real signatures or expect `media-type-refused`, and update the tests of header `bytes` and `sha256`.
 
 ## Edge cases (must be covered)
 

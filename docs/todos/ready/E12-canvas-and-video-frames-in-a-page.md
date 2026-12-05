@@ -16,7 +16,7 @@
 
 ## Goal
 
-Answer one question: when a script runs inside a page, after the page drew its canvases, which canvases and video frames can it turn into image bytes, and how does it tell a blank result from a real one?
+Answer one question: after a page drew its canvases, which canvases and video frames can a script in the page turn into image bytes? Also record how the script tells a blank result from a real one.
 
 ## Context
 

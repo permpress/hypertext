@@ -21,7 +21,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 - [B9b](../done/B9b-serializer-shadow-and-frames.md): an `iframe` with a readable `childFrame` becomes `<iframe sandbox="" srcdoc="...">` holding the child's document. A missing entry, a root that is not `html`, the depth limit or a reused frame gives an unreadable frame. Cross-origin frames come from the host; sandbox and `srcdoc` rules are the serializer's. `frame` and `frameset` stay dropped.
 - [B10](B10-page-walker-and-bundle.md): `CaptureFrame` is typed in core ([B8](../done/B8-record-and-report-types.md): `captureFrame(request, signal) => AsyncIterable<CaptureItem>`) and "only typed here". Node ids count per frame; frame ids count per capture, and the top frame is 0.
 - Plan section 5.1: the host supplies a hook that captures a child frame. D25 and D31: frame depth 8 on every route, and the scan accepts what the packer writes.
-- [E10](../../research/capture-engine/clean-getters.md): frames the hook does not cover (`srcdoc`, `document.write`, popups) were not tested. The parent's saved getters can read a child's nodes, since the child's own prototypes may be tampered by the child's scripts.
+- [E10](../../research/capture-engine/clean-getters.md): frames the hook does not cover (`srcdoc`, `document.write`, popups) were not tested. The parent's saved getters can read a child's nodes, although the child's own prototypes may be tampered with by the child's scripts.
 - `fixtures/frames`: the top page and a third frame on origin A, a middle frame on origin B. `fixture.json`: the `page` route gets the top text and `frame-unreadable`; the Chrome route gets all three texts.
 - [B5d](../done/B5d-frame-text.md): the harness reads the text of frames in other processes.
 
@@ -39,7 +39,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 | `packages/browser/src/snapshot.ts`, `hooks.ts` | `SnapshotHooks.captureFrame`; call it for each pending request and stream its items |
 | `packages/core/src/hooks.ts` | the `CaptureFrame` request gains `firstFreeFrame` |
 | `packages/core/src/pack.ts` | none expected; confirm that a hook's frame items arrive after the parent's `nodes` and are read by frame id |
-| `packages/harness/fixtures/frames-same-origin/` | (new) nested same-origin frames, one `srcdoc`, one sandboxed, one not loaded |
+| `packages/harness/fixtures/frames-same-origin/` | (new) nested same-origin frames and one `srcdoc` frame, all readable; the sandboxed and not-loaded cases are unit tests on records, since the live page shows text that the file cannot |
 | `packages/harness/test/snapshot-frames.test.ts` | (new) |
 | `docs/agents/layout.md`, `packages/browser/README.md` | document |
 
@@ -55,7 +55,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 ## Steps
 
 - [ ] Write `walkFrame` with the saved getters, check that the parent's saved getters read a child document in all three engines.
-- [ ] Add the hook parameter and the merge in `snapshot`.
+- [ ] Add the `captureFrame` member to `SnapshotHooks` (and the `hooks` parameter itself if B12b and B13 have not).
 - [ ] Fixture `frames-same-origin`; end-to-end test; the `frames` fixture's `page` route test.
 - [ ] A fake hook test: hand-written records for the middle frame make the saved file hold all three texts.
 - [ ] Update docs.
@@ -101,7 +101,7 @@ Plan sections 5.1 and 9.2; `docs/agents/layout.md`; `packages/browser/README.md`
 
 - **A cooperating cross-origin frame** could post its records to the parent. Not built; the plan gives cross-origin frames to the host.
 - **Frames the early hook never covered** (`srcdoc`, `document.write`) run in realms the page may have tampered; the parent's getters read them, but a Proxy trick between realms was only tried in E10's one case.
-- **Frame `url`** may hold credentials or tokens; cleaning is [B17](B17-source-address-cleaning.md).
+- **Frame `url`** may hold credentials or tokens. The host needs the real address, so only what reaches the file or the report is cleaned ([B17](B17-source-address-cleaning.md)).
 - **Not decided:** whether a not-loaded frame should wait; waiting is the Chrome step's (timeouts are unsupported in a page).
 
 ## Definition of done

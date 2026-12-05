@@ -16,7 +16,7 @@
 
 ## Goal
 
-Answer one question: which source gives the most faithful CSS text for a page, as the walker will see it? The candidates are the text of each style sheet as served, the text of the CSSOM rules (`cssRules`, `cssText`), and the CSSOM text plus computed styles where the CSSOM cannot say. Also record what a route must add to the winner.
+Answer one question: which source gives the most faithful CSS text for a page, as the walker will see it? The candidates are the text of each style sheet as served, the text of the CSSOM rules (`cssRules`, `cssText`), and the research README's proposal: keep the served text while it still matches the live rules, and serialize the CSSOM otherwise (computed styles are a fourth candidate where the CSSOM cannot say). Also record what a route must add to the winner.
 
 ## Context
 
@@ -43,9 +43,9 @@ Answer one question: which source gives the most faithful CSS text for a page, a
 ## Steps
 
 - [ ] Build a corpus of at least 40 small pages: inline and linked sheets, `@import` chains with media, `@layer`, `@supports`, `@container`, nested rules, `:is()` and `:where()`, vendor prefixes the engine rewrites, `url()` with relative, absolute and `data:` forms, `image-set()`, custom properties holding `url()`, constructed and adopted sheets, rules added with `insertRule`, a cross-origin sheet with and without CORS, and a sheet inside a shadow root and a frame.
-- [ ] For each candidate, read the CSS in Chrome 158, Firefox 159 and WebKit 27.2. Score each against the harness's declaration reading (B5e) and against pixels.
+- [ ] For each candidate, read the CSS in Chrome 158, Firefox 159 and WebKit 27.2. Score each against the harness's declaration reading (B5e). For pixels, the spike writes a plain HTML file per candidate (the text in one `style` element, resources left as written) and opens it with the harness.
 - [ ] Record, for each candidate, what is lost: cross-origin sheets without CORS, rules the engine drops at parse time, `url()` resolution (does `cssText` return absolute addresses?), and size.
-- [ ] Compare each candidate's declarations with the harness's own reading (`CSS.getStyleSheetText` and `collectDeclarations` in `packages/harness/src/css.ts`) and say whether the styles score can reach 1 with the CSSOM text; `cssText` re-serializes values such as `rgb(31 78 160)`.
+- [ ] Compare each candidate's declarations with the harness's own reading (`CSS.getStyleSheetText` in `resource-reads.ts` and `collectDeclarations` in `css.ts`, both in `packages/harness/src`). That reader is Chrome-only, so Firefox and WebKit runs score pixels only and say whether the styles score can reach 1 with the CSSOM text; `cssText` re-serializes values such as `rgb(31 78 160)`.
 - [ ] Test the cost on a 1 MiB sheet and on 2,000 rules, in time and memory, in the saved-getters style of E10 (no `for...of`, no spread).
 - [ ] State the recommendation and what [B11d](B11d-walker-reads-stylesheets.md) must change.
 

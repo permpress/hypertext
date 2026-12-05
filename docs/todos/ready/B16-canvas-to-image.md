@@ -1,6 +1,6 @@
 # B16: Keep what a canvas shows
 
-> Depends on research: [E12](E12-canvas-and-video-frames-in-a-page.md) says which canvases a page can read and how to detect a blank one. The design below follows the proposal it is likely to support and says where a different result changes it.
+> Depends on research: [E12](E12-canvas-and-video-frames-in-a-page.md) says which canvases a page can read and how to detect a blank one. The design below is our proposal, and the first step revises it against E12's result.
 
 | Field | Value |
 |---|---|
@@ -22,7 +22,7 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 
 - Plan section 5.1: the host supplies a hook that turns an element into an image; "images taken after [the copy] are flagged and checked for change". [B10](B10-page-walker-and-bundle.md) types `ElementToImage` (async).
 - [B7](../done/B7-state-and-cost-measures.md): the state measure hashes the pixels in a canvas's box; "a saver that replaces a canvas with an `img` of the same pixels loses the line". The `state` fixture's hand-written file keeps the `canvas` and draws its content as a background of data.
-- [B8](../done/B8-record-and-report-types.md): `ElementState` `{ type: 'canvas'; image: ResourceHandle }`. [B9a](../done/B9a-serializer-documents.md): state records are not written, and the flag in [B15c](B15c-walk-form-state.md) keeps `state-dropped` for a canvas record until this todo.
+- [B8](../done/B8-record-and-report-types.md): `ElementState` `{ type: 'canvas'; image: ResourceHandle }`. [B9a](../done/B9a-serializer-documents.md): state records are not written, and [B15b](B15b-write-form-state.md) keeps `state-dropped` for a canvas record until this todo.
 - [B11e](B11e-inline-style-attributes.md): the `{ css }` attribute form this todo uses for a generated style. [B12b](B12b-page-fetch-and-images.md): resources and the packer's type and hash ([B12a](B12a-media-type-and-hash-in-packer.md)).
 - [E12](E12-canvas-and-video-frames-in-a-page.md): what a page can read.
 - `fixtures/state`: a 2D canvas drawn by script, a shadow checkbox ([B13](B13-shadow-trees.md)), forms ([B15c](B15c-walk-form-state.md)).
@@ -62,18 +62,18 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 - [ ] Write `walk-canvas.ts` and the `images` path through `snapshot`.
 - [ ] Write the serializer rule; test the merge with an existing `style`.
 - [ ] Build `canvas-kinds`; run the `state` fixture end to end.
-- [ ] Stop noting `state-dropped` for canvas records, and set `LOSS_DROPS_CONTENT['state-dropped']` to `false` in `losses.ts`. This is the flip the owner asked for (2026-12-05): state is now written, so the code names only state withheld on purpose (secrets, `formText` false, modal dialogs). Update the comment on the table entry and the D27 notes in the plan. If the in-flight change has not set the entry to `true` yet, set `false` here and say so.
+- [ ] Stop noting `state-dropped` for canvas records, and set `LOSS_DROPS_CONTENT['state-dropped']` to `false` in `losses.ts`. This is the flip the owner asked for (2026-12-05): state is now written, so the code names only state withheld on purpose (secrets, `formText` false, modal dialogs). Update the comment on the table entry and the D27 notes in the plan. If the in-flight change has not landed, the entry already reads `false`; then only the comment and the notes change.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
-| `state` fixture, `formText: true` | Whole fixture scores 1: canvas pixels equal, checked boxes, dialog, typed text, shadow checkbox; `complete` |
+| `state` fixture, `formText: true` | Whole fixture scores 1: canvas pixels equal, checked boxes, dialog, typed text, shadow checkbox; `complete` apart from the policy loss for its `script` |
 | Tainted 2D canvas | `resource-unreadable`; `partial`; the `canvas` element is kept blank |
 | WebGL canvas read in a later task | As E12 records for each engine |
 | Canvas 0 by 0 | No record; no loss |
 | Canvas with its own `style="background:red"` | Both declarations written; ours last; the red shows under transparent pixels |
-| Canvas at 4096 by 4096 over the limit | `oversized`; `resource-unreadable` |
+| A canvas whose PNG passes `resourceBytes` | `oversized`; `resource-unreadable` |
 | Canvas inside a shadow root | Read the same way (a canvas in a frame is not scored: the state reader reads canvases of the main document only) |
 | `toDataURL` replaced by the page | The saved one is used (E10) |
 | The same canvas drawn on twice by an animation loop | The record holds one instant (the copy) |

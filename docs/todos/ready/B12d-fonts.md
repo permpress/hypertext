@@ -54,7 +54,7 @@ Make the `fonts` option real and keep text in its web font offline. With `fonts:
 - **`local`.** Remove each `url()` and its `format()`; keep `local()`. A rule with no source left is removed. Each rule changed or removed notes `font-omitted` with detail `local`.
 - **`omit`.** Remove every `@font-face` rule, noting `font-omitted` with detail `omit`. Text falls back to the families that the page named next.
 - **Hoist.** For a record whose scope is a shadow root, the serializer lifts each top-level `@font-face` block out of its text. It appends the blocks to the first document-scope sheet of the same frame, or to a new `style` at the start of `head` when there is none. A clash (one family and descriptors, different `src`) keeps both in document order, so the first declared wins. No loss is noted, because nothing is lost; it is a risk below.
-- **Informational.** `font-omitted` follows the option, so the file stays `complete` (D27). A font the page used but the route could not fetch is `resource-unreadable` (content).
+- **Informational.** `font-omitted` follows the option, so the file stays `complete` (D27). If the in-flight core change names an option-driven code, use it instead. A font the page used but the route could not fetch is `resource-unreadable` (content).
 
 ## Steps
 

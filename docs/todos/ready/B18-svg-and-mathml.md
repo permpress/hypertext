@@ -1,6 +1,6 @@
 # B18: Keep inline SVG, MathML and SVG images (placeholder)
 
-> **On hold: needs owner decision.** Nobody has decided whether the engine keeps SVG and MathML, in what form, or never. Until the owner answers the questions below, this todo has no steps, and this banner overrides `Depends on` (see the [todos README](../README.md)). When the owner decides, replace "Scope" to "Risks" with real content and remove the banner.
+> **On hold: needs owner decision.** Nobody has decided whether the engine keeps SVG and MathML, in what form, or never. Until the owner answers the questions below, this todo has no steps, and this banner overrides `Depends on` (see the [todos README](../README.md)). When the owner decides, fill the sections that say "None until decided" and remove the banner.
 
 | Field | Value |
 |---|---|
@@ -22,7 +22,7 @@ Decide, then build, how the engine treats SVG and MathML. Today every element ou
 
 - [B9a](../done/B9a-serializer-documents.md): "SVG and MathML: dropped with `foreign-content-dropped`; no plan row owns them." D27: that code drops content, so a page with one inline SVG is `partial`.
 - D28 and [B9d](../done/B9d-browser-verifier.md): the scan bans foreign elements because they load through `href` or a CSS `url()`; SVG animation elements (`set`, `animate`) are banned by name.
-- [E2](../../research/capture-engine/hostile-round-trip.md): namespace confusion made requests and ran code (`mglyph`, SVG `style` split by a tag inside `select`, SVG `mask` and `cursor` with remote `url()`); the first serializer allowed SVG and MathML by list under a parent where the parser can create them, and the final rules reject the HTML-namespace lookalikes.
+- [E2](../../research/capture-engine/hostile-round-trip.md): namespace confusion made requests and ran code (`mglyph`, SVG `style` split by a tag inside `select`, SVG `mask` and `cursor` with remote `url()`). The first serializer allowed SVG and MathML by list under a parent where the parser can create them. The final rules reject the HTML-namespace lookalikes.
 - [E7](../../research/capture-engine/browserless-verification.md): the narrow browserless form drops SVG.
 - [E4](../../research/capture-engine/large-page-memory.md), item 9: verify anything that can hold markup or script before it becomes base64, such as SVG. [E8](../../research/capture-engine/skeleton-verification.md): SVG bytes under an image type were inert in the engines tried, which proves nothing for a labelled `image/svg+xml`.
 - [B9e](../done/B9e-hostile-cases.md): the E2 cases `svg-foreign-img`, `svg-integration`, `svg-style-in-html` and `math-form-mglyph` were not ported.
@@ -31,7 +31,7 @@ Decide, then build, how the engine treats SVG and MathML. Today every element ou
 
 **In scope (when decided):** one of the options below.
 
-**Out of scope:** nothing else in row 11 waits on this.
+**Out of scope:** CSS, resources, shadow trees, forms and frames, which no other todo of row 11 hands to this one.
 
 ## Options for the owner (our recommendation marked)
 
@@ -39,6 +39,10 @@ Decide, then build, how the engine treats SVG and MathML. Today every element ou
 2. **Allowlisted inline SVG and MathML** (E2's list, with the namespace rules), with `href`, `style`, animation, `foreignObject` and `use` to other documents removed, and an SVG-aware check in the verifier. Keeps icons and formulas; needs new hostile cases and a larger scan.
 3. **SVG as an image only:** accept `image/svg+xml` on `img src` and CSS images after a sanitizing pass in core, and leave inline SVG dropped.
 4. **A staged path (recommended, our opinion):** option 3 first for files, then option 2 for inline SVG, MathML last. Reason: most icon use is `img` or CSS background, and a sanitized file is easier to check than inline markup. Not tested.
+
+## Target files, Steps, Edge cases, Acceptance criteria, Tests, Verification, Docs to update
+
+None until decided.
 
 ## Questions
 

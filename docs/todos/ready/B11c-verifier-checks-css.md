@@ -36,17 +36,18 @@ Today `matchTrees` ([B9d](../done/B9d-browser-verifier.md)) treats every `style`
 | `packages/core/src/match.ts` | call `cssViolation` for style text; stop flagging every `style` attribute |
 | `packages/core/src/css-check.ts` | (new) `cssViolation(text): string \| undefined`, hand-written, no import of `css.ts` |
 | `packages/core/test/css-check.test.ts`, `match.test.ts` | (new, extended) |
-| `packages/harness/test/verify-browser.test.ts`, `hostile-cases-style.ts` | one case with real Chrome parse of an accepted style text; the style rows change as the steps say |
+| `packages/harness/test/verify-browser.test.ts`, `hostile-cases-style.ts` | one case with real Chrome parse of an accepted style text; new cases beside the style rows |
 
 ## The allowlist (proposal)
 
-Style text passes only if, after decoding escapes and reading by token: it holds no `@import`, `@namespace`, `@charset` or literal `<` (an escape such as `\3c ` is fine); every `url(` is `url("data:<allowed media type>;base64,<token, base64 or nothing>")` with a double quote; no string is an address; no `image-set`, `-webkit-image-set`, `src()`, `cross-fade()`, `expression()`, `behavior` or `-moz-binding` appears; no `var()`, `attr()` or `if()` stands inside `url()` or an image function. Anything the check cannot tokenize is a violation. The allowed media types are a list in `css-check.ts` itself (PNG, JPEG, GIF, WebP, AVIF, WOFF2, WOFF, TTF, OTF), so the check shares no data with the serializer; a B11b test asserts that every type the serializer can write is on it.
+Style text passes only if, after decoding escapes and reading by token: it holds no `@import`, `@namespace`, `@charset` or literal `<` (an escape such as `\3c ` is fine); every `url(` is `url("data:<allowed media type>;base64,<token or base64>")` with a double quote; no string is an address; no `image-set`, `-webkit-image-set`, `src()`, `cross-fade()`, `expression()`, `behavior` or `-moz-binding` appears; no `var()`, `attr()` or `if()` stands inside `url()` or an image function. Anything the check cannot tokenize is a violation. The allowed media types are a list in `css-check.ts` itself (PNG, JPEG, GIF, WebP, AVIF, WOFF2, WOFF, TTF, OTF), so the check shares no data with the serializer; a B11b test asserts that every type the serializer can write is on it.
 
 ## Steps
 
 - [ ] Write `css-check.ts` on its own tokenizer, so a bug in B11a cannot hide here.
 - [ ] Change `match.ts`: a `style` element or attribute is a violation only if `cssViolation` says so; name the violation (`css-violation` plus the path).
-- [ ] Update the hostile cases that name `style` as a violation ([B9e](../done/B9e-hostile-cases.md): keep the cases, change the expected layer if the case is now accepted when clean).
+- [ ] Leave the B9e style rows alone: the serializer still writes no CSS here, and [B11b](B11b-serializer-writes-stylesheets.md) and [B11e](B11e-inline-style-attributes.md) change them. Add the new cases next to them.
+- [ ] Test that the neutral value of B11a (`url("data:image/png;base64,iVBORw0KGgo=")`) is accepted.
 - [ ] Add E8's 14 CSS cases and 200 seeded mutations of an accepted sheet as hand-built trees.
 - [ ] Run each accepted tree through Chrome in `verify-browser.test.ts` and prove no request goes out (sealed, sinkholed session).
 

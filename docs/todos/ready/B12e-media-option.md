@@ -25,7 +25,7 @@ Make `media: 'poster' | 'embed'` real. By default (`poster`) a `video` keeps its
 
 ## Scope
 
-**In scope:** `poster` handling (the attribute becomes a handle through B12b's flow); `embed` for `video`, `audio` and their `source` children via `currentSrc`; the loss code `media-omitted`; attribute rules for `autoplay` and `preload`; fixtures with tiny files; a media score in the harness.
+**In scope:** `poster` handling (the attribute becomes a handle through B12b's flow); `embed` for `video`, `audio` and their `source` children via `currentSrc`; the loss code `media-omitted`, which the walker notes in its own loss list when it leaves bytes out; attribute rules for `autoplay` and `preload`; fixtures with tiny files; a media score in the harness.
 
 **Out of scope:** the video's current frame as a poster (depends on [E12](E12-canvas-and-video-frames-in-a-page.md), not built); `track` captions (the `track src` stays `reference-dropped`; no todo owns it, listed in the report); streaming sources (MSE `blob:`, HLS, DASH); `object` and `embed` elements (dropped by policy).
 
@@ -33,11 +33,11 @@ Make `media: 'poster' | 'embed'` real. By default (`poster`) a `video` keeps its
 
 | File | Change |
 |---|---|
-| `packages/core/src/sniff.ts`, `rules.ts` | signatures for `ftyp` (mp4), `OggS`, `RIFF....WAVE`, EBML (webm), `ID3` and MPEG frame sync (mp3) |
+| `packages/harness/src/assets.ts` | tiny valid MP4, WebM, WAV and MP3 files built in code (the repository holds no third-party asset) |
 | `packages/core/src/report.ts`, `losses.ts` | `'media-omitted'`, classified `false` (option, D27) |
 | `packages/browser/src/getters.ts` | save `HTMLMediaElement` `currentSrc` and `HTMLVideoElement` `poster` |
 | `packages/browser/src/walk.ts` | media elements: `poster` handle; with `embed`, `src` handle from `currentSrc`, `source` children removed; without, `src` and `source` children omitted |
-| `packages/core/src/serialize.ts` | drop `autoplay` and `preload` (proposal); note `media-omitted` where bytes were left out by option |
+| `packages/core/src/serialize.ts` | drop `autoplay` and `preload` (proposal) |
 | `packages/harness/src/resources.ts`, `compare.ts`, `thresholds.ts` | read media bytes by hash of each `video` or `audio` that has a `src`, and score them like images by box area (proposal) |
 | `packages/harness/fixtures/media/` | (new) page with a `video` with `poster`, one without, an `audio`; tiny files built in `assets.ts` |
 | `packages/harness/test/snapshot-media.test.ts`, `resources.test.ts` | (new, extended) |
@@ -62,8 +62,8 @@ Make `media: 'poster' | 'embed'` real. By default (`poster`) a `video` keeps its
 | Input | Expected |
 |---|---|
 | `video poster="p.png"`, default | Poster embedded; no video bytes; `media-omitted`; file `complete` |
-| Same with `media: 'embed'`, a 100 KB MP4 | Poster and video embedded; plays offline (loaded metadata in the offline check) |
-| Video of 30 MiB with defaults | `oversized`; `resource-unreadable`; `partial` |
+| Same with `media: 'embed'`, a 100 KB MP4 | Poster and video embedded; the new media check finds the same bytes |
+| Video of 30 MiB with `media: 'embed'` and default limits | `oversized`; `resource-unreadable`; `partial` |
 | `video` with no poster and `poster` mode | Element kept; `media-omitted` detail `no poster` |
 | `audio controls`, `embed` | Embedded; controls kept |
 | `source` children with two types | The chosen one becomes `src`; others dropped silently |
@@ -97,6 +97,8 @@ Plan sections 5.3 and 7.2; `docs/agents/commands.md` if the harness gains a comm
 - **Dropping `autoplay`** is our rule, not the plan's.
 - **Default 25 MiB** makes `embed` fail on most video. Owner: keep it, or raise it when `media` is `embed`.
 - **Captions are lost** and no todo owns them.
+- **Range requests.** A page's video loads in ranges, so a full fetch may differ from what played, and hashing it for the media score may be impossible for some servers. Unmeasured.
+- **Policy codes.** If the in-flight core change names an option-driven code, use it instead of `media-omitted`.
 
 ## Definition of done
 

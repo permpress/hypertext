@@ -22,7 +22,7 @@ Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hi
 - [B10](B10-page-walker-and-bundle.md) (proposal): the walker never records the `value` attribute of an `input` or the text of a `textarea`, and "does not yet know password, hidden, payment and one-time-code fields". The serializer today keeps a `value` attribute it is given and writes `textarea` children.
 - Harness [B4c](../done/B4c-browser-scripts-secrets.md) plants secrets in files and checks they are gone. `packages/harness/src/state.ts` `namesSecret` already reads `cc-*` and `one-time-code` tokens of `autocomplete` (case-insensitive, space separated, as in `section-pay billing cc-number`).
 - [B7](../done/B7-state-and-cost-measures.md): the state measure leaves out password, hidden and file values.
-- Pending owner answer (2026-12-05): `state-dropped` counts as content, so the file is `partial`, until state is written. This todo notes `state-dropped` for each removal and leaves its classification alone, so a page with a password or a prefilled field is `partial` until B16 flips the code. That is the owner's rule, not a defect.
+- Pending owner answer (2026-12-05, a core change is in flight): `state-dropped` counts as content, so the file is `partial`, until state is written. Today `losses.ts` still lists it as informational. This todo notes `state-dropped` for each removal and leaves its classification alone. After the in-flight change, a page with a password or a prefilled field is `partial` until [B16](B16-canvas-to-image.md) flips the code.
 
 ## Scope
 
@@ -38,7 +38,7 @@ Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hi
 | `packages/core/src/serialize.ts`, `pack.ts` | apply the rules to `input`, `textarea` and `meta`; `SerializeContext` gains `formText: boolean`, which `pack` passes from the options |
 | `packages/core/src/index.ts` | export `isSecretField` and `isTypedText`, which [B15c](B15c-walk-form-state.md) uses in the walker (core is the one home of the lists) |
 | `packages/core/test/serialize-secrets.test.ts` | (new) |
-| `packages/harness/files/faulty/planted.json`, `packages/harness/test/hostile-cases*.ts` | planted secrets in markup, expected absent |
+| `packages/harness/test/hostile-cases.ts`, `hostile-run.ts` | planted secrets in markup, expected absent from every released file |
 | `docs/agents/layout.md`, `packages/core/README.md` | say what is removed |
 
 ## What it does (proposals; the lists need an owner check)

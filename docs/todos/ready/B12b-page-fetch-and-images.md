@@ -37,7 +37,9 @@ Make the `image` fixture work through the bundle. `walk` turns each `img` with a
 | `packages/browser/src/fetch-in-page.ts` | (new) `createPageFetcher({ resourceBytes }): FetchResource`; reads the whole body up to the limit before it yields the header, so a failure becomes a `failed` header |
 | `packages/browser/src/walk.ts`, `getters.ts` | `img` and `input` image attributes; save `currentSrc`, `complete`, `naturalWidth` getters |
 | `packages/browser/src/snapshot.ts`, `hooks.ts`, `inject.ts` | `snapshot(document, options, hooks?)`; for each request the walker lists, call the hook and stream its items to `pack` |
-| `packages/core/src/rules.ts` | add the slot `input src` (image types) to `RESOURCE_SLOTS`, or drop `input type=image` from this todo |
+| `packages/core/src/rules.ts` | add the slot `input src` (image types) to `RESOURCE_SLOTS` |
+| `packages/browser/src/install.ts`, `getters.ts` | save `fetch` and `Response` reads in the early script; check them under late injection |
+| `packages/harness/src/server.ts`, `manifest.ts`, fixtures | a cookie-gated image route; `fixture.json` gains an optional `options` object that tests read (first user here, later `fonts` and `media`) |
 | `packages/core/src/pack.ts` | none expected; confirm the items stream accepts walker and hook items interleaved |
 | `packages/harness/fixtures/image/saved.html` | already exists; the end-to-end file must score the same |
 | `packages/harness/test/snapshot-image.test.ts` | (new) |
@@ -58,7 +60,7 @@ Make the `image` fixture work through the bundle. `walk` turns each `img` with a
 - [ ] Save the extra getters in `getters.ts` under E10's call rules.
 - [ ] Extend `walk.ts` to emit `{ resource }` attributes and the request list in the same synchronous copy; keep headers and bytes out of it.
 - [ ] Write `fetch-in-page.ts` and test it against a local server (Node `fetch` with fixtures, harness server for the browser case).
-- [ ] Add the `hooks` parameter to `snapshot`, with the default.
+- [ ] Add the `hooks` parameter to `snapshot`, with the default. Whichever of this todo, [B13](B13-shadow-trees.md) and [B14](B14-frames.md) lands first adds the parameter; the others add their own member to `SnapshotHooks`.
 - [ ] Write the end-to-end test; make the `image` fixture pass; add a second page for broken, oversized and repeated images.
 
 ## Edge cases (must be covered)

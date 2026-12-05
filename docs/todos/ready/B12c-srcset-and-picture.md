@@ -20,7 +20,7 @@ Plan section 5.7 removes every `srcset` and `imagesrcset` that is not embedded, 
 
 - [B9a](../done/B9a-serializer-documents.md): `srcset` and `imagesrcset` are in the dropped lists (`sizes` is not, and is written today); `srcset` and `ping` are violations whatever they hold in B9d's scan (D28), so no file may carry a `srcset`. The serializer's slots are `img src`, `video poster` and the media sources.
 - [E1](../../research/capture-engine/offline-output.md): remote `img srcset` and `picture source srcset` made a request in Firefox even under the file's policy, in a shadow template as well.
-- [B12b](B12b-page-fetch-and-images.md): `img src` handles and `fetchInPage`.
+- [B12b](B12b-page-fetch-and-images.md): `img src` handles and `createPageFetcher`.
 - `fixtures/image` has no `srcset`; this todo adds a fixture.
 
 ## Scope
@@ -35,12 +35,12 @@ Plan section 5.7 removes every `srcset` and `imagesrcset` that is not embedded, 
 |---|---|
 | `packages/browser/src/walk.ts` | for an `img` with `srcset` or inside `picture`: `src` handle from `currentSrc`; omit `srcset`, `sizes`; omit `picture > source` elements |
 | `packages/core/src/serialize.ts` | `picture` and `source` rules: a `source` whose parent is `picture` is dropped without loss when the walker already chose; otherwise `source` stays a media element child |
-| `packages/harness/fixtures/srcset/` | (new) `page.html`, `fixture.json`, `saved.html`, two PNG sizes |
+| `packages/harness/fixtures/srcset/`, `packages/harness/src/assets.ts` | (new) `page.html`, `fixture.json`, `saved.html`; the two PNG sizes are built in `assets.ts` (the repository holds no third-party asset) |
 | `packages/harness/test/snapshot-srcset.test.ts` | (new) |
 
 ## Steps
 
-- [ ] Apply the rule: the walker omits `srcset` and `sizes` (it chose the image, which is a read, not a judgment), and the serializer keeps its rule that any `srcset` is dropped with `reference-dropped` as a safety net, so a route that forgets cannot leak one. Add a serializer rule that drops `sizes` quietly when no `srcset` stands beside it.
+- [ ] Make the walker omit `srcset` and `sizes`, since it chose the image and that is a read, not a judgment. The serializer keeps dropping any `srcset` with `reference-dropped`, so a route that forgets cannot leak one. Add a serializer rule that drops `sizes` quietly when no `srcset` stands beside it.
 - [ ] Write the fixture with a `picture` (`media` and `type` sources) and an `img` with `srcset="a.png 400w, b.png 800w" sizes="800px"`, so the viewport and not the pixel ratio decides: at a ratio of 1 the browser picks `b.png`.
 - [ ] Make the walker and serializer change; end-to-end test.
 

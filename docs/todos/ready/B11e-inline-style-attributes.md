@@ -36,9 +36,9 @@ Stop dropping the `style` attribute. An element's inline declarations pass throu
 | `packages/core/src/records.ts`, `items.ts`, `limits.ts` | `AttributeValue` gains `{ css }`; copy and bounds check |
 | `packages/core/src/serialize.ts` | `keptAttributeValue` handles `style`: string values go through `rewriteCss`, `{ css }` values write tokens; `style-dropped` only for what the rewriter removes |
 | `packages/core/src/skeleton.ts` | none expected; confirm `checkTokens` accepts the escaped-quote end in attribute text |
-| `packages/core/src/match.ts` | the attribute check of B11c applies to the written value (extend if B11c did not cover attributes) |
+| `packages/core/src/pack.ts`, `items.ts` | `capturedStrings` and the item copy handle `{ css }` values |
 | `packages/core/test/serialize-style-attribute.test.ts` | (new) |
-| `packages/harness/test/hostile-cases-style.ts` | the attribute cases become neutralized |
+| `packages/harness/test/hostile-cases-style.ts` | the attribute row (`css-remote-in-a-style-attribute`) becomes neutralized |
 | `packages/harness/test/style-browser.test.ts` | one page with inline background and font-size, scored |
 
 ## Steps
@@ -63,11 +63,11 @@ Stop dropping the `style` attribute. An element's inline declarations pass throu
 
 ## Acceptance criteria
 
-The `state` fixture's hand-written `saved.html` idea (a background in `style`) packs from records and passes the offline check. Inline styles in a page show the same declarations as live, per the styles measure. A token in an attribute is replaced once and only there.
+The `state` fixture's hand-written `saved.html` idea (a background in `style`) packs from records and passes the offline check. Inline styles in a page show the same boxes and pixels as live. The styles measure reads only style sheets, so it cannot score attributes. A token in an attribute is replaced once and only there.
 
 ## Tests
 
-E8 left tokens inside `style` attributes untried, so this todo adds that attack set: E8's 14 CSS cases rewritten as attributes (token moved to `url("TOKEN")`, single quotes, unquoted, after `&#`, after a CSS escape) and 100 seeded mutations, all through `pack` and the real verifier. Core cases for each row (at least 15, Node and Bun) come in addition. Harness: Chrome end-to-end with the styles measure, boxes and pixels on a page with three styled elements. Planted fault: a token moved from the `style` attribute to `class` fails the token check.
+E8 left tokens inside `style` attributes untried. This todo adds that attack set: E8's 14 CSS cases rewritten as attributes (token moved to `url("TOKEN")`, single quotes, unquoted, after `&#`, after a CSS escape) and 100 seeded mutations, all through `pack` and the real verifier. Core cases for each row (at least 15, Node and Bun) come in addition. Harness: Chrome end-to-end with boxes and pixels on a page with three styled elements. Planted fault: skip the HTML escaping of the attribute value and show the quote-breakout row fail.
 
 ## Verification
 

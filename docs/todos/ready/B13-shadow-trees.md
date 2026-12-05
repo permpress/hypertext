@@ -38,7 +38,7 @@ Stop dropping shadow trees. The walker emits a `shadow` operation and the root's
 | `packages/browser/src/walk.ts`, `getters.ts` | read `shadowRoot` through the saved getter; emit `shadow` ops; recurse into the root's children |
 | `packages/browser/src/closed-roots.ts` | (new) the tracker: wraps `Element.prototype.attachShadow` in the page world, stores closed roots in a `WeakMap`, returns the original's result |
 | `packages/browser/src/install.ts`, `install-entry.ts` | in mode `new-document`, install the tracker before page scripts and expose the lookup on the frozen hook object |
-| `packages/browser/src/hooks.ts`, `snapshot.ts` | `closedShadowRoot` comes from the hook object, or from `SnapshotHooks` when the host gives one |
+| `packages/browser/src/hooks.ts`, `snapshot.ts` | `closedShadowRoot` comes from the hook object, or from `SnapshotHooks` when the host gives one; add the `hooks` parameter if [B12b](B12b-page-fetch-and-images.md) has not |
 | `packages/harness/fixtures/shadow-plain/`, `shadow-closed/` | (new) pages, `saved.html`, `fixture.json` |
 | `packages/harness/test/snapshot-shadow.test.ts` | (new) |
 | `docs/agents/layout.md`, `packages/browser/README.md` | document the tracker and what it changes in the page |

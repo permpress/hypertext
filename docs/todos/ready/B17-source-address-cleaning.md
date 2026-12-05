@@ -21,7 +21,7 @@ Meet the one 5.6 rule that no todo owns: "credentials and known token parameters
 - Plan section 5.6, "Addresses". Section 5.4: `Report.url`, `finalUrl` and `resources[].url`.
 - [B9a](../done/B9a-serializer-documents.md): `isKeptLinkAddress` keeps fragments and `http`, `https`, `mailto`, `tel` links; `linkAddress` rewrites fragments inside frames. [B9c](../done/B9c-spooling-packer.md): `PackOptions.url` goes into the report unchanged. The file itself records no source address today.
 - [B10](B10-page-walker-and-bundle.md): the walker resolves `href` on `a` and `area` through the saved getter, so records hold absolute addresses that can carry credentials and tokens.
-- [B14](B14-frames.md): a frame record's `url` is needed unclean by the host; only what reaches the report or the file is cleaned.
+- A frame record's `url` and each resource request are needed unclean by the host to fetch; only what reaches the report or the file is cleaned.
 - D27: a loss that follows policy is informational.
 
 ## Scope
@@ -39,7 +39,7 @@ Meet the one 5.6 rule that no todo owns: "credentials and known token parameters
 | `packages/core/src/serialize.ts` | clean each kept `href` and count the removals |
 | `packages/core/src/pack.ts`, `report.ts`, `losses.ts` | clean `url`, `finalUrl` and each resource `url` in the report; add `'address-cleaned'` to `LOSS_CODES`, classified `false` |
 | `packages/core/test/address.test.ts` | (new) |
-| `packages/harness/test/hostile-cases*.ts`, `files/faulty/planted.json` | planted credentials and tokens in links and report fields |
+| `packages/harness/test/hostile-cases.ts`, `hostile-run.ts` | planted credentials and tokens in links and report fields, expected absent from the file and the report |
 | `docs/agents/layout.md`, `packages/core/README.md` | document |
 
 ## What it does (proposals; the list needs the owner)
