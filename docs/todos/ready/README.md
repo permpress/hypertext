@@ -6,7 +6,6 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 |---|---|
 | [H1](H1-real-page-runner.md) | On hold: the real-page runner |
 | [H2](H2-scheduled-real-page-runs.md) | On hold: nightly and weekly real-page runs |
-| [B9f](B9f-hostile-generated-trees.md) | Seeded random trees |
 | [B10](B10-page-walker-and-bundle.md) | Page walker, early getters hook (D22) and injected bundle |
 | [E11](E11-css-source-in-a-page.md) | Research: where the walker reads CSS from |
 | [E12](E12-canvas-and-video-frames-in-a-page.md) | Research: what a page can read from a canvas or video frame |

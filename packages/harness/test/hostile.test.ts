@@ -25,6 +25,7 @@ import {
   RESOURCES,
 } from './hostile-cases-resources.ts'
 import { OTHERS, STYLES } from './hostile-cases-style.ts'
+import { assertInert, withoutPolicy } from './hostile-referee.ts'
 import { type Outcome, readTree, runPack, type Skeleton, skeletonOf } from './hostile-run.ts'
 import {
   E4_SKELETONS,
@@ -86,24 +87,6 @@ before(async () => {
 after(() => session?.close(), BROWSER_TEST)
 
 const textOf = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes)
-
-/**
- * A browser strips nothing from a file but its own policy, which E2 removed with the same care:
- * the tag is also written escaped inside each `srcdoc`.
- */
-const POLICY_TAG =
-  /(?:<|&(?:amp;)*lt;)meta http-equiv=(?:"|&(?:amp;)*quot;)content-security-policy(?:"|&(?:amp;)*quot;) content=(?:"|&(?:amp;)*quot;)[^"&]*(?:"|&(?:amp;)*quot;)(?:>|&(?:amp;)*gt;)/g
-
-/** The `sandbox=""` of a frame, as the page writes it and as each level of `srcdoc` escapes it. */
-const EMPTY_SANDBOX = /sandbox=(?:"|&(?:amp;)*quot;)(?:"|&(?:amp;)*quot;)/g
-
-/** The policy removed, so that nothing but the packer's output keeps a file inert. */
-function withoutPolicy(html: string, name: string): string {
-  const stripped = html.replace(POLICY_TAG, '')
-  assert.notEqual(stripped, html, `${name}: no policy tag was found to remove`)
-  assert.ok(!stripped.includes('content-security-policy'), `${name}: a policy tag is left`)
-  return stripped
-}
 
 async function inBatches<T>(items: T[], work: (item: T) => Promise<void>): Promise<void> {
   for (let start = 0; start < items.length; start += FILE_LOADS_AT_ONCE) {
@@ -193,17 +176,7 @@ async function openLoaded(hostile: HostileCase, path: string): Promise<void> {
 }
 
 async function referee(hostile: HostileCase, html: string): Promise<void> {
-  const { name } = hostile
-  assert.deepEqual(await pages.check(html), [], `${name}: findings with the policy`)
-  const unguarded = withoutPolicy(html, name)
-  assert.deepEqual(await pages.check(unguarded), [], `${name}: findings with the policy removed`)
-  // The static scan flags every frame without a sandbox, so only what Chrome did counts here.
-  const unsandboxed = await pages.check(unguarded.replace(EMPTY_SANDBOX, ''))
-  assert.deepEqual(
-    unsandboxed.filter(isBrowserFinding),
-    [],
-    `${name}: Chrome ran or requested something with the policy and the sandboxes removed`,
-  )
+  await assertInert(pages, hostile.name, html)
   await openLoaded(hostile, await pages.write(html))
 }
 
