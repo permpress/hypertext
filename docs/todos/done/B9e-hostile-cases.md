@@ -10,7 +10,7 @@
 | Branch | `test/b9e-hostile-cases` |
 | PR title | `test(harness): run the hostile cases of E2 through the packer and a browser verifier` |
 | Size | M (planned 350 to 400 lines; the cases are data, kept in separate files so no function passes 100 lines) |
-| PR | filled in at merge |
+| PR | [#51](https://github.com/permpress/packmein/pull/51) |
 
 ## Goal
 
