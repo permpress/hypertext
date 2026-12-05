@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type NodeOp, RECORD_LIMITS, serializeFrame } from '../src/index.ts'
 import {
-  bodyHtml,
   build,
   contextFor,
   frameRecord,
@@ -144,29 +143,6 @@ test('shapes that JSON could hold but the types forbid are refused, not written'
       JSON.stringify(bad),
     )
   }
-})
-
-test('a shadow root inside a shadow root is dropped with it, with one loss', () => {
-  const element = (id: number, parent: number, name: string): NodeOp => ({
-    op: 'element',
-    id,
-    parent,
-    namespace: 'html',
-    name,
-    attributes: [],
-  })
-  const ops: NodeOp[] = [
-    element(1, 0, 'html'),
-    element(2, 1, 'body'),
-    element(3, 2, 'x-a'),
-    { op: 'shadow', id: 4, host: 3, mode: 'open' },
-    element(5, 4, 'x-b'),
-    { op: 'shadow', id: 6, host: 5, mode: 'closed' },
-    element(7, 6, 'p'),
-  ]
-  const result = serializeFrame(frameRecord(), ops, contextFor())
-  assert.equal(bodyHtml(result), '<x-a></x-a>')
-  assert.deepEqual(result.losses, [{ code: 'element-dropped', detail: '#shadow-root (1)' }])
 })
 
 test('an element with more attributes than the limit is refused, and many attributes are quick', () => {

@@ -1,6 +1,5 @@
 import { PackmeinError } from './errors.ts'
 import { boundsViolation, RECORD_LIMITS } from './limits.ts'
-import type { LossLog } from './losses.ts'
 import type { Attribute, ElementOp, FrameId, NodeId, NodeOp, TextOp } from './records.ts'
 import { MAX_ELEMENT_DEPTH } from './rules.ts'
 
@@ -8,9 +7,17 @@ export function invalidInput(frame: FrameId, message: string): PackmeinError {
   return new PackmeinError('INVALID_INPUT', `frame ${frame}: ${message}`)
 }
 
+export interface SourceShadow {
+  children: SourceChild[]
+  /** Depth of the root's children, counted as for elements: the written template is one level. */
+  depth: number
+}
+
 export interface SourceElement {
   op: ElementOp
   children: SourceChild[]
+  /** The element's shadow root, which every host has at most once. */
+  shadow?: SourceShadow
 }
 export type SourceChild = SourceElement | TextOp
 
@@ -20,11 +27,10 @@ export function isElement(child: SourceChild): child is SourceElement {
 
 type PlacedNode =
   | { kind: 'element'; source: SourceElement; depth: number }
+  | { kind: 'shadow'; shadow: SourceShadow }
   | { kind: 'text' }
-  /** A shadow root, or something inside one; shadow roots are not written yet. */
-  | { kind: 'unwritten' }
 
-function isRecordObject(value: unknown): value is Record<string, unknown> {
+export function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -83,7 +89,11 @@ function copyOperation(op: unknown): NodeOp | undefined {
         return undefined
       }
       if (!isNamespace || !attributes) return undefined
-      return { op: 'element', id, parent, namespace, name, attributes }
+      const { childFrame } = op
+      if (childFrame === undefined)
+        return { op: 'element', id, parent, namespace, name, attributes }
+      if (typeof childFrame !== 'number' || !Number.isInteger(childFrame)) return undefined
+      return { op: 'element', id, parent, namespace, name, attributes, childFrame }
     }
     default:
       return undefined
@@ -110,8 +120,20 @@ function copyAndCheckBounds(frame: FrameId, ops: unknown): NodeOp[] {
   return copies
 }
 
-/** Builds the tree of operations, and refuses an order or a shape that no document has. */
-export function buildSource(frame: FrameId, rawOps: unknown, log: LossLog): SourceElement {
+type Container = { children: SourceChild[]; depth: number }
+
+/** Where the children of a placed node go, or `undefined` for a node that cannot have any. */
+function containerOf(placed: PlacedNode | undefined): Container | undefined {
+  if (placed?.kind === 'element') return { children: placed.source.children, depth: placed.depth }
+  if (placed?.kind === 'shadow') return placed.shadow
+  return undefined
+}
+
+/**
+ * Builds the tree of operations, and refuses an order or a shape that no document has. The root
+ * is `undefined` when the operations hold no element; whether it is `html` is the caller's call.
+ */
+export function buildSource(frame: FrameId, rawOps: unknown): SourceElement | undefined {
   const ops = copyAndCheckBounds(frame, rawOps)
   const placed = new Map<NodeId, PlacedNode>()
   let root: SourceElement | undefined
@@ -122,49 +144,41 @@ export function buildSource(frame: FrameId, rawOps: unknown, log: LossLog): Sour
     }
     if (op.op === 'shadow') {
       const host = placed.get(op.host)
-      if (host?.kind !== 'element' && host?.kind !== 'unwritten') {
+      if (host?.kind !== 'element') {
         throw invalidInput(frame, `shadow root ${op.id} has no host element ${op.host}`)
       }
-      placed.set(op.id, { kind: 'unwritten' })
-      // A root inside a root that is already dropped is part of that loss.
-      if (host.kind === 'element') log.note('element-dropped', '#shadow-root')
+      if (host.source.shadow) {
+        throw invalidInput(frame, `element ${op.host} has a second shadow root, node ${op.id}`)
+      }
+      const shadow: SourceShadow = { children: [], depth: host.depth + 1 }
+      host.source.shadow = shadow
+      placed.set(op.id, { kind: 'shadow', shadow })
       continue
     }
 
-    const parent = op.parent === 0 ? 'document' : placed.get(op.parent)
-    if (parent === undefined || (parent !== 'document' && parent.kind === 'text')) {
+    const container = op.parent === 0 ? undefined : containerOf(placed.get(op.parent))
+    if (op.parent !== 0 && !container) {
       throw invalidInput(frame, `node ${op.id} comes before its parent ${op.parent}`)
     }
-    if (parent !== 'document' && parent.kind === 'unwritten') {
-      placed.set(op.id, { kind: 'unwritten' })
-      continue
-    }
     if (op.op === 'text') {
-      if (parent === 'document') {
-        throw invalidInput(frame, `text node ${op.id} stands beside the root`)
-      }
-      parent.source.children.push(op)
+      if (!container) throw invalidInput(frame, `text node ${op.id} stands beside the root`)
+      container.children.push(op)
       placed.set(op.id, { kind: 'text' })
       continue
     }
 
     const source: SourceElement = { op, children: [] }
-    if (parent === 'document') {
+    const depth = container ? container.depth + 1 : 1
+    if (depth > MAX_ELEMENT_DEPTH) {
+      throw invalidInput(frame, `nesting deeper than ${MAX_ELEMENT_DEPTH}`)
+    }
+    if (container) {
+      container.children.push(source)
+    } else {
       if (root) throw invalidInput(frame, `a second root element, node ${op.id}`)
       root = source
-      placed.set(op.id, { kind: 'element', source, depth: 1 })
-    } else {
-      const depth = parent.depth + 1
-      if (depth > MAX_ELEMENT_DEPTH) {
-        throw invalidInput(frame, `nesting deeper than ${MAX_ELEMENT_DEPTH}`)
-      }
-      parent.source.children.push(source)
-      placed.set(op.id, { kind: 'element', source, depth })
     }
-  }
-
-  if (root?.op.namespace !== 'html' || root.op.name !== 'html') {
-    throw invalidInput(frame, 'the root element is not an html element')
+    placed.set(op.id, { kind: 'element', source, depth })
   }
   return root
 }

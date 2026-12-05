@@ -20,14 +20,13 @@ export const HEAD_HAZARD_ELEMENTS: ReadonlySet<string> = new Set([
   'set',
 ])
 
-/** Ours: elements that load or embed, or that hold content the serializer does not write (frames come later). */
+/** Ours: elements that load or embed, or that hold content the serializer does not write. An `iframe` is written by the frame step, not dropped here. */
 export const EMBEDDING_ELEMENTS: ReadonlySet<string> = new Set([
   'object',
   'embed',
   'applet',
   'param',
   'template',
-  'iframe',
   'frame',
   'frameset',
 ])
@@ -43,6 +42,56 @@ export const FOREIGN_LOOKALIKE_ELEMENTS: ReadonlySet<string> = new Set([
 
 /** E2: "turn plaintext and xmp into pre". */
 export const RENAMED_TO_PRE: ReadonlySet<string> = new Set(['plaintext', 'xmp'])
+
+/** Plan 5.7 and the todo: an `iframe` keeps these attributes and no others; its content comes from `srcdoc`. */
+export const IFRAME_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'id',
+  'class',
+  'title',
+  'name',
+  'width',
+  'height',
+])
+
+/** The built-in elements to which a parser attaches a declarative shadow root (HTML standard, "attach a shadow root"). */
+export const SHADOW_HOST_ELEMENTS: ReadonlySet<string> = new Set([
+  'article',
+  'aside',
+  'blockquote',
+  'body',
+  'div',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'main',
+  'nav',
+  'p',
+  'section',
+  'span',
+])
+
+/** Hyphenated names that are not custom elements, and so cannot host a shadow root. */
+const RESERVED_HYPHENATED_NAMES: ReadonlySet<string> = new Set([
+  'annotation-xml',
+  'color-profile',
+  'font-face',
+  'font-face-src',
+  'font-face-uri',
+  'font-face-format',
+  'font-face-name',
+  'missing-glyph',
+])
+
+/** True for a name a parser lets host a shadow root: a built-in host, or a valid custom element name. */
+export function canHostShadowRoot(name: string): boolean {
+  if (SHADOW_HOST_ELEMENTS.has(name)) return true
+  return ELEMENT_NAME.test(name) && name.includes('-') && !RESERVED_HYPHENATED_NAMES.has(name)
+}
 
 /** Elements whose content is text only, so no tree can hold an element inside them. */
 export const TEXT_ONLY_ELEMENTS: ReadonlySet<string> = new Set(['title', 'textarea'])

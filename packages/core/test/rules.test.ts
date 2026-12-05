@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   ADDRESS_ATTRIBUTES,
+  canHostShadowRoot,
   EMBEDDING_ELEMENTS,
   FOREIGN_LOOKALIKE_ELEMENTS,
   HEAD_HAZARD_ELEMENTS,
+  IFRAME_ATTRIBUTES,
   IMAGE_MEDIA_TYPES,
   isKeptLinkAddress,
   LEADING_NEWLINE_ELEMENTS,
@@ -13,9 +15,10 @@ import {
   RENAMED_TO_PRE,
   RESOURCE_SLOTS,
   SCRIPTING_ELEMENTS,
+  SHADOW_HOST_ELEMENTS,
   VOID_ELEMENTS,
 } from '../src/rules.ts'
-import { bodyHtml, contextFor, h, loadedResource, serializePage } from './helpers.ts'
+import { bodyHtml, contextFor, h, iframeOf, loadedResource, serializePage } from './helpers.ts'
 
 test('every scripting, head-hazard, embedding and lookalike element is dropped', () => {
   const dropped = [
@@ -76,4 +79,21 @@ test('isKeptLinkAddress keeps a fragment and the four schemes only', () => {
   assert.equal(isKeptLinkAddress('tel:1'), true)
   assert.equal(isKeptLinkAddress(' #x'), false)
   assert.equal(isKeptLinkAddress('ftp://x'), false)
+})
+
+test('every iframe attribute in the set is kept, and an iframe is not in the dropped sets', () => {
+  assert.equal(EMBEDDING_ELEMENTS.has('iframe'), false)
+  for (const name of IFRAME_ATTRIBUTES) {
+    const result = serializePage([iframeOf(undefined, { [name]: 'v' })])
+    assert.ok(bodyHtml(result).startsWith(`<iframe ${name}="v" sandbox="" srcdoc=`), name)
+  }
+})
+
+test('every built-in shadow host and a valid custom element name can host a root', () => {
+  for (const name of [...SHADOW_HOST_ELEMENTS, 'x-a', 'my-element-2']) {
+    assert.equal(canHostShadowRoot(name), true, name)
+  }
+  for (const name of ['input', 'a', 'html', 'head', 'font-face', 'annotation-xml', 'Xx-a', 'a_b']) {
+    assert.equal(canHostShadowRoot(name), false, name)
+  }
 })

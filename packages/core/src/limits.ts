@@ -28,6 +28,11 @@ export const RECORD_LIMITS = {
   nodes: 100_000,
 } as const
 
+/** The deepest frame whose own document is written, when the options set no `limits.frameDepth`. A proposal; the plan names no default. */
+export const DEFAULT_FRAME_DEPTH = 8
+/** The most `limits.frameDepth` may ask for, so that nesting cannot grow the call stack without bound. */
+export const MAX_FRAME_DEPTH = 64
+
 /**
  * Compilation fails for a new kind that a switch does not handle. At run time an item from
  * outside the type system, such as JSON from a page, still gets a message, not a pass.

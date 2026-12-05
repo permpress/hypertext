@@ -1,8 +1,10 @@
 import { PackmeinError } from './errors.ts'
+import { MAX_FRAME_DEPTH } from './limits.ts'
 import { createLossLog, type LossCode, type LossLog } from './losses.ts'
 import type {
   Attribute,
   ElementOp,
+  FrameId,
   FrameRecord,
   NodeOp,
   ResourceHandle,
@@ -14,11 +16,13 @@ import type { Loss } from './report.ts'
 import {
   ADDRESS_ATTRIBUTES,
   ATTRIBUTE_NAME,
+  canHostShadowRoot,
   DROPPED_ATTRIBUTE_PREFIXES,
   ELEMENT_NAME,
   EMBEDDING_ELEMENTS,
   FOREIGN_LOOKALIKE_ELEMENTS,
   HEAD_HAZARD_ELEMENTS,
+  IFRAME_ATTRIBUTES,
   isKeptLinkAddress,
   LEADING_NEWLINE_ELEMENTS,
   LINK_ELEMENTS,
@@ -31,8 +35,17 @@ import {
   TEXT_ONLY_ELEMENTS,
   VOID_ELEMENTS,
 } from './rules.ts'
-import { buildSource, isElement, type SourceChild, type SourceElement } from './source.ts'
-import type { TreeDocument, TreeElement } from './tree.ts'
+import {
+  buildSource,
+  invalidInput,
+  isElement,
+  isRecordObject,
+  type SourceChild,
+  type SourceElement,
+  type SourceShadow,
+} from './source.ts'
+import { cleanText, escapeAttribute, escapedAttributeLength, escapeText } from './text.ts'
+import type { TreeDocument, TreeElement, TreeNode } from './tree.ts'
 
 export interface ResourceUse {
   handle: ResourceHandle
@@ -55,8 +68,22 @@ export interface SerializeContext {
   tokenPrefix: string
   /** The counter part of the next token, from one `createTokenCounter` for the whole capture. */
   nextToken: () => string
+  /** The records of every captured frame, by id, including the top frame. */
+  frames: ReadonlyMap<FrameId, FrameInput>
+  /**
+   * The deepest depth at which a captured child frame is written; the top document is depth 0.
+   * An integer from 0 to `MAX_FRAME_DEPTH`; `DEFAULT_FRAME_DEPTH` when the options set none.
+   */
+  frameDepth: number
   /** The most UTF-16 code units one frame may write; `DEFAULT_SKELETON_LENGTH` if absent. */
   maxSkeletonLength?: number
+}
+
+/** What a frame is written from. `ignored` holds its stylesheet and state records, which are not written. */
+export interface FrameInput {
+  frame: FrameRecord
+  ops: readonly NodeOp[]
+  ignored?: readonly (StylesheetRecord | StateRecord)[]
 }
 
 /** A string cannot pass about 2^29 code units, so a frame is refused well before that. */
@@ -124,48 +151,44 @@ export function createTokenCounter(): () => string {
   }
 }
 
-interface Writer {
-  parts: string[]
-  /** Code units written so far, and the most a frame may write. */
-  length: number
+/** What every document of one `serializeFrame` call shares: nested frames write into the same log, uses and counters. */
+interface Shared {
+  /** The most code units one document may write. */
   maxLength: number
-  /** The counters of the tokens taken in this frame. */
+  /** The counters of the tokens taken so far, to refuse a repeat. */
   counters: Set<string>
+  /** Frames already written or being written; a frame is written once, which also ends cycles. */
+  framesInUse: Set<FrameId>
   log: LossLog
   uses: ResourceUse[]
   context: SerializeContext
 }
 
-/** Lone surrogates and NUL become U+FFFD, as a browser reads them. */
-function cleanText(text: string): string {
-  return text.toWellFormed().replaceAll('\0', '�')
+/** The output of one document. */
+interface Writer extends Shared {
+  parts: string[]
+  /** Code units written so far. */
+  length: number
+  /** 0 for the top document, 1 for a frame inside it, and so on. */
+  depth: number
 }
 
-const TEXT_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '\r': '&#13;',
-}
-const ATTRIBUTE_ESCAPES: Record<string, string> = { ...TEXT_ESCAPES, '"': '&quot;' }
-
-function escapeText(text: string): string {
-  return text.replace(/[&<>\r]/g, (character) => TEXT_ESCAPES[character] ?? character)
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/[&"<>\r]/g, (character) => ATTRIBUTE_ESCAPES[character] ?? character)
+function tooLong(writer: Writer): PackmeinError {
+  return new PackmeinError(
+    'INVALID_INPUT',
+    `the frame writes more than ${writer.maxLength} code units`,
+  )
 }
 
 function emit(writer: Writer, text: string): void {
   writer.length += text.length
-  if (writer.length > writer.maxLength) {
-    throw new PackmeinError(
-      'INVALID_INPUT',
-      `the frame writes more than ${writer.maxLength} code units`,
-    )
-  }
+  if (writer.length > writer.maxLength) throw tooLong(writer)
   writer.parts.push(text)
+}
+
+/** The nodes a parser reads as the children of `element`: the content of a `template`, else its children. */
+function nodesOf(element: TreeElement): TreeNode[] {
+  return element.content ?? element.children
 }
 
 /** Writes a start tag and returns the element the parser must read from it. */
@@ -182,7 +205,7 @@ function appendElement(
   attributes: [string, string][],
 ): TreeElement {
   const element = openElement(writer, name, attributes)
-  parent.children.push(element)
+  nodesOf(parent).push(element)
   return element
 }
 
@@ -193,16 +216,17 @@ function closeElement(writer: Writer, element: TreeElement): void {
 function appendText(writer: Writer, parent: TreeElement, text: string): void {
   if (text === '') return
   // A parser drops one newline right after these start tags, so a text that starts with one needs another.
-  const isFirstChild = parent.children.length === 0
+  const siblings = nodesOf(parent)
+  const isFirstChild = siblings.length === 0
   const needsExtraNewline =
     isFirstChild && LEADING_NEWLINE_ELEMENTS.has(parent.name) && text.startsWith('\n')
   emit(writer, (needsExtraNewline ? '\n' : '') + escapeText(text))
 
-  const last = parent.children.at(-1)
+  const last = siblings.at(-1)
   if (typeof last === 'string') {
-    parent.children[parent.children.length - 1] = last + text
+    siblings[siblings.length - 1] = last + text
   } else {
-    parent.children.push(text)
+    siblings.push(text)
   }
 }
 
@@ -282,7 +306,16 @@ function attributeValue(
     writer.log.note('reference-dropped', name)
     return undefined
   }
-  return text
+  return isKeptLink ? linkAddress(writer, text) : text
+}
+
+/**
+ * A bare fragment link in a frame would load the parent file in some engines, so it names the
+ * frame's own document.
+ */
+function linkAddress(writer: Writer, kept: string): string {
+  const isFragment = kept.startsWith('#')
+  return isFragment && writer.depth > 0 ? `about:srcdoc${kept}` : kept
 }
 
 function keptAttributes(
@@ -359,9 +392,108 @@ function writeChild(writer: Writer, child: SourceChild, parent: TreeElement): vo
     if (fate.lossCode) writer.log.note(fate.lossCode, fate.lossName)
     return
   }
+  if (fate.name === 'iframe') {
+    writeFrame(writer, child, parent)
+    return
+  }
   const attributes = keptAttributes(writer, fate.name, child.op.attributes)
   const element = appendElement(writer, parent, fate.name, attributes)
-  for (const grandchild of child.children) writeChild(writer, grandchild, element)
+  writeContent(writer, child, element)
+  closeElement(writer, element)
+}
+
+/** The shadow root of `source` first, as a parser reads it, then its light children. */
+function writeContent(writer: Writer, source: SourceElement, element: TreeElement): void {
+  if (source.shadow) writeShadowRoot(writer, source.shadow, element)
+  for (const child of source.children) writeChild(writer, child, element)
+}
+
+/**
+ * Writes a root as a declarative shadow root, always `open`: a closed one cannot be verified
+ * (E2), and the saved file holds no script that could tell the difference. A host that a parser
+ * would not attach a root to loses the root and everything in it.
+ */
+function writeShadowRoot(writer: Writer, shadow: SourceShadow, host: TreeElement): void {
+  if (!canHostShadowRoot(host.name)) {
+    writer.log.note('element-dropped', '#shadow-root')
+    return
+  }
+  const template = appendElement(writer, host, 'template', [['shadowrootmode', 'open']])
+  template.content = []
+  for (const child of shadow.children) writeChild(writer, child, template)
+  closeElement(writer, template)
+}
+
+interface ChildDocument {
+  html: string
+  tree: TreeDocument
+}
+
+/** A reason is what the loss names; the frame is then written as an empty document. */
+type ChildFrame = { unreadable: string } | { id: FrameId; input: FrameInput; source: SourceElement }
+
+function resolveChildFrame(writer: Writer, op: ElementOp): ChildFrame {
+  const { childFrame } = op
+  if (childFrame === undefined) return { unreadable: 'no captured frame' }
+  const { frameDepth } = writer.context
+  if (writer.depth + 1 > frameDepth) {
+    return { unreadable: `depth ${writer.depth + 1} over the limit ${frameDepth}` }
+  }
+  if (writer.framesInUse.has(childFrame)) return { unreadable: 'frame already written' }
+  const input = writer.context.frames.get(childFrame)
+  if (!input || !isRecordObject(input.frame)) return { unreadable: 'no records for the frame' }
+  const source = buildSource(childFrame, input.ops)
+  if (source?.op.namespace !== 'html' || source.op.name !== 'html') {
+    return { unreadable: 'root is not html' }
+  }
+  return { id: childFrame, input, source }
+}
+
+function writeChildDocument(writer: Writer, op: ElementOp): ChildDocument {
+  const resolved = resolveChildFrame(writer, op)
+  if ('unreadable' in resolved) {
+    writer.log.note('frame-unreadable', resolved.unreadable)
+    // An empty string would parse as a quirks-mode document, so the child has a full scaffold.
+    return writeDocument(writer, { compatMode: 'standards', ignored: [] }, writer.depth + 1)
+  }
+  const { id, input, source } = resolved
+  const { ignored } = input
+  writer.framesInUse.add(id)
+  const compatMode = input.frame.compatMode === 'quirks' ? 'quirks' : 'standards'
+  return writeDocument(
+    writer,
+    { compatMode, ignored: Array.isArray(ignored) ? ignored : [], source },
+    writer.depth + 1,
+  )
+}
+
+/**
+ * Writes an `iframe` as a sandboxed `srcdoc` frame holding the child's own document, which is
+ * escaped again as an attribute value. The tree holds the unescaped document and its tree.
+ */
+function writeFrame(writer: Writer, source: SourceElement, parent: TreeElement): void {
+  const allowed: Attribute[] = []
+  for (const attribute of source.op.attributes) {
+    if (IFRAME_ATTRIBUTES.has(attribute.name)) {
+      allowed.push(attribute)
+    } else {
+      writer.log.note(
+        ADDRESS_ATTRIBUTES.has(attribute.name) ? 'reference-dropped' : 'attribute-dropped',
+        attribute.name,
+      )
+    }
+  }
+  // A parser reads an iframe's content as text that is never shown, so only an element is a loss.
+  for (const child of source.children) {
+    if (isElement(child)) writer.log.note('invalid-nesting-dropped', child.op.name)
+  }
+  const attributes = keptAttributes(writer, 'iframe', allowed)
+  const child = writeChildDocument(writer, source.op)
+  // Count the escaped size first: escaping can grow a long document fivefold at each level.
+  if (writer.length + escapedAttributeLength(child.html) > writer.maxLength) throw tooLong(writer)
+  attributes.push(['sandbox', ''], ['srcdoc', child.html])
+  const element = appendElement(writer, parent, 'iframe', attributes)
+  element.srcdoc = child.tree
   closeElement(writer, element)
 }
 
@@ -403,14 +535,14 @@ function writeHead(writer: Writer, html: TreeElement, source: SourceElement | un
   for (const attribute of source?.op.attributes ?? []) {
     writer.log.note('attribute-dropped', attribute.name)
   }
-  for (const child of source?.children ?? []) writeChild(writer, child, head)
+  if (source) writeContent(writer, source, head)
   closeElement(writer, head)
 }
 
 function writeBody(writer: Writer, html: TreeElement, source: SourceElement | undefined): void {
   const attributes = keptAttributes(writer, 'body', source?.op.attributes ?? [])
   const body = appendElement(writer, html, 'body', attributes)
-  for (const child of source?.children ?? []) writeChild(writer, child, body)
+  if (source) writeContent(writer, source, body)
   closeElement(writer, body)
 }
 
@@ -439,8 +571,55 @@ function writeStrays(
   }
 }
 
+/** What one document is written from; no `source` writes the empty scaffold. */
+interface DocumentSource {
+  compatMode: 'standards' | 'quirks'
+  ignored: readonly (StylesheetRecord | StateRecord)[]
+  source?: SourceElement
+}
+
+function noteIgnoredRecords(log: LossLog, ignored: readonly unknown[]): void {
+  for (const record of ignored) {
+    const kind = isRecordObject(record) ? record.kind : undefined
+    if (kind === 'stylesheet') log.note('style-dropped', 'stylesheet record')
+    else log.note('state-dropped', 'state record')
+  }
+}
+
+/** Writes one document: the scaffold, then what the page held. Nested frames are written inside it. */
+function writeDocument(shared: Shared, document: DocumentSource, depth: number): ChildDocument {
+  const writer: Writer = { ...shared, parts: [], length: 0, depth }
+  const { source } = document
+  emit(writer, '<!doctype html>')
+  if (document.compatMode === 'quirks') writer.log.note('quirks-mode-changed', 'quirks')
+  noteIgnoredRecords(writer.log, document.ignored)
+
+  const html = openElement(writer, 'html', rootAttributes(writer, source?.op.attributes ?? []))
+  // An `html` element is no shadow host, so this only reports the loss.
+  if (source?.shadow) writeShadowRoot(writer, source.shadow, html)
+  const head = source && firstElementNamed(source, 'head')
+  const body = source && firstElementNamed(source, 'body')
+  writeHead(writer, html, head)
+  writeBody(writer, html, body)
+  if (source) writeStrays(writer, html, source, head, body)
+  closeElement(writer, html)
+
+  const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }
+  return { html: writer.parts.join(''), tree }
+}
+
+function checkFrameDepth(frameDepth: number): void {
+  if (!Number.isInteger(frameDepth) || frameDepth < 0 || frameDepth > MAX_FRAME_DEPTH) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `frameDepth must be an integer from 0 to ${MAX_FRAME_DEPTH}`,
+    )
+  }
+}
+
 /**
  * Writes one frame as the skeleton of a document, and the tree a correct parser must read from it.
+ * Child frames named by `iframe` elements are written inside it, from `context.frames`.
  * `ignored` holds the stylesheet and state records of the frame, which are not written.
  */
 export function serializeFrame(
@@ -452,33 +631,20 @@ export function serializeFrame(
   if (!TOKEN_PREFIX.test(context.tokenPrefix)) {
     throw new PackmeinError('INVALID_INPUT', 'the token prefix must be letters and digits')
   }
+  checkFrameDepth(context.frameDepth)
+  const source = buildSource(frame.frame, ops)
+  if (source?.op.namespace !== 'html' || source.op.name !== 'html') {
+    throw invalidInput(frame.frame, 'the root element is not an html element')
+  }
   const log = createLossLog()
-  const source = buildSource(frame.frame, ops, log)
-  const writer: Writer = {
-    parts: [],
-    length: 0,
+  const shared: Shared = {
     maxLength: context.maxSkeletonLength ?? DEFAULT_SKELETON_LENGTH,
     counters: new Set(),
+    framesInUse: new Set([frame.frame]),
     log,
     uses: [],
     context,
   }
-  emit(writer, '<!doctype html>')
-
-  if (frame.compatMode === 'quirks') log.note('quirks-mode-changed', 'quirks')
-  for (const record of ignored) {
-    if (record.kind === 'stylesheet') log.note('style-dropped', 'stylesheet record')
-    else log.note('state-dropped', 'state record')
-  }
-
-  const html = openElement(writer, 'html', rootAttributes(writer, source.op.attributes))
-  const head = firstElementNamed(source, 'head')
-  const body = firstElementNamed(source, 'body')
-  writeHead(writer, html, head)
-  writeBody(writer, html, body)
-  writeStrays(writer, html, source, head, body)
-  closeElement(writer, html)
-
-  const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }
-  return { html: writer.parts.join(''), tree, losses: log.losses(), uses: writer.uses }
+  const { html, tree } = writeDocument(shared, { compatMode: frame.compatMode, ignored, source }, 0)
+  return { html, tree, losses: log.losses(), uses: shared.uses }
 }

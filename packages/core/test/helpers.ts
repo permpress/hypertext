@@ -1,6 +1,7 @@
 import type {
   Attribute,
   ElementOp,
+  FrameInput,
   FrameRecord,
   NodeOp,
   ResourceRecord,
@@ -9,7 +10,7 @@ import type {
   StateRecord,
   StylesheetRecord,
 } from '../src/index.ts'
-import { createTokenCounter, serializeFrame } from '../src/index.ts'
+import { createTokenCounter, DEFAULT_FRAME_DEPTH, serializeFrame } from '../src/index.ts'
 
 const TEST_PREFIX = 'tok'
 
@@ -25,6 +26,8 @@ export interface PieceElement {
   attributes: Attribute[]
   children: Piece[]
   namespace: 'html' | 'svg' | 'math'
+  childFrame?: number
+  shadow?: { mode: 'open' | 'closed'; children: Piece[] }
 }
 
 export function h(
@@ -41,6 +44,26 @@ export function h(
     })),
     children,
   }
+}
+
+/** An `iframe` whose content is the frame `childFrame`. */
+export function iframeOf(
+  childFrame: number | undefined,
+  attributes: Record<string, string | { resource: string }> = {},
+  ...children: Piece[]
+): PieceElement {
+  const element = h('iframe', attributes, ...children)
+  if (childFrame !== undefined) element.childFrame = childFrame
+  return element
+}
+
+/** `host` with a shadow root holding `children`. */
+export function withShadow(
+  host: PieceElement,
+  children: Piece[],
+  mode: 'open' | 'closed' = 'open',
+): PieceElement {
+  return { ...host, shadow: { mode, children } }
 }
 
 export function build(root: PieceElement): NodeOp[] {
@@ -61,7 +84,14 @@ export function build(root: PieceElement): NodeOp[] {
       name: piece.name,
       attributes: piece.attributes,
     }
+    if (piece.childFrame !== undefined) element.childFrame = piece.childFrame
     ops.push(element)
+    if (piece.shadow) {
+      const shadowId = nextId
+      nextId += 1
+      ops.push({ op: 'shadow', id: shadowId, host: id, mode: piece.shadow.mode })
+      for (const child of piece.shadow.children) add(child, shadowId)
+    }
     for (const child of piece.children) add(child, id)
   }
   add(root, 0)
@@ -88,6 +118,8 @@ export function loadedResource(handle: string, mediaType?: string): ResourceReco
 
 export function contextFor(...resources: ResourceRecord[]): SerializeContext {
   return {
+    frames: new Map(),
+    frameDepth: DEFAULT_FRAME_DEPTH,
     resources: new Map(resources.map((record) => [record.handle, record])),
     tokenPrefix: TEST_PREFIX,
     nextToken: createTokenCounter(),
@@ -124,4 +156,23 @@ export function bodyHtml(result: SerializedFrame): string {
 
 export function lossCodes(result: SerializedFrame): string[] {
   return result.losses.map((loss) => loss.code)
+}
+
+/** A captured frame of the given id whose document is `<html><body>bodyChildren</body></html>`. */
+export function frameInput(id: number, bodyChildren: Piece[], head: Piece[] = []): FrameInput {
+  const page = h('html', {}, h('head', {}, ...head), h('body', {}, ...bodyChildren))
+  return { frame: { ...frameRecord(), frame: id }, ops: build(page) }
+}
+
+/** `context` with these frames, and optionally another depth limit. */
+export function withFrames(
+  context: SerializeContext,
+  inputs: FrameInput[],
+  frameDepth: number = context.frameDepth,
+): SerializeContext {
+  return {
+    ...context,
+    frames: new Map(inputs.map((input) => [input.frame.frame, input])),
+    frameDepth,
+  }
 }

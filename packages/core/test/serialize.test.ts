@@ -227,11 +227,6 @@ test('an element name outside the HTML pattern is dropped with its subtree', () 
   assert.equal(bodyHtml(result), '<p>kept</p>')
 })
 
-test('an iframe is dropped until frames are written', () => {
-  const result = serializePage([h('iframe', { src: 'x' }, 'text'), h('p', {}, 'kept')])
-  assert.equal(bodyHtml(result), '<p>kept</p>')
-})
-
 test('links with a script, data, file, blob or vbscript scheme lose their href', () => {
   for (const href of [
     'javascript:1',
@@ -550,26 +545,6 @@ test('a head or body missing from the records is written empty, and the order is
     h('html', {}, h('body', {}, 'b'), h('head', {}, h('title', {}, 't'))),
   )
   assert.ok(swapped.html.endsWith('<title>t</title></head><body>b</body></html>'))
-})
-
-test('a shadow root and everything in it is not written, and is reported', () => {
-  const ops = build(h('html', {}, h('head'), h('body', {}, h('div', {}, h('p', {}, 'light')))))
-  const host = ops.find((op) => op.op === 'element' && op.name === 'div')
-  assert.ok(host)
-  const last = ops.length + 1
-  ops.push({ op: 'shadow', id: last, host: host.id, mode: 'open' })
-  ops.push({
-    op: 'element',
-    id: last + 1,
-    parent: last,
-    namespace: 'html',
-    name: 'b',
-    attributes: [],
-  })
-  ops.push({ op: 'text', id: last + 2, parent: last + 1, text: 'shadow' })
-  const result = serializeFrame(frameRecord(), ops, contextFor())
-  assert.equal(bodyHtml(result), '<div><p>light</p></div>')
-  assert.deepEqual(result.losses, [{ code: 'element-dropped', detail: '#shadow-root (1)' }])
 })
 
 test('a loss lists at most 20 names, then says how many more', () => {
