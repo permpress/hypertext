@@ -112,7 +112,7 @@ for (const dpr of [1, 2]) {
       await page.waitForFunction(() => window.__ready === true, null, { timeout: 15000 })
       await page.waitForTimeout(700)
       entry.targets = await inFrames(page, kind, page)
-      entry.page = await page.evaluate(() => ({ dpr: window.__dpr, gl: window.__gl, probe: window.__probe, laterGl: window.__laterGl, naive: window.__naive, parentAccess: window.__parentAccess, winAccess: window.__winAccess, videoError: window.__videoError, poster: window.__posterResult }))
+      entry.page = await page.evaluate(() => ({ dpr: window.__dpr, gl: window.__gl, probe: window.__probe, laterGl: window.__laterGl, naive: window.__naive, parentAccess: window.__parentAccess, winAccess: window.__winAccess, videoError: window.__videoError, moments: window.__moments, poster: window.__posterResult }))
     } catch (e) {
       entry.error = String(e.message).split('\n')[0]
     }

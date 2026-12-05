@@ -48,6 +48,17 @@ i.decode().then(()=>{g.drawImage(i,0,0);g.fillStyle='${RED}';g.fillRect(50,25,10
     'webgl2-pdb-false': glKind('webgl2', false),
     'webgl2-pdb-true': glKind('webgl2', true),
     'webgl-cleared-transparent': glKind('webgl', false, [0, 0, 0, 0]),
+    // When does an unpreserved WebGL buffer go blank? Reads at the draw, a microtask, a zero timer, a
+    // frame callback, the frame after, and 300 ms. Results land in window.__moments.
+    'webgl-moments': {
+      body: '<canvas id="c" width="200" height="100"></canvas>',
+      script: `const c=document.getElementById('c');const g=c.getContext('webgl',{preserveDrawingBuffer:false});
+g.clearColor(0.8,0.1,0.1,1);g.clear(g.COLOR_BUFFER_BIT);window.__targets=()=>[{label:'c',el:c}];
+const m=window.__moments={};const raws={};const take=(n)=>{raws[n]=CF.capture(c)};
+take('draw');Promise.resolve().then(()=>take('microtask'));setTimeout(()=>take('timeout0'),0);
+requestAnimationFrame(()=>{take('rafCallback');requestAnimationFrame(()=>take('nextRaf'))});
+setTimeout(async()=>{take('after300ms');for(const k in raws)m[k]=(await CF.analyse(raws[k])).toDataURL.outcome==='ok'?(await CF.analyse(raws[k])).toDataURL.nonTransparent>0:'n/a';window.__ready=true},300)`,
+    },
     'bitmaprenderer-main': {
       body: '<canvas id="c" width="200" height="100"></canvas>',
       script: `const c=document.getElementById('c');const o=new OffscreenCanvas(200,100);const g=o.getContext('2d');
