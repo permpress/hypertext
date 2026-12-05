@@ -33,7 +33,7 @@ console.log(ERROR_CODES.includes(code)) // true
 
 ## The serializer turns one frame of records into a document skeleton
 
-`serializeFrame(frame, ops, context)` writes the HTML of one frame and the tree a correct parser must read from it. It drops scripts, event handlers, remote addresses, styles and form state, and reports each loss. A resource it keeps becomes a `data:` address that holds a random token, which a later step replaces with the resource's base64. It writes nesting that HTML cannot express as recorded, so a verifier rejects it. `chooseTokenPrefix` draws the random prefix of the tokens, and `createTokenCounter` numbers them. Shadow roots and frames are not written yet.
+`serializeFrame(frame, ops, context)` writes the HTML of one frame and the tree a correct parser must read from it. It drops scripts, event handlers, remote addresses, styles and form state, and reports each loss. A resource it keeps becomes a `data:` address that holds a random token, which a later step replaces with the resource's base64. A host with a shadow root gets an open declarative `template`, even when the page's root was closed. An `iframe` whose child frame is in `context.frames` becomes a sandboxed `srcdoc` frame that holds the child's own document, down to `context.frameDepth` levels. Any other `iframe` gets an empty document and a `frame-unreadable` loss, and a fragment link inside a frame becomes `about:srcdoc#id`. Nesting that HTML cannot express is written as recorded, so a verifier rejects it. `chooseTokenPrefix` draws the random prefix of the tokens, and `createTokenCounter` numbers them.
 
 ## Only Node and Bun have been tested
 

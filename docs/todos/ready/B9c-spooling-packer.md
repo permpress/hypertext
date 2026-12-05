@@ -34,7 +34,7 @@ Turn a stream of `CaptureItem`s into output bytes and a `Report`, holding resour
 - [E4 result](../../research/capture-engine/large-page-memory.md): the spooling packer reached 200 MiB of output at under 16 MiB of heap. "Pack in memory" is the shape to avoid. Items 2, 3, 6 and 9 of the record-format list apply; item 6 (verify a document without the encoded bytes) is **proposed and untested**.
 - E4, "Review found two ways to slip a live handler past the elided check": the proposed repair is that the packer writes its own placeholders, verifies the smaller document, and inserts encoded bytes afterwards. This todo builds that repair.
 - Plan section 5.2: "The packer writes to a spool, verifies the bytes it will write, and fails closed", and "A caller that streams output receives it only after verification". Plan section 5.2 also says that verifying very large output in a browser is untested, including its transfer to Chrome; this todo does not test it either.
-- [B9a](../done/B9a-serializer-documents.md) and [B9b](B9b-serializer-shadow-and-frames.md): the skeleton, its tokens and its tree.
+- [B9a](../done/B9a-serializer-documents.md) and [B9b](../done/B9b-serializer-shadow-and-frames.md): the skeleton, its tokens and its tree.
 
 ## Scope
 
