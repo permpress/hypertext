@@ -25,6 +25,15 @@ export const RECORD_LIMITS = {
   nodes: 100_000,
 } as const
 
+/**
+ * Compilation fails for a new kind that a switch does not handle. At run time an item from
+ * outside the type system, such as JSON from a page, still gets a message, not a pass.
+ */
+function unknownKind(unhandled: never): string {
+  const { kind, op } = unhandled as { kind?: unknown; op?: unknown }
+  return `unknown item kind ${String(kind ?? op)}`
+}
+
 function overLimit(
   subject: string,
   length: number,
@@ -63,6 +72,8 @@ function nodeOpViolation(op: NodeOp): string | undefined {
       return firstViolation(op.attributes, attributeViolation)
     case 'shadow':
       return undefined
+    default:
+      return unknownKind(op)
   }
 }
 
@@ -120,10 +131,7 @@ export function boundsViolation(item: CaptureItem): string | undefined {
       return urlViolation(item.url)
     case 'state':
       return undefined
-    default: {
-      // A new item kind fails to compile until it gets a branch above.
-      const unhandled: never = item
-      return unhandled
-    }
+    default:
+      return unknownKind(item)
   }
 }

@@ -119,3 +119,31 @@ test('a state record is always within the limits', () => {
   }
   assert.equal(boundsViolation(state), undefined)
 })
+
+test('an oversize item after valid ones in its list is still found', () => {
+  const element: ElementOp = {
+    ...elementWith('x'),
+    attributes: [
+      { name: 'id', value: 'ok' },
+      { name: 'src', value: 'a'.repeat(RECORD_LIMITS.attributeLength + 1) },
+    ],
+  }
+  assert.match(
+    boundsViolation({ kind: 'nodes', frame: 0, ops: [textOp(1), element] }) ?? '',
+    /attribute "src"/,
+  )
+  assert.match(
+    boundsViolation({
+      kind: 'stylesheet',
+      frame: 0,
+      scope: 0,
+      segments: ['a', { resource: 'r1' }, 'a'.repeat(RECORD_LIMITS.textLength + 1)],
+    }) ?? '',
+    /stylesheet segment/,
+  )
+})
+
+test('an item of an unknown kind is reported, not passed', () => {
+  const bogus = { kind: 'bogus' } as unknown as CaptureItem
+  assert.equal(boundsViolation(bogus), 'unknown item kind bogus')
+})
