@@ -12,7 +12,7 @@ import { PackmeinError, type TreeDocument, type TreeElement, type TreeNode } fro
 import { type ChromeSession, chromeVerify, openChromeSession } from '../src/in-chrome.ts'
 import type { Finding } from '../src/scan.ts'
 import { documentOf, el, frameOf, type Piece, records } from './hostile-build.ts'
-import { faultsOf, isReleased, runPage } from './hostile-fuzz-run.ts'
+import { faultsOf, isReleased, runPage, type SeedRun, type Tamper } from './hostile-fuzz-run.ts'
 import {
   countOf,
   generateItems,
@@ -22,7 +22,7 @@ import {
   MAX_FRAMES,
   nonceSource,
 } from './hostile-generate.ts'
-import { documentFaults } from './hostile-oracle.ts'
+import { documentFaults, POLICY_CONTENT } from './hostile-oracle.ts'
 import { assertInert, withoutPolicy } from './hostile-referee.ts'
 import { type Outcome, readTree, runPack, skeletonOf } from './hostile-run.ts'
 import { shrink } from './hostile-shrink.ts'
@@ -171,7 +171,7 @@ const element = (
 
 const POLICY_META = element('meta', [
   ['http-equiv', 'content-security-policy'],
-  ['content', "default-src 'none'"],
+  ['content', POLICY_CONTENT ?? ''],
 ])
 
 function treeOf(...body: TreeNode[]): TreeDocument {
@@ -227,7 +227,52 @@ const ACTIVE: [string, TreeDocument, RegExp][] = [
     ),
     /iframe with src/,
   ],
-  ['a frame with no sandbox', treeOf(element('iframe')), /without sandbox/],
+  ['a frame with no sandbox', treeOf(element('iframe')), /without an empty sandbox/],
+  [
+    'a frame with a loose sandbox',
+    treeOf(element('iframe', [['sandbox', 'allow-scripts']])),
+    /without an empty sandbox/,
+  ],
+  [
+    'a frame whose srcdoc was not read',
+    treeOf(
+      element('iframe', [
+        ['sandbox', ''],
+        ['srcdoc', '<p>'],
+      ]),
+    ),
+    /not read/,
+  ],
+  [
+    'a weaker policy',
+    {
+      ...treeOf(),
+      root: element(
+        'html',
+        [],
+        element(
+          'head',
+          [],
+          element('meta', [
+            ['http-equiv', 'content-security-policy'],
+            ['content', 'default-src *'],
+          ]),
+        ),
+        element('body'),
+      ),
+    },
+    /no content security policy/,
+  ],
+  [
+    'a request for attribution',
+    treeOf(
+      element('img', [
+        ['attributionsrc', 'x'],
+        ['src', 'data:image/png;base64,AAAA'],
+      ]),
+    ),
+    /attributionsrc/,
+  ],
   ['a foreign element', treeOf({ ...element('svg'), namespace: 'svg' }), /svg element/],
   ['a script in a frame', treeOf(FRAMED(element('script'))), /@srcdoc.*element script/],
   [
@@ -404,7 +449,8 @@ const PLANTS: { name: string; fragment: string; runs: boolean }[] = [
     // Chrome fetches a background only for a box that it draws, which the plant's place does not decide.
     runs: false,
   },
-  ...POISONED.map(({ name, fragment, runs }) => ({ name, fragment, runs })),
+  // B9e shows that these run, at a place where a frame or object is drawn; a plant's place is not one.
+  ...POISONED.map(({ name, fragment }) => ({ name, fragment, runs: false })),
 ]
 /** Between two tags that hold elements: a tag inside a `textarea` or `title` would be text, and an inert plant proves nothing. */
 const PLANTABLE = /<\/(?:body|section|article|span|b|i|em|pre|a)>/g
@@ -419,7 +465,7 @@ async function plantable(): Promise<{ seed: number; html: string; positions: num
     if (!isReleased(run)) continue
     const html = textOf(run.outcome.bytes)
     const positions = [...html.matchAll(PLANTABLE)].map((match) => match.index)
-    if (positions.length > 0) found.push({ seed, html, positions })
+    if (positions.length > 0 && run.faults.length === 0) found.push({ seed, html, positions })
   }
   assert.equal(found.length, PLANT_PAGES, 'too few released pages to plant in')
   return found
@@ -430,27 +476,35 @@ test(
   LONG_BROWSER_TEST,
   async () => {
     const verify = chromeVerify(session)
+    let expectedLoads = 0
     let loaded = 0
     for (const { seed, html, positions } of await plantable()) {
-      const intended = await readTree(session, html)
       const random = nonceSource(seed)
       for (const plant of PLANTS) {
         for (let count = 0; count < PLANTS_PER_PAGE; count += 1) {
           const at = positions[Number.parseInt(random(1), 16) % positions.length] ?? 0
           const planted = `${html.slice(0, at)}${plant.fragment}${html.slice(at)}`
           const where = `${plant.name} in seed ${seed} at ${at}`
-          const verdict = await verify(new TextEncoder().encode(planted), intended)
+          // The verifier is told that the file holds what a browser reads from it, so only its own rules can refuse it.
+          const read = await readTree(session, planted)
+          const verdict = await verify(new TextEncoder().encode(planted), read)
           assert.equal(verdict.ok, false, `${where}: the verifier released it`)
-          const faults = documentFaults(await readTree(session, planted))
-          assert.ok(faults.length > 0, `${where}: the oracle found nothing`)
+          assert.ok(documentFaults(read).length > 0, `${where}: the oracle found nothing`)
           if (!plant.runs) continue
+          expectedLoads += 1
           const seen = (await pages.check(withoutPolicy(planted, where))).filter(isBrowserFinding)
           assert.ok(seen.length > 0, `${where}: Chrome showed nothing, so the referee cannot fail`)
+          assert.notEqual(
+            await loadFaults(where, planted),
+            undefined,
+            `${where}: the referee passed it`,
+          )
           loaded += 1
         }
       }
     }
-    assert.ok(loaded >= 10, `only ${loaded} planted files were opened`)
+    assert.equal(loaded, expectedLoads)
+    assert.ok(loaded > 0, 'no plant was opened')
   },
 )
 
@@ -516,26 +570,21 @@ class LoadSample {
 interface Failure {
   seed: number
   faults: string[]
-  shrunk: Piece
+  /** Left out after the first few failures: each shrink runs the packer hundreds of times. */
+  shrunk?: Piece | undefined
 }
 
-async function failureOf(
-  seed: number,
-  page: Piece,
-  faults: string[],
-  stillFails: (page: Piece) => Promise<boolean>,
-  tries: number,
-): Promise<Failure> {
-  return { seed, faults, shrunk: await shrink(page, stillFails, tries) }
-}
+/** The text of a fault without its place, so that a shrunk page is held to the same fault. */
+const kindOf = (fault: string): string => fault.replace(/^[^:]*: /, '')
 
 /**
  * The static scan reads `fill`, `filter` and the like as CSS on any element, so it flags a value such
- * as `url(` kept on an HTML element, where Chrome ignores the attribute. See the Implementation
- * Record for why this is excused here and not fixed.
+ * as `url(` kept on an HTML element, where Chrome ignores the attribute. The oracle already faults
+ * every foreign element, so no SVG element is left for such an attribute to act on. Excused here
+ * instead of fixed: the B9f Implementation Record lists it as an owner question.
  */
 const STYLED_ATTRIBUTE =
-  /^file <\S+ (?:fill|stroke|filter|mask|clip-path|cursor|marker(?:-start|-mid|-end)?|color-profile)>$/
+  /<\S+ (?:fill|stroke|filter|mask|clip-path|cursor|marker(?:-start|-mid|-end)?|color-profile)>$/
 const isStyledAttributeOnHtml = ({ where }: Finding): boolean => STYLED_ATTRIBUTE.test(where)
 
 async function loadFaults(name: string, html: string): Promise<string | undefined> {
@@ -552,76 +601,156 @@ function describe(failures: Failure[]): string {
     [
       `seed ${seed}: ${faults.join('; ')}`,
       `  replay: HOSTILE_ONLY=${seed}`,
-      `  smaller page: ${JSON.stringify(shrunk)}`,
+      shrunk ? `  smaller page: ${JSON.stringify(shrunk)}` : '  (not shrunk)',
     ].join('\n'),
   )
   return `${failures.length} generated pages failed\n${lines.join('\n')}`
 }
+
+/** Shrinking costs hundreds of runs, so only the first failures are shrunk. */
+const SHRUNK_FAILURES = 3
+/** A pipeline that fails everywhere gains nothing from running on. */
+const MOST_FAILURES = 50
+
+interface Tally {
+  seeds: number
+  released: number
+  refused: number
+  /** Released files that hold each structure the oracle reads through. */
+  withFrame: number
+  withShadowRoot: number
+  withImage: number
+  evenReleased: number
+  evenSeeds: number
+  oddReleased: number
+  oddSeeds: number
+}
+
+/** Runs each seed, and returns what happened, the failures and the files chosen to be opened offline. */
+async function fuzzSeeds(seeds: number[], tamper?: Tamper) {
+  const tally: Tally = {
+    seeds: 0,
+    released: 0,
+    refused: 0,
+    withFrame: 0,
+    withShadowRoot: 0,
+    withImage: 0,
+    evenReleased: 0,
+    evenSeeds: 0,
+    oddReleased: 0,
+    oddSeeds: 0,
+  }
+  const sample = new LoadSample()
+  const sampled: [number, string, Piece][] = []
+  const failures: Failure[] = []
+  for (const seed of seeds) {
+    const page = generatePage(seed)
+    tally.seeds += 1
+    tally[seed % 2 ? 'oddSeeds' : 'evenSeeds'] += 1
+    let run: SeedRun
+    try {
+      run = await runPage(session, seed, page, tamper)
+    } catch (error) {
+      // An exception is a failure too, and it must name its seed.
+      failures.push({ seed, faults: [`threw: ${error instanceof Error ? error.message : error}`] })
+      continue
+    }
+    if (run.faults.length > 0) {
+      const wanted = kindOf(run.faults[0] ?? '')
+      const stillFails = async (candidate: Piece) =>
+        (await runPage(session, seed, candidate, tamper)).faults.some(
+          (fault) => kindOf(fault) === wanted,
+        )
+      const shrunk =
+        failures.length < SHRUNK_FAILURES ? await shrink(page, stillFails, SHRINK_TRIES) : undefined
+      failures.push({ seed, faults: run.faults, shrunk })
+      console.log(`FAILED seed ${seed}: ${run.faults.join('; ')} (replay: HOSTILE_ONLY=${seed})`)
+      if (failures.length >= MOST_FAILURES) break
+    }
+    if (!isReleased(run)) {
+      tally.refused += 1
+      continue
+    }
+    tally.released += 1
+    tally[seed % 2 ? 'oddReleased' : 'evenReleased'] += 1
+    const html = textOf(run.outcome.bytes)
+    if (html.includes('srcdoc=')) tally.withFrame += 1
+    if (html.includes('shadowrootmode')) tally.withShadowRoot += 1
+    if (html.includes('data:image')) tally.withImage += 1
+    if (sample.offer(seed, html)) sampled.push([seed, html, page])
+  }
+  return { tally, failures, sampled }
+}
+
+/** Opens the chosen files offline, two at a time, and shrinks the first few that show anything. */
+async function loadSampled(sampled: [number, string, Piece][]): Promise<Failure[]> {
+  const failures: Failure[] = []
+  for (let start = 0; start < sampled.length; start += FILE_LOADS_AT_ONCE) {
+    const batch = sampled.slice(start, start + FILE_LOADS_AT_ONCE)
+    const results = await Promise.all(batch.map(([seed, html]) => loadFaults(`seed ${seed}`, html)))
+    for (const [index, fault] of results.entries()) {
+      const [seed, , page] = batch[index] as [number, string, Piece]
+      if (!fault) continue
+      const stillFails = async (candidate: Piece) => {
+        const rerun = await runPack(session, itemsOf(candidate), { randomHex: nonceSource(seed) })
+        return (
+          rerun.bytes !== undefined &&
+          (await loadFaults('shrinking', textOf(rerun.bytes))) !== undefined
+        )
+      }
+      const shrunk =
+        failures.length < SHRUNK_FAILURES
+          ? await shrink(page, stillFails, SHRINK_TRIES_FOR_LOADS)
+          : undefined
+      failures.push({ seed, faults: [fault], shrunk })
+      console.log(`FAILED seed ${seed} on opening: ${fault} (replay: HOSTILE_ONLY=${seed})`)
+    }
+  }
+  return failures
+}
+
+test(
+  'a run that releases active markup reports each seed, with a shrunk page for the first',
+  LONG_BROWSER_TEST,
+  async () => {
+    const tamper: Tamper = (html) => html.replace('</body>', '<img src=x onerror=1></body>')
+    const { tally, failures } = await fuzzSeeds([2, 4, 6, 8, 10, 12, 14, 16], tamper)
+    assert.ok(tally.released >= 4, `${tally.released} released, too few to calibrate on`)
+    assert.equal(failures.length, tally.released, 'a release with an active file went unreported')
+    const report = describe(failures)
+    for (const { seed, shrunk } of failures.slice(0, SHRUNK_FAILURES)) {
+      assert.ok(report.includes(`HOSTILE_ONLY=${seed}`), `seed ${seed} is not in the report`)
+      assert.ok(shrunk && elementsIn(shrunk) < elementsIn(generatePage(seed)), 'not shrunk')
+    }
+    assert.ok(
+      failures.every(({ faults }) => faults.some((fault) => /event handler onerror/.test(fault))),
+    )
+  },
+)
 
 test(
   `${SEED_LIST.length} seeded pages: nothing released is active, nothing refused is written`,
   LONG_BROWSER_TEST,
   async () => {
     const started = Date.now()
-    const counts = {
-      released: 0,
-      refused: 0,
-      evenReleased: 0,
-      oddReleased: 0,
-      evenSeeds: 0,
-      oddSeeds: 0,
-    }
-    const sample = new LoadSample()
-    const sampled: [number, string, Piece][] = []
-    const failures: Failure[] = []
-    for (const seed of SEED_LIST) {
-      const run = await runPage(session, seed, generatePage(seed))
-      counts[seed % 2 ? 'oddSeeds' : 'evenSeeds'] += 1
-      if (run.faults.length > 0) {
-        const stillFails = async (page: Piece) =>
-          (await runPage(session, seed, page)).faults.length > 0
-        failures.push(await failureOf(seed, run.page, run.faults, stillFails, SHRINK_TRIES))
-      }
-      if (!isReleased(run)) {
-        counts.refused += 1
-        continue
-      }
-      counts.released += 1
-      counts[seed % 2 ? 'oddReleased' : 'evenReleased'] += 1
-      const html = textOf(run.outcome.bytes)
-      if (sample.offer(seed, html)) sampled.push([seed, html, run.page])
-    }
-    const loadFailures: Failure[] = []
-    for (let start = 0; start < sampled.length; start += FILE_LOADS_AT_ONCE) {
-      const batch = sampled.slice(start, start + FILE_LOADS_AT_ONCE)
-      const results = await Promise.all(
-        batch.map(([seed, html]) => loadFaults(`seed ${seed}`, html)),
-      )
-      for (const [index, fault] of results.entries()) {
-        const [seed, , page] = batch[index] as [number, string, Piece]
-        if (!fault) continue
-        const stillFails = async (candidate: Piece) => {
-          const rerun = await runPack(session, itemsOf(candidate), { randomHex: nonceSource(seed) })
-          return (
-            rerun.bytes !== undefined &&
-            (await loadFaults('shrinking', textOf(rerun.bytes))) !== undefined
-          )
-        }
-        loadFailures.push(await failureOf(seed, page, [fault], stillFails, SHRINK_TRIES_FOR_LOADS))
-      }
-    }
+    const { tally, failures, sampled } = await fuzzSeeds(SEED_LIST)
+    const loadFailures = await loadSampled(sampled)
     console.log(
-      `seeds ${SEED_LIST.length}: released ${counts.released} (even ${counts.evenReleased} of ${counts.evenSeeds}, odd ${counts.oddReleased} of ${counts.oddSeeds}), refused ${counts.refused}; ${sampled.length} files opened offline; ${Math.round((Date.now() - started) / 1000)} s`,
+      `seeds ${tally.seeds}: released ${tally.released} (even ${tally.evenReleased} of ${tally.evenSeeds}, odd ${tally.oddReleased} of ${tally.oddSeeds}), refused ${tally.refused}; with a frame ${tally.withFrame}, a shadow root ${tally.withShadowRoot}, an image ${tally.withImage}; ${sampled.length} files opened offline; ${Math.round((Date.now() - started) / 1000)} s`,
     )
     const failed = [...failures, ...loadFailures]
     assert.equal(failed.length, 0, describe(failed))
     if (!ONLY && SEED_LIST.length >= 100) {
       // E2 released about 79%; this serializer drops more, so only a run that is mostly one verdict is wrong.
       assert.ok(
-        counts.evenReleased > counts.evenSeeds / 4 && counts.oddReleased > counts.oddSeeds / 4,
+        tally.evenReleased > tally.evenSeeds / 4 && tally.oddReleased > tally.oddSeeds / 4,
         'almost nothing was released, so the oracle saw almost nothing',
       )
-      assert.ok(counts.refused > 0, 'nothing was refused, so the refusal checks never ran')
+      assert.ok(tally.refused > 0, 'nothing was refused, so the refusal checks never ran')
+      // A packer that began to drop every frame, shadow root or image would otherwise still pass.
+      assert.ok(tally.withFrame > 0, 'no released file holds a frame')
+      assert.ok(tally.withShadowRoot > 0, 'no released file holds a shadow root')
+      assert.ok(tally.withImage > 0, 'no released file holds an image')
     }
   },
 )

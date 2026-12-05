@@ -1,6 +1,7 @@
 // What a released file must never hold, judged on the tree that the verifier's browser read from its
 // bytes. The packer's own scan and this check are written apart, so one cannot hide a gap in the other.
 import type { TreeDocument, TreeElement, TreeNode } from '@packmein/core'
+import { POLICY as POLICY_TAG } from './offline-helpers.ts'
 
 /** Elements that run code, load something or restyle the page. */
 const ACTIVE_ELEMENTS = new Set([
@@ -26,12 +27,18 @@ const UNWRITTEN_ATTRIBUTES = new Set([
   'manifest',
   'codebase',
   'longdesc',
+  'attributionsrc',
+  'imagesrcset',
+  'lowsrc',
+  'dynsrc',
 ])
 /** Attributes that may hold a resource, but only as a `data:` address of a binary media type (an SVG image is markup, so it is not one). */
 const DATA_ONLY_ATTRIBUTES = new Set(['src', 'poster', 'data'])
 const BINARY_DATA = /^data:(?:image\/(?!svg)|audio\/|video\/|font\/)/i
 const LINK_SCHEMES = /^(?:https?|mailto|tel):/i
 const POLICY = 'content-security-policy'
+/** The policy text that the packer writes into every document. */
+export const POLICY_CONTENT = /content="([^"]*)"/.exec(POLICY_TAG)?.[1]
 /** The other `meta` that the packer writes: it stops a browser from looking up names early. */
 const NO_PREFETCH = 'x-dns-prefetch-control'
 
@@ -52,22 +59,26 @@ function attributeFault(name: string, value: string): string | undefined {
   return undefined
 }
 
+const attributeOf = (element: TreeElement, name: string): string | undefined =>
+  element.attributes.find(([key]) => key.toLowerCase() === name)?.[1]
+
 /** A `meta` with no `http-equiv` only labels the page, which is why the packer may keep it; the ones with one act (refresh, cookies, styles). */
 function metaFault(element: TreeElement): string | undefined {
-  const equivalent = element.attributes
-    .find(([name]) => name.toLowerCase() === 'http-equiv')?.[1]
-    ?.toLowerCase()
-  if (equivalent === undefined || equivalent === POLICY || equivalent === NO_PREFETCH)
-    return undefined
-  return `meta http-equiv=${equivalent}`
+  const equivalent = attributeOf(element, 'http-equiv')?.toLowerCase()
+  if (equivalent === undefined) return undefined
+  if (equivalent === POLICY && attributeOf(element, 'content') === POLICY_CONTENT) return undefined
+  if (equivalent === NO_PREFETCH && attributeOf(element, 'content') === 'off') return undefined
+  return `meta http-equiv=${equivalent} that the packer did not write`
 }
 
 /** A frame shows its `srcdoc`, which is checked as a document, and runs inside a sandbox. */
 function frameFaults(element: TreeElement): string[] {
   const names = element.attributes.map(([name]) => name.toLowerCase())
   const faults: string[] = []
-  if (!names.includes('sandbox')) faults.push('iframe without sandbox')
+  if (attributeOf(element, 'sandbox') !== '') faults.push('iframe without an empty sandbox')
   if (names.includes('src')) faults.push('iframe with src')
+  // `parseTree` stops reading `srcdoc` at a depth limit; text left unread is text left unchecked.
+  if (names.includes('srcdoc') && !element.srcdoc) faults.push('srcdoc that was not read')
   return faults
 }
 
@@ -90,9 +101,12 @@ function nodeFaults(nodes: readonly TreeNode[], where: string): string[] {
 
 function hasPolicy(root: TreeElement): boolean {
   const head = root.children.filter(isElement).find((child) => child.name === 'head')
-  return (head?.children ?? [])
-    .filter(isElement)
-    .some((meta) => meta.name === 'meta' && meta.attributes.some(([, value]) => value === POLICY))
+  const metas = (head?.children ?? []).filter(isElement).filter((child) => child.name === 'meta')
+  return metas.some(
+    (meta) =>
+      attributeOf(meta, 'http-equiv')?.toLowerCase() === POLICY &&
+      attributeOf(meta, 'content') === POLICY_CONTENT,
+  )
 }
 
 function treeFaults(element: TreeElement, where: string): string[] {

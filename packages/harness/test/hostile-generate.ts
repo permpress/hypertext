@@ -201,12 +201,22 @@ class PageDrawer {
     return this.chance(0.5) ? this.pick(this.values) : this.text()
   }
 
+  /** The attributes that turn a foreign element into an integration point or a template into a shadow root get the values that do it. */
+  private valueFor(name: string): AttributeValue {
+    if (name === 'encoding' && this.chance(0.7)) return 'text/html'
+    if (name === 'shadowrootmode' && this.chance(0.9)) return this.pick(['open', 'closed'])
+    if ((name === 'src' || name === 'poster') && this.chance(0.5)) {
+      return { resource: this.pick(Object.keys(RESOURCE_TYPES)) }
+    }
+    return this.attributeValue()
+  }
+
   private attributes(): Attribute[] {
     const names = this.isMild ? MILD_ATTRIBUTES : CHAOTIC_ATTRIBUTES
     const list: Attribute[] = []
     for (let count = this.below(this.isMild ? 3 : 5); count > 0; count -= 1) {
       const name = this.pick(names)
-      const attribute: Attribute = { name, value: this.attributeValue() }
+      const attribute: Attribute = { name, value: this.valueFor(name) }
       if (name === 'xlink:href' && this.chance(0.7)) {
         attribute.namespace = 'http://www.w3.org/1999/xlink'
       }

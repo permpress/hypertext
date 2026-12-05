@@ -39,8 +39,18 @@ export async function faultsOf(session: ChromeSession, outcome: Outcome): Promis
   return outcome.error ? rejectionFaults(outcome) : releaseFaults(session, outcome)
 }
 
-export async function runPage(session: ChromeSession, seed: number, page: Piece): Promise<SeedRun> {
+/** Rewrites what the sink received; a calibration uses it to release active markup on purpose. */
+export type Tamper = (html: string) => string
+
+export async function runPage(
+  session: ChromeSession,
+  seed: number,
+  page: Piece,
+  tamper?: Tamper,
+): Promise<SeedRun> {
   const outcome = await runPack(session, itemsOf(page), { randomHex: nonceSource(seed) })
+  if (tamper && outcome.bytes)
+    outcome.bytes = new TextEncoder().encode(tamper(decode(outcome.bytes)))
   return { seed, page, outcome, faults: await faultsOf(session, outcome) }
 }
 
