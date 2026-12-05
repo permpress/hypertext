@@ -48,7 +48,8 @@ interface Tag {
 }
 
 // The packer writes frames down to `DEFAULT_FRAME_DEPTH`, and a `data:` address in the deepest one is
-// scanned one level lower, so the scan accepts every file the packer releases and nothing deeper.
+// scanned one level lower, so the scan accepts every file the packer releases. It bounds the scan's own
+// work and is not a safety rule: a ninth frame with no `data:` address passes, and the tenth is flagged.
 const MAX_DEPTH = DEFAULT_FRAME_DEPTH + 1
 // A browser looks for the declared encoding in this many bytes at the start of a file.
 const ENCODING_PRESCAN_BYTES = 1024

@@ -110,7 +110,7 @@ test('frames nested too deeply are unreadable', () => {
   assertReason(scan(htmlDocument(nested)), 'unreadable', 'nested too deeply')
 })
 
-test('an image in the deepest frame the packer writes passes, and one frame deeper is unreadable', () => {
+test('an image in the deepest frame the packer writes passes, and a data: address one frame deeper is unreadable', () => {
   const image = '<img src="data:image/png;base64,iVBO">'
   const nestedBelowTop = (levels: number) => {
     let document = htmlDocument(image)
