@@ -58,6 +58,8 @@ const LONG_BROWSER_TEST = { ...BROWSER_TEST, timeout: RUN_LIMIT_MS }
 const pages = scratchPages()
 let session: ChromeSession
 before(async () => {
+  // Bun skips the browser tests, so it needs no browser.
+  if (BROWSER_TEST.skip) return
   session = await openChromeSession({ timeLimitMs: 2 * RUN_LIMIT_MS })
   console.log(`Chrome: ${await session.evaluate('navigator.userAgent')}`)
 }, BROWSER_TEST)
