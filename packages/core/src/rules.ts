@@ -207,8 +207,12 @@ const LAST_STRIPPED_CODE_UNIT = 0x20
 export function linkScheme(address: string): string | undefined {
   const withoutBreaks = address.replace(/[\t\n\r]/g, '')
   let start = 0
-  while (start < withoutBreaks.length && withoutBreaks.charCodeAt(start) <= LAST_STRIPPED_CODE_UNIT)
+  while (
+    start < withoutBreaks.length &&
+    withoutBreaks.charCodeAt(start) <= LAST_STRIPPED_CODE_UNIT
+  ) {
     start += 1
+  }
   const cleaned = withoutBreaks.slice(start)
   const colon = cleaned.indexOf(':')
   if (colon < 1) return undefined

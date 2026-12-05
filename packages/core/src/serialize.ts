@@ -226,9 +226,10 @@ function appendText(writer: Writer, parent: TreeElement, text: string): void {
     isFirstChild && LEADING_NEWLINE_ELEMENTS.has(parent.name) && text.startsWith('\n')
   emit(writer, (needsExtraNewline ? '\n' : '') + escapeText(text))
 
+  // A parser reads adjacent text as one node, so the tree holds one string.
   const last = siblings.at(-1)
   if (typeof last === 'string') {
-    siblings[siblings.length - 1] = last + text
+    siblings.splice(-1, 1, last + text)
   } else {
     siblings.push(text)
   }
@@ -287,7 +288,7 @@ function isDroppedAttributeName(name: string): boolean {
  * The value to write, or `undefined` after noting why the attribute goes. It can take a token
  * (through `claimResourceAddress`), so call it once per attribute, and only for one to keep.
  */
-function attributeValue(
+function keptAttributeValue(
   writer: Writer,
   elementName: string,
   attribute: Attribute,
@@ -301,12 +302,14 @@ function attributeValue(
     writer.log.note('style-dropped', 'style attribute')
     return undefined
   }
-  if (typeof value !== 'string')
+  if (typeof value !== 'string') {
     return claimResourceAddress(writer, elementName, name, value.resource)
+  }
 
   const text = cleanText(value)
-  const isKeptLink = name === 'href' && LINK_ELEMENTS.has(elementName) && isKeptLinkAddress(text)
-  if (ADDRESS_ATTRIBUTES.has(name) || (name === 'href' && !isKeptLink)) {
+  const isHref = name === 'href'
+  const isKeptLink = isHref && LINK_ELEMENTS.has(elementName) && isKeptLinkAddress(text)
+  if (ADDRESS_ATTRIBUTES.has(name) || (isHref && !isKeptLink)) {
     writer.log.note('reference-dropped', name)
     return undefined
   }
@@ -336,7 +339,7 @@ function keptAttributes(
       writer.log.note('attribute-dropped', attribute.name)
       continue
     }
-    const value = attributeValue(writer, elementName, attribute)
+    const value = keptAttributeValue(writer, elementName, attribute)
     if (value === undefined) continue
     keptNames.add(attribute.name)
     kept.push([attribute.name, value])
@@ -438,7 +441,7 @@ type ChildFrame =
   | { unreadable: string }
   | { id: FrameId; document: DocumentSource & { source: SourceElement } }
 
-/** The records of a frame, each property read once, or a refusal if one cannot be read. */
+/** The records of a frame, each property read once. A page can hand over getters that throw, so a failure is a refusal. */
 function readFrameInput(
   id: FrameId,
   input: FrameInput,
@@ -455,7 +458,7 @@ function readFrameInput(
 }
 
 /** A frame holds at most `RECORD_LIMITS.nodes` operations, and all frames of a call together as many. */
-function countNodes(writer: Shared, frame: FrameId, ops: unknown): void {
+function chargeNodeBudget(writer: Shared, frame: FrameId, ops: unknown): void {
   writer.used.nodes += Array.isArray(ops) ? ops.length : 0
   if (writer.used.nodes > RECORD_LIMITS.nodes) {
     throw invalidInput(frame, `the frames hold more than ${RECORD_LIMITS.nodes} operations`)
@@ -471,12 +474,11 @@ function resolveChildFrame(writer: Writer, source: SourceElement): ChildFrame {
   }
   if (writer.framesInUse.has(childFrame)) return { unreadable: 'frame already written' }
   const input = writer.context.frames.get(childFrame)
-  const records = isRecordObject(input)
-    ? readFrameInput(childFrame, input as FrameInput)
-    : undefined
+  // A caller outside the type system may store a null entry.
+  const records = input ? readFrameInput(childFrame, input) : undefined
   if (!records) return { unreadable: 'no records for the frame' }
   const { ops, document } = records
-  countNodes(writer, childFrame, ops)
+  chargeNodeBudget(writer, childFrame, ops)
   const root = buildSource(childFrame, ops, source.depth)
   if (root?.op.namespace !== 'html' || root.op.name !== 'html') {
     return { unreadable: 'root is not html' }
@@ -609,7 +611,7 @@ interface IgnoredCounts {
   others: number
 }
 
-const NO_IGNORED: IgnoredCounts = { stylesheets: 0, others: 0 }
+const NO_IGNORED: IgnoredCounts = Object.freeze({ stylesheets: 0, others: 0 })
 
 /** Counts the records by kind, reading each once. Frames come from a capture, so a count is bounded. */
 function countIgnored(frame: FrameId, ignored: unknown): IgnoredCounts {
@@ -660,6 +662,7 @@ function writeDocument(shared: Shared, document: DocumentSource, depth: number):
   if (source) writeStrays(writer, html, source, head, body)
   closeElement(writer, html)
 
+  // Always standards: the scaffold writes a doctype, and `quirks-mode-changed` reports the change.
   const tree: TreeDocument = { doctypeName: 'html', compatMode: 'standards', extra: [], root: html }
   return { html: writer.parts.join(''), tree }
 }
@@ -717,7 +720,7 @@ export function serializeFrame(
     uses: [],
     context,
   }
-  countNodes(shared, frameId, ops)
+  chargeNodeBudget(shared, frameId, ops)
   const { html, tree } = writeDocument(shared, { compatMode, ignored: ignoredCounts, source }, 0)
   return { html, tree, losses: log.losses(), uses: shared.uses }
 }

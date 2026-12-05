@@ -9,7 +9,7 @@ export function invalidInput(frame: FrameId, message: string): PackmeinError {
 
 export interface SourceShadow {
   children: SourceChild[]
-  /** Depth of the root's children, counted as for elements: the written template is one level. */
+  /** Counted like an element's depth: the root is one open level, as the `template` that is written for it. */
   depth: number
 }
 
@@ -71,30 +71,31 @@ function copyAttributes(value: unknown): Attribute[] | undefined {
  * a page, so each property is read once, here, and only the copy is judged and written: a getter
  * cannot show one value to a check and another to the writer.
  */
+function isInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value)
+}
+
 function copyOperation(op: unknown): NodeOp | undefined {
   if (!isRecordObject(op)) return undefined
   const { id, parent, host, text, name, namespace, mode } = op
-  if (typeof id !== 'number' || !Number.isInteger(id)) return undefined
+  if (!isInteger(id)) return undefined
   switch (op.op) {
     case 'text':
-      if (typeof parent !== 'number' || !Number.isInteger(parent) || typeof text !== 'string') {
-        return undefined
-      }
+      if (!isInteger(parent) || typeof text !== 'string') return undefined
       return { op: 'text', id, parent, text }
     case 'shadow':
-      if (typeof host !== 'number' || !Number.isInteger(host)) return undefined
+      if (!isInteger(host)) return undefined
       return { op: 'shadow', id, host, mode: mode === 'closed' ? 'closed' : 'open' }
     case 'element': {
       const attributes = copyAttributes(op.attributes)
       const isNamespace = namespace === 'html' || namespace === 'svg' || namespace === 'math'
-      if (typeof parent !== 'number' || !Number.isInteger(parent) || typeof name !== 'string') {
-        return undefined
-      }
+      if (!isInteger(parent) || typeof name !== 'string') return undefined
       if (!isNamespace || !attributes) return undefined
       const { childFrame } = op
-      if (childFrame === undefined)
+      if (childFrame === undefined) {
         return { op: 'element', id, parent, namespace, name, attributes }
-      if (typeof childFrame !== 'number' || !Number.isInteger(childFrame)) return undefined
+      }
+      if (!isInteger(childFrame)) return undefined
       return { op: 'element', id, parent, namespace, name, attributes, childFrame }
     }
     default:
@@ -122,6 +123,9 @@ function copyAndCheckBounds(frame: FrameId, ops: unknown): NodeOp[] {
   return copies
 }
 
+/** The parent id of the root element and of nothing else; no node has it as its own id. */
+const NO_PARENT = 0
+
 type Container = { children: SourceChild[]; depth: number }
 
 /** Where the children of a placed node go, or `undefined` for a node that cannot have any. */
@@ -148,9 +152,8 @@ export function buildSource(
   let root: SourceElement | undefined
 
   for (const op of ops) {
-    if (op.id === 0 || placed.has(op.id)) {
-      throw invalidInput(frame, `node id ${op.id} is not unique`)
-    }
+    if (op.id === NO_PARENT) throw invalidInput(frame, `node id ${NO_PARENT} is reserved`)
+    if (placed.has(op.id)) throw invalidInput(frame, `node id ${op.id} is not unique`)
     if (op.op === 'shadow') {
       const host = placed.get(op.host)
       if (host?.kind !== 'element') {
@@ -165,8 +168,9 @@ export function buildSource(
       continue
     }
 
-    const container = op.parent === 0 ? undefined : containerOf(placed.get(op.parent))
-    if (op.parent !== 0 && !container) {
+    const isTopLevel = op.parent === NO_PARENT
+    const container = isTopLevel ? undefined : containerOf(placed.get(op.parent))
+    if (!isTopLevel && !container) {
       throw invalidInput(frame, `node ${op.id} comes before its parent ${op.parent}`)
     }
     if (op.op === 'text') {

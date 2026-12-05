@@ -1,6 +1,6 @@
 /** Lone surrogates and NUL become U+FFFD, as a browser reads them. */
 export function cleanText(text: string): string {
-  return text.toWellFormed().replaceAll('\0', '�')
+  return text.toWellFormed().replaceAll('\0', '\uFFFD')
 }
 
 const TEXT_ESCAPES: Record<string, string> = {
