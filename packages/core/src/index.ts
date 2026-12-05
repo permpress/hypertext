@@ -52,9 +52,13 @@ export {
   settleNesting,
 } from './repair.ts'
 export {
+  GETTERS_SOURCES,
+  type GettersSource,
   LOSS_CODES,
   type Loss,
+  REPORT_FLAGS,
   type Report,
+  type ReportFlag,
   type ReportResource,
   type ResourceOutcome,
 } from './report.ts'

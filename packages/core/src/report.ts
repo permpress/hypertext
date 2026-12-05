@@ -17,6 +17,14 @@ export interface Loss {
   detail: string
 }
 
+/** How the walker read the page's DOM getters, from safest to weakest. */
+export const GETTERS_SOURCES = ['early', 'isolated', 'late-unflagged', 'late-flagged'] as const
+export type GettersSource = (typeof GETTERS_SOURCES)[number]
+
+/** Things worth knowing about a capture that are not losses and do not change `status`. */
+export const REPORT_FLAGS = ['frame-unavailable'] as const
+export type ReportFlag = (typeof REPORT_FLAGS)[number]
+
 /**
  * `status` is `partial` when a resource is not embedded or a loss drops content (`LOSS_DROPS_CONTENT`);
  * losses that drop no content keep it `complete`.
@@ -35,6 +43,16 @@ export interface Report {
   version: string
   resources: ReportResource[]
   losses: Loss[]
+  /**
+   * How the DOM getters were read: `early` (saved before page code ran), `isolated` (saved in an
+   * isolated world, out of the page's reach), `late-unflagged` (saved after page code ran, and
+   * no replacement seen) or `late-flagged` (replacement seen, with the loss `getters-replaced`).
+   * `late-unflagged` is no guarantee: a page built to hide its tampering passes the checks.
+   * A route that reads no live page leaves it out.
+   */
+  getters?: GettersSource
+  /** `frame-unavailable`: the frame that a late check compares with could not be made or read. */
+  flags?: readonly ReportFlag[]
 }
 
 /**
@@ -54,4 +72,6 @@ export const LOSS_CODES = [
   'invalid-nesting-dropped',
   'nesting-repaired',
   'quirks-mode-changed',
+  'shadow-root-dropped',
+  'getters-replaced',
 ] as const
