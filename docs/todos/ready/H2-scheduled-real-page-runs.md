@@ -1,13 +1,13 @@
 # H2: Run real pages every night and report drift every week
 
-> **On hold.** This todo cannot start until the Chrome and command line step has todos, and one of them delivers a route that captures a real page. Nobody has written those todos yet. The todo that delivers the egress tests of plan section 5.6 must be among them. When they exist, add them to `Depends on` below. Until then `Depends on` is incomplete, and this banner overrides it (see the [todos README](../README.md)).
+> **On hold.** This todo cannot start until the Chrome and command line step has delivered a route that captures a real page and the egress tests of plan section 5.6. The todos are written (plan section 9.4): [C11b](C11b-cli-binary-and-output.md) delivers the `packmein` command and [C8c](C8c-egress-tests.md) the egress tests. Both are in `Depends on` below, with H1. This banner stays until all three are in `done/`, and it overrides `Depends on` until then (see the [todos README](../README.md)).
 
 | Field | Value |
 |---|---|
 | ID | `H2` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 7.3, 8 and 9.2 |
-| Depends on | H1 |
+| Depends on | H1, C11b, C8c |
 | ADRs | None |
 | Branch | `ci/h2-scheduled-real-page-runs` |
 | PR title | `ci: run real pages nightly and report drift weekly` |

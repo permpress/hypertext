@@ -441,7 +441,7 @@ The owner settled four more choices on 2026-12-05. D22: B10 builds the early hoo
 
 The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
-Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
+Two harness todos for real pages are on hold until the Chrome and command line step has a route that captures a real page. Its todos exist (section 9.4). H1 waits for C11b and C8c, and H2 for H1: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 
 ### 9.3 The owner accepted four recommendations after the experiments
 
@@ -455,6 +455,60 @@ All four were asked on 2026-12-03, in one message. The owner's words: "recommend
 | D18 | How are large pages handled? | Binary data in separate small chunks; Workers limits provisional; ask before any spending on a deployed test | Fix limits now. Reading: sections 5.1 and 9.1 |
 
 E9 result on D16: the repair that D16 recommends was tested. The owner accepted it for three classes only (D21), and B9a refuses everything until B9g builds the repair. See [E9](../research/capture-engine/nesting-repair.md). D16's own wording and the owner's earlier words are unchanged.
+
+### 9.4 The todos of the Chrome and command line step
+
+Written on 2026-12-05, before any of them started. Section 8 guessed 6 to 9 pull requests; sized the way earlier todos turned out (3 to 6 times their plan), the step needs 26. A package exists only when its step starts, so the first todo of each of `@packmein/cdp`, `@packmein/node` and `@packmein/cli` creates it, private until the owner says otherwise (section 6, and `docs/agents/ci-and-release.md`: other manifests stay private). The first release follows this step (section 8) and is the owner's call; no changeset is added (D23).
+
+| Order | Pull request | Proof |
+|---|---|---|
+| C1a | [C1a](../todos/ready/C1a-cdp-client.md): the protocol client over a supplied connection (creates `@packmein/cdp`) | Fake-connection tests on Node and Bun |
+| C1b | [C1b](../todos/ready/C1b-cdp-targets.md): attach to every frame and worker, isolated contexts | Real Chrome, `frames` fixture |
+| C1c | [C1c](../todos/ready/C1c-cdp-request-tracking.md): request table across targets | Every subresource of every frame listed |
+| C2a | [C2a](../todos/ready/C2a-node-find-and-launch-chrome.md): find, version-check and start Chrome over pipes (creates `@packmein/node`) | `NO_BROWSER` cases; no process or profile left |
+| C2b | [C2b](../todos/ready/C2b-node-connect-to-endpoint.md): connect to a supplied WebSocket endpoint | Browser still running after close |
+| C3 | [C3](../todos/ready/C3-cdp-navigate-and-wait.md): navigate, wait, scripts off, viewport, timeouts | Slow, endless and failing pages |
+| C4 | [C4](../todos/ready/C4-cdp-scroll.md): scroll for lazy content | `lazy` fixture |
+| C5a | [C5a](../todos/ready/C5a-cdp-capture-driver.md): top frame through the injected bundle in an isolated world | `text` fixture equals `saved.html` |
+| C5b | [C5b](../todos/ready/C5b-cdp-frames.md): child frames, cross-origin ones (on hold for rows 11 onward) | `frames` fixture |
+| C5c | [C5c](../todos/ready/C5c-cdp-closed-shadow-roots.md): closed shadow roots (on hold for rows 11 onward) | `shadow-closed` |
+| C6a | [C6a](../todos/ready/C6a-cdp-bytes-at-load.md): bytes read when each load finishes | Byte-equal to the server's files |
+| C6b | [C6b](../todos/ready/C6b-cdp-byte-fallbacks.md): content and network fallbacks, possibly-different flag | E3's miss cases |
+| C7a | [C7a](../todos/ready/C7a-cookies-isolated-and-off.md): cookies `isolated` and `off` | Server sees no cookie with `off` |
+| C8a | [C8a](../todos/ready/C8a-egress-policy-research.md): research, proxy or interception (a result page) | Table of cases per design |
+| C8b | [C8b](../todos/ready/C8b-egress-proxy.md): egress address table and checked resolver (design proposed, C8a decides) | Table and resolver tests |
+| C8d | [C8d](../todos/ready/C8d-egress-proxy-and-launcher.md): the proxy, launcher flags and `BLOCKED_ADDRESS` mapping | Proxy tests; `frames` loads only with the option |
+| C9a | [C9a](../todos/ready/C9a-node-spool-and-sinks.md): file spool and sinks | 200 MiB page, no file on failed verification |
+| C9b | [C9b](../todos/ready/C9b-node-capture.md): `capture(url, options)` | Fixtures through the route |
+| C7b | [C7b](../todos/ready/C7b-cookie-file-and-profile.md): cookie file and dedicated profile | Planted secret never printed |
+| C8c | [C8c](../todos/ready/C8c-egress-tests.md): egress tests through the route | One test and one control per case |
+| C10 | [C10](../todos/ready/C10-chrome-verification-of-large-output.md): large skeletons verified in Chrome in bounded pieces | 128 MiB, no message over 8 MiB |
+| C11a | [C11a](../todos/ready/C11a-cli-arguments-and-exit-codes.md): arguments, usage errors, exit codes (creates `@packmein/cli`) | Fake `capture` |
+| C11b | [C11b](../todos/ready/C11b-cli-binary-and-output.md): the `packmein` binary, file and standard output | Fixtures through the command |
+| C12 | [C12](../todos/ready/C12-fixtures-on-node-and-bun.md): fixtures on Node 24, Node 26 and Bun | Gate clause 1 |
+| C13 | [C13](../todos/ready/C13-stated-page-sizes.md): stated page sizes captured and verified | Gate clause 3 |
+| C14 | [C14](../todos/ready/C14-chrome-step-gate.md): the gate, with dated evidence and the real-page run (needs the owner's yes) | Gate clause 4 |
+
+The order is a dependency order, not a calendar: C8a has no dependency and can start at once, and C1a needs only itself. [H1](../todos/ready/H1-real-page-runner.md) now depends on C11b and C8c, and [H2](../todos/ready/H2-scheduled-real-page-runs.md) on H1, C11b and C8c. C14 depends on H1.
+
+Decisions that need research or the owner before the todo that holds them:
+
+- C1a: whether `cdp` re-exports core's names, or the package table gains a core line for `node`.
+- C1b: `IsolateSandboxedIframes`.
+- C2a: the Chrome version floor and the `noSandbox` option.
+- C3: HTTP error statuses as `NAVIGATION`, the user-agent token, and `wait-timed-out` as a `partial` loss.
+- C4: whether a scroll stop is a loss.
+- C6a: the eager-read budget.
+- C6b: how to flag bytes that may differ.
+- C7b: the cookie file format, and whether a real profile may ever be used.
+- C8a, C8b, C8d, C2b: the egress mechanism (research first), metadata addresses, ports, and whether a supplied endpoint may be captured without a proxy it can reach.
+- C9a, C9b: error codes for `hook-missing` and `cookies-stored`, the shape of `capture()`'s result, and the spool bound.
+- C11a: the exit codes for `UNSUPPORTED_OPTION` and for an abort.
+- C12: the Node 26 CI job.
+- C13: per-route limits (D25).
+- C14: the live run on real pages, and the first release.
+
+Some todos need in-page todos of rows 11 onward that are not written yet: resources, styles, forms (secret removal, plan 5.6), media and fonts. C5b, C5c, C6a, C9b, C12, C13 and C14 name what they need from them; C14 is on hold for the forms todo. Until the forms todo is done, no real page may be captured with this route.
 
 ## 10. Risks and questions
 
