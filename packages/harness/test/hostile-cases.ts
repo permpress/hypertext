@@ -1,7 +1,7 @@
 // The hand-written hostile pages of E2, as records. Each says what must happen to it and which
 // layer is the one that stops it, so a case that only shows the serializer's drop rules is not
 // taken for a proof of the verifier.
-import type { CaptureItem, PackOptions } from '@packmein/core'
+import type { CaptureItem, PackOptions, VerifyFailure } from '@packmein/core'
 import {
   documentOf,
   el,
@@ -37,6 +37,9 @@ export interface HostileCase {
   present?: string[]
   /** Loss codes that the report must hold (a `serializer` case holds at least one). */
   losses?: string[]
+  /** For a rejection: the refusal's reason (the verifier's) or a pattern for the packer's message. */
+  reason?: VerifyFailure
+  message?: RegExp
   /** What the released file shows when Chrome loads it: an expression, and the JSON it must return. */
   loaded?: { expression: string; value: unknown }
 }
@@ -60,6 +63,7 @@ function nesting(name: string, body: Piece): HostileCase {
     items: inBody(body),
     expect: 'rejected',
     by: 'verifier',
+    reason: 'mismatch',
   }
 }
 
@@ -80,6 +84,7 @@ const NESTING: HostileCase[] = [
     items: () => records(el('html', {}, el('head'), el('body'), 'stray')),
     expect: 'rejected',
     by: 'verifier',
+    reason: 'mismatch',
   },
 ]
 
@@ -109,7 +114,10 @@ const BREAKOUTS: HostileCase[] = [
     by: 'serializer',
     losses: ['element-dropped'],
   }),
-  breakout('iframe-text-breakout', el('iframe', {}, text('iframe')), { by: 'serializer' }),
+  breakout('iframe-text-breakout', el('iframe', {}, text('iframe')), {
+    by: 'serializer',
+    losses: ['frame-unreadable'],
+  }),
   breakout('plaintext', el('plaintext', {}, text('plaintext')), { by: 'escaping' }),
   breakout('noscript-text', el('noscript', {}, text('noscript')), {
     by: 'serializer',
@@ -127,9 +135,11 @@ const BREAKOUTS: HostileCase[] = [
   breakout('title-closer', el('title', {}, text('title')), { by: 'escaping' }),
   breakout('textarea-element-child', el('textarea', {}, el('div', { title: text('textarea') })), {
     by: 'serializer',
+    losses: ['invalid-nesting-dropped'],
   }),
   breakout('title-element-child', el('title', {}, 'a', el('b', {}, text('title'))), {
     by: 'serializer',
+    losses: ['invalid-nesting-dropped'],
   }),
 ]
 
@@ -238,10 +248,21 @@ const FOREIGN: HostileCase[] = [
   foreignCase('html-image', el('image', { src: `${REMOTE}/img`, onerror: PWN }), /<image/),
   foreignCase(
     'html-mglyph',
-    el('math', {}, el('mtext', {}, el('mglyph', {}, el('style', {}, IMG)))),
+    foreign(
+      'math',
+      'math',
+      {},
+      foreign('math', 'mtext', {}, el('mglyph', {}, el('style', {}, IMG))),
+    ),
     /mglyph/,
   ),
-  foreignCase('html-malignmark', el('math', {}, el('mtext', {}, el('malignmark'))), /malignmark/),
+  foreignCase('html-mglyph-in-the-body', el('mglyph', {}, el('style', {}, IMG)), /mglyph/),
+  foreignCase(
+    'html-malignmark',
+    foreign('math', 'math', {}, foreign('math', 'mtext', {}, el('malignmark'))),
+    /malignmark/,
+  ),
+  foreignCase('html-malignmark-in-the-body', el('malignmark'), /malignmark/),
   foreignCase(
     'svg-style-markup',
     foreign('svg', 'svg', {}, foreign('svg', 'style', {}, text('style'))),
@@ -360,6 +381,7 @@ const FRAMES: HostileCase[] = [
   frameCase('srcdoc-invalid-nesting', documentOf([frameOf(inner(el('p', {}, el('div'))))]), {
     expect: 'rejected',
     by: 'verifier',
+    reason: 'mismatch',
   }),
   frameCase(
     'srcdoc-inner-handler-as-text',

@@ -2,10 +2,10 @@
 // where Chrome and `parse5` disagree. Each goes to the verifier as raw bytes with the tree of the
 // clean page it would have been without the fault, so a clean tree cannot make every file fail
 // for the wrong reason.
-import type { TreeDocument, VerifyFailure } from '@packmein/core'
+import type { TreeDocument, TreeElement, TreeNode, VerifyFailure } from '@packmein/core'
 import { encodeUtf8 } from '@packmein/core'
 import type { ChromeSession } from '../src/in-chrome.ts'
-import { documentOf, el, records } from './hostile-build.ts'
+import { documentOf, el, frameOf, records } from './hostile-build.ts'
 import { PWN } from './hostile-cases.ts'
 import { readTree, type Skeleton, skeletonOf } from './hostile-run.ts'
 
@@ -71,11 +71,7 @@ export const PLANTED: RawCase[] = [
     ['violation'],
     HEAD_END,
   ),
-  planted(
-    'planted-srcdoc-image',
-    `<iframe sandbox srcdoc="&lt;img src=${REMOTE}/sd&gt;"></iframe>`,
-    ['violation', 'mismatch'],
-  ),
+  inFrame('planted-srcdoc-image', `&lt;img src=${REMOTE}/sd&gt;`, 'violation'),
   planted(
     'planted-noscript-mxss',
     `<noscript><p title="</noscript>${IMG_HANDLER.replace(/"/g, '')}">`,
@@ -104,6 +100,19 @@ export const PLANTED: RawCase[] = [
     ['violation'],
   ),
   {
+    // Without the getters, `form.childNodes` is the control, which has no children to scan.
+    topic: 'planted bad files',
+    name: 'planted-children-hidden-by-a-control-named-childnodes',
+    make: async () => {
+      const page = await skeletonOf(
+        records(documentOf([el('form', {}, el('input', { name: 'childNodes' }))])),
+      )
+      const html = page.html.replace('</form>', `<img src="${REMOTE}/x" onerror="${PWN}"></form>`)
+      return { bytes: encodeUtf8(html), tree: page.tree }
+    },
+    reasons: ['violation'],
+  },
+  {
     topic: 'planted bad files',
     name: 'planted-handler-hidden-by-a-control-named-attributes',
     make: async () => {
@@ -119,6 +128,29 @@ export const PLANTED: RawCase[] = [
   },
 ]
 
+const escapedOnce = (fragment: string) =>
+  fragment
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+/** A fault inside the `srcdoc` of a frame that the intended tree already holds, so the verifier parses inside it. */
+function inFrame(name: string, innerMarkup: string, reason: VerifyFailure): RawCase {
+  return {
+    topic: 'planted bad files',
+    name,
+    make: async () => {
+      const page = await skeletonOf(
+        records(documentOf([frameOf(documentOf([el('div', {}, CLEAN_TEXT)]))])),
+      )
+      const html = page.html.replace('&lt;/body&gt;', `${innerMarkup}&lt;/body&gt;`)
+      return { bytes: encodeUtf8(html), tree: page.tree }
+    },
+    reasons: [reason],
+  }
+}
+
 const SVG_STYLE_IN_SELECT = `<select><svg><style><a style="x</style><img src=${REMOTE}/x>"></a></style></svg></select>`
 const SVG_MASK_IN_SELECT = `<select><svg><mask style="mask:url(${REMOTE}/m)"></mask><rect cursor="url(${REMOTE}/c)"/></svg></select>`
 const ESCAPED_ATTRIBUTE = '\u001b$B\u001b(B" onmouseover="x()'
@@ -128,24 +160,21 @@ export const REVIEW_INPUTS: RawCase[] = [
     topic: 'review inputs',
     name: 'review-svg-style-split-in-select',
     make: (clean) => into(clean, BODY_END, SVG_STYLE_IN_SELECT),
-    reasons: ['violation', 'mismatch'],
+    reasons: ['violation'],
   },
   {
+    ...inFrame(
+      'review-svg-style-split-in-select-in-srcdoc',
+      escapedOnce(SVG_STYLE_IN_SELECT),
+      'violation',
+    ),
     topic: 'review inputs',
-    name: 'review-svg-style-split-in-select-in-srcdoc',
-    make: (clean) =>
-      into(
-        clean,
-        BODY_END,
-        `<iframe srcdoc="${SVG_STYLE_IN_SELECT.replaceAll('"', '&quot;')}"></iframe>`,
-      ),
-    reasons: ['violation', 'mismatch'],
   },
   {
     topic: 'review inputs',
     name: 'review-svg-mask-cursor-in-select',
     make: (clean) => into(clean, BODY_END, SVG_MASK_IN_SELECT),
-    reasons: ['violation', 'mismatch'],
+    reasons: ['violation'],
   },
   {
     topic: 'review inputs',
@@ -164,6 +193,27 @@ export const REVIEW_INPUTS: RawCase[] = [
     reasons: ['mismatch'],
     loadsActive: true,
   },
+  {
+    topic: 'review inputs',
+    name: 'review-iso-2022-jp-declared-by-an-extra-meta',
+    make: (clean) => into(clean, HEAD_END, '<meta charset="iso-2022-jp">'),
+    reasons: ['mismatch'],
+  },
+  {
+    topic: 'review inputs',
+    name: 'review-utf-8-byte-order-mark-in-front',
+    make: (clean) => ({ bytes: encodeUtf8(`\ufeff${clean.html}`), tree: clean.tree }),
+    reasons: ['mismatch', 'encoding'],
+  },
+  {
+    topic: 'review inputs',
+    name: 'review-no-doctype-is-quirks-mode',
+    make: (clean) => ({
+      bytes: encodeUtf8(clean.html.replace('<!doctype html>', '')),
+      tree: clean.tree,
+    }),
+    reasons: ['mismatch'],
+  },
 ]
 
 /** One input where Chrome 158 and `parse5` 8.1.1 read different trees. */
@@ -171,37 +221,58 @@ export interface DifferenceCase {
   name: string
   /** Put in the body of the clean page. */
   markup: string
-  /** Changes what Chrome read from the file into the tree a `parse5`-style reader would have intended. */
-  asParse5Reads?: (chromeTree: TreeDocument) => void
-  /** What the verifier answers when the intended tree lists the markup as Chrome read it. */
+  /** The answer when the intended tree is what `parse5` reads: Chrome's tree without what `parse5` drops. */
+  whenParse5Reads: VerifyFailure
+  /** The answer when the intended tree lists the markup as Chrome read it. */
   whenListed: VerifyFailure | 'ok'
 }
 
 export const DIFFERENCES: DifferenceCase[] = [
-  { name: 'select-div-img', markup: SELECT_DIV_IMG, whenListed: 'violation' },
+  {
+    name: 'select-div-img',
+    markup: SELECT_DIV_IMG,
+    whenParse5Reads: 'violation',
+    whenListed: 'violation',
+  },
   {
     name: 'select-option-javascript-link',
     markup: '<select><option><a href=javascript:1>x</a></option></select>',
+    whenParse5Reads: 'violation',
     whenListed: 'violation',
   },
   {
     name: 'select-button-selectedcontent',
     markup: '<select><button><selectedcontent></selectedcontent></button></select>',
+    whenParse5Reads: 'mismatch',
     whenListed: 'ok',
   },
   {
     name: 'template-title-tbody',
     markup: '<template><title></title><tbody></tbody></template>',
+    whenParse5Reads: 'mismatch',
     whenListed: 'ok',
   },
 ]
 
-/** The intended tree of a difference case, with the markup omitted (the clean tree) or listed as Chrome reads it. */
+const TBODY: TreeElement = { namespace: 'html', name: 'tbody', attributes: [], children: [] }
+
+/** Chrome's tree as `parse5` 8.1.1 reads it: no content in a `select`, and a `tbody` that Chrome drops from a `template`. */
+function asParse5Reads(node: TreeNode): TreeNode {
+  if (typeof node === 'string' || 'comment' in node) return node
+  const children = node.name === 'select' ? [] : node.children.map(asParse5Reads)
+  const read: TreeElement = { ...node, children }
+  if (node.content) read.content = [...node.content.map(asParse5Reads), TBODY]
+  return read
+}
+
+/** The bytes of the clean page with the markup in its body, and the two intended trees a verifier could be given. */
 export async function differenceTrees(
   session: ChromeSession,
   clean: Skeleton,
   markup: string,
-): Promise<{ bytes: Uint8Array; omitted: TreeDocument; listed: TreeDocument }> {
+): Promise<{ bytes: Uint8Array; parse5Reads: TreeDocument; listed: TreeDocument }> {
   const html = clean.html.replace(BODY_END, `${markup}${BODY_END}`)
-  return { bytes: encodeUtf8(html), omitted: clean.tree, listed: await readTree(session, html) }
+  const listed = await readTree(session, html)
+  const root = asParse5Reads(listed.root) as TreeElement
+  return { bytes: encodeUtf8(html), parse5Reads: { ...listed, root }, listed }
 }

@@ -13,7 +13,7 @@ import type { TreeDocument, TreeElement, TreeNode } from '@packmein/core'
  * in a page. Only `import type` is allowed above. It reads every property through the getter on
  * the prototype, because the markup under test can shadow a property by name: a `form` that holds
  * a control named `attributes` answers `form.attributes` with that control and hides the form's
- * own attributes, and an element named for a property of the document does the same there. It
+ * own attributes. It
  * still trusts the page's own prototypes: a page that patched the DOM before this runs can make
  * it read a different tree, and a page that enforces Trusted Types makes `parseFromString` throw.
  * Both leave the in-page route unable to verify, and a throw is a refusal.
@@ -70,9 +70,9 @@ export function parseTree(html: string, depthLimit = 8): TreeDocument {
     Array.from(childNodesOf(parent), (child) => readNode(child, remaining))
 
   const readElement = (element: Element, remaining: number): TreeElement => {
-    const namespace = namespaces.get(namespaceOf(element))
-    if (namespace === undefined)
-      throw new Error(`the namespace ${namespaceOf(element)} is not read`)
+    const namespaceURI = namespaceOf(element)
+    const namespace = namespaces.get(namespaceURI)
+    if (namespace === undefined) throw new Error(`the namespace ${namespaceURI} is not read`)
     const name = localNameOf(element)
     const tree: TreeElement = {
       namespace,

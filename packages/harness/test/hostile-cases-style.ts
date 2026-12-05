@@ -59,12 +59,23 @@ export const STYLES: HostileCase[] = [
   ]),
 ]
 
+const LOSS_OF: Record<string, string> = {
+  'script-urls': 'reference-dropped',
+  'remote-elements': 'reference-dropped',
+  'iframe-srcdoc-from-the-page': 'reference-dropped',
+  'prefixed-and-odd-element-names': 'element-dropped',
+  frameset: 'element-dropped',
+  'head-hazards-in-the-body': 'element-dropped',
+  'shadow-root-with-a-stylesheet': 'style-dropped',
+}
+
 const link = (name: string, element: Piece, absent: RegExp[]): HostileCase => ({
   topic: 'other E2 cases',
   name,
   items: () => records(documentOf([element])),
   expect: 'released',
   by: 'serializer',
+  losses: [LOSS_OF[name] ?? 'element-dropped'],
   absent: [/hostile\.invalid/, /javascript:/i, ...absent],
 })
 

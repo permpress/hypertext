@@ -15,7 +15,7 @@ const bypass = (name: string, body: (Piece | string)[], escapedOnce = true): Hos
   items: () => records(documentOf(body)),
   expect: 'released',
   by: 'escaping',
-  absent: [/<a=/, /<iframe srcdoc="<a/],
+  absent: [/<a=/],
   // Inside a frame the text is escaped twice: once for the frame's document, once for `srcdoc`.
   present: [escapedOnce ? '&lt;a=;base64,' : '&amp;lt;a=;base64,'],
 })
@@ -44,8 +44,13 @@ const forged = (
   ...how,
 })
 
-const joined = (body: (Piece | string)[], by: HostileCase['by'] = 'token-check') =>
-  forged('', body, { expect: 'rejected', by, options: FIXED_NONCE })
+const joined = (body: (Piece | string)[]) =>
+  forged('', body, {
+    expect: 'rejected',
+    by: 'token-check',
+    options: FIXED_NONCE,
+    message: /token prefix/,
+  })
 
 const SPLIT_CASES: [string, (Piece | string)[]][] = [
   ['two text operations', [el('p', {}, HEAD, TAIL)]],
@@ -99,6 +104,7 @@ export const FORGERIES: HostileCase[] = [
     expect: 'released',
     by: 'escaping',
     options: FIXED_NONCE,
+    present: [HEAD],
   }),
   forged(
     'forged-split-prefix-with-a-random-nonce',
@@ -227,7 +233,7 @@ const deepFrame = (levels: number): Piece =>
     : documentOf([el('p', {}, `level ${levels}`), frameOf(deepFrame(levels - 1))])
 
 /** A page whose innermost frame is `levels` frames below the top and holds an image. */
-export const imageBelow = (levels: number): CaptureItem[] => withImage(deepFrame(levels - 1))
+export const imageBelow = (levels: number): CaptureItem[] => withImage(deepFrame(levels))
 
 const withImage = (page: Piece): CaptureItem[] => [
   ...records(page),
@@ -283,7 +289,7 @@ export const RESOURCES: HostileCase[] = [
       ),
       ...NOT_SLOTS.flatMap((_, index) => resourceItems(`n${index}`, 'image/png', IMAGE_BYTES)),
     ],
-    { absent: [/data:[a-z]+\/[a-z]/] },
+    { absent: [/data:[a-z]+\/[a-z]/], losses: ['reference-dropped'] },
   ),
   resourceCase(
     'resource-that-failed',
@@ -302,6 +308,7 @@ export const RESOURCES: HostileCase[] = [
         ),
       ),
     {
+      losses: ['reference-dropped'],
       absent: [
         /data:[a-z]+\/[a-z]/,
         /hostile\.invalid/,
@@ -350,9 +357,10 @@ export const RESOURCES: HostileCase[] = [
     ],
     { by: 'escaping' },
   ),
-  ...[3, 8].map((depth) =>
-    resourceCase(`image-in-a-frame-${depth}-deep`, () => withImage(deepFrame(depth - 1)), {
+  ...[3, 7].map((depth) =>
+    resourceCase(`image-in-a-frame-${depth}-deep`, () => withImage(deepFrame(depth)), {
       by: 'escaping',
+      present: ['data:image/png;base64,iVBO'],
     }),
   ),
 ]
@@ -373,12 +381,16 @@ export const PAGE_HEADS: HostileCase[] = [
         el('title', {}, 't'),
       ],
     ),
-    { absent: [/iso-2022-jp/, /refresh/, /<base/, /<link/, /hostile\.invalid/] },
+    {
+      losses: ['element-dropped'],
+      absent: [/iso-2022-jp/, /refresh/, /<base/, /<link/, /hostile\.invalid/],
+    },
   ),
   headCase(
     'lang-of-200-characters',
     { ...documentOf(['x']), attributes: [{ name: 'lang', value: 'x'.repeat(200) }] },
     {
+      losses: ['attribute-dropped'],
       absent: [/lang="x{200}/],
     },
   ),
