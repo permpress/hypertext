@@ -1,0 +1,402 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  type CaptureItem,
+  PackmeinError,
+  pack,
+  RECORD_LIMITS,
+  type Sink,
+  type Verifier,
+} from '../src/index.ts'
+import { h } from './helpers.ts'
+import {
+  collectingSink,
+  countingSpool,
+  pageItems,
+  pageOf,
+  platformBase64,
+  recordingVerifier,
+  resourceItems,
+  sampleBytes,
+  setupFor,
+  TOKEN_PATTERN,
+} from './pack-helpers.ts'
+
+const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+function isUnsafe(error: unknown): boolean {
+  return error instanceof PackmeinError && error.code === 'UNSAFE_OUTPUT'
+}
+
+const IMAGE_PAGE = pageOf(h('img', { src: { resource: 'a' } }))
+
+test('a text page is written as exactly the skeleton the verifier saw, and the report is complete', async () => {
+  const recorder = recordingVerifier()
+  const out = collectingSink()
+  const report = await pack(
+    pageItems(pageOf(h('p', {}, 'Hello & goodbye'))),
+    setupFor(out.sink, {
+      verify: recorder.verify,
+      url: 'https://example.test/',
+      finalUrl: 'https://example.test/x',
+    }),
+  )
+  assert.equal(recorder.calls(), 1)
+  assert.equal(text(out.bytes()), recorder.texts[0])
+  assert.match(text(out.bytes()), /<p>Hello &amp; goodbye<\/p>/)
+  assert.deepEqual(report, {
+    status: 'complete',
+    route: 'test',
+    stopReason: 'finished',
+    url: 'https://example.test/',
+    finalUrl: 'https://example.test/x',
+    capturedAt: '2026-12-05T00:00:00.000Z',
+    version: '0.0.0-test',
+    resources: [],
+    losses: [],
+  })
+})
+
+test('an image of 700,000 bytes in 3 chunks is written as the base64 of its bytes', async () => {
+  const bytes = sampleBytes(700_000)
+  const recorder = recordingVerifier()
+  const out = collectingSink()
+  const items = [
+    ...pageItems(IMAGE_PAGE),
+    ...resourceItems('a', bytes, RECORD_LIMITS.chunkBytes, {
+      bytes: bytes.length,
+      sha256: 'ab',
+      via: 'fetch',
+    }),
+  ]
+  const report = await pack(items, setupFor(out.sink, { verify: recorder.verify }))
+
+  const skeleton = recorder.texts[0] ?? ''
+  assert.equal(skeleton.match(TOKEN_PATTERN)?.length, 1)
+  assert.equal(text(out.bytes()), skeleton.replace(TOKEN_PATTERN, platformBase64(bytes)))
+  assert.deepEqual(report.resources, [
+    {
+      url: 'https://example.test/a',
+      outcome: 'embedded',
+      bytes: 700_000,
+      sha256: 'ab',
+      via: 'fetch',
+    },
+  ])
+  assert.equal(report.status, 'complete')
+})
+
+test('the same bytes cut at any chunk size give the same output', async () => {
+  const bytes = sampleBytes(1_000)
+  const results = new Set<string>()
+  for (const size of [1, 2, 3, 4, 5, 262_144]) {
+    const out = collectingSink()
+    const prefixed = (n: number) => '0'.repeat(32 - String(n).length) + n
+    await pack(
+      [...pageItems(IMAGE_PAGE), ...resourceItems('a', bytes, size)],
+      setupFor(out.sink, { randomHex: () => prefixed(1) }),
+    )
+    results.add(text(out.bytes()))
+  }
+  assert.equal(results.size, 1)
+  assert.ok([...results][0]?.includes(platformBase64(bytes)))
+})
+
+test('a verifier that refuses stops the run before the sink is touched, and the spool is released once', async () => {
+  const out = collectingSink()
+  const { spool, counts } = countingSpool()
+  const verify: Verifier = async () => ({
+    ok: false,
+    reason: 'violation',
+    path: 'html > body',
+    detail: 'a script',
+  })
+  await assert.rejects(
+    pack(pageItems(pageOf('x')), setupFor(out.sink, { verify, spool })),
+    (error) =>
+      isUnsafe(error) && /violation at html > body: a script/.test((error as Error).message),
+  )
+  assert.equal(out.writes.length, 0)
+  assert.equal(counts.releases, 1)
+})
+
+test('a verifier that throws, or answers with something other than ok: true, fails closed', async () => {
+  const cause = new Error('driver gone')
+  const answers: Verifier[] = [
+    async () => {
+      throw cause
+    },
+    (async () => ({ ok: 'yes' })) as unknown as Verifier,
+    (async () => undefined) as unknown as Verifier,
+    (async () => ({
+      get ok(): boolean {
+        throw cause
+      },
+    })) as unknown as Verifier,
+  ]
+  for (const verify of answers) {
+    const out = collectingSink()
+    await assert.rejects(pack(pageItems(pageOf('x')), setupFor(out.sink, { verify })), isUnsafe)
+    assert.equal(out.writes.length, 0)
+  }
+  const out = collectingSink()
+  const error = await pack(
+    pageItems(pageOf('x')),
+    setupFor(out.sink, { verify: answers[0] as Verifier }),
+  ).catch((e) => e)
+  assert.equal((error as Error).cause, cause)
+})
+
+test('a verifier cannot change what is written by changing what it was given', async () => {
+  const out = collectingSink()
+  const recorder = recordingVerifier()
+  const mutating: Verifier = async (bytes, tree) => {
+    await recorder.verify(bytes, tree)
+    bytes.fill(0x41)
+    tree.root.name = 'script'
+    return { ok: true }
+  }
+  await pack(pageItems(pageOf('safe')), setupFor(out.sink, { verify: mutating }))
+  assert.equal(text(out.bytes()), recorder.texts[0])
+})
+
+test('a page string with the prefix makes a new prefix, and a long base64-looking run stays a string', async () => {
+  const draws = ['a'.repeat(32), 'b'.repeat(32)]
+  const run = `${'A'.repeat(300)}/onclick=x()`
+  const recorder = recordingVerifier()
+  const out = collectingSink()
+  await pack(
+    [...pageItems(pageOf(`pm${'a'.repeat(32)}`, h('p', { title: `;base64,${run}` }, run))), ...[]],
+    setupFor(out.sink, { verify: recorder.verify, randomHex: () => draws.shift() ?? '' }),
+  )
+  assert.equal(draws.length, 0)
+  const written = text(out.bytes())
+  assert.ok(written.includes(`pm${'a'.repeat(32)}`))
+  assert.ok(written.includes(`title=";base64,${run}"`))
+  assert.ok(written.includes(`>${run}</p>`))
+})
+
+test('text that a dropped element splits into the prefix fails closed under a fixed prefix, and passes under a nonce', async () => {
+  const prefix = `pm${'0'.repeat(32)}`
+  const page = pageOf(prefix.slice(0, 10), h('script', {}), prefix.slice(10))
+  const out = collectingSink()
+  await assert.rejects(
+    pack(pageItems(page), setupFor(out.sink, { randomHex: () => '0'.repeat(32) })),
+    isUnsafe,
+  )
+  assert.equal(out.writes.length, 0)
+
+  const released = collectingSink()
+  await pack(pageItems(page), setupFor(released.sink))
+  assert.ok(text(released.bytes()).includes(prefix))
+})
+
+test('an abort before the verifier, and one during the write, end the run with ABORTED and release the spool', async () => {
+  const bytes = sampleBytes(600_000)
+  const items = [...pageItems(IMAGE_PAGE), ...resourceItems('a', bytes)]
+  const isAborted = (error: unknown) => error instanceof PackmeinError && error.code === 'ABORTED'
+
+  const state = { aborted: false }
+  const signal = {
+    get aborted() {
+      return state.aborted
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const beforeVerify = countingSpool()
+  const out = collectingSink()
+  const abortingVerifier: Verifier = async () => {
+    state.aborted = true
+    return { ok: true }
+  }
+  await assert.rejects(
+    pack(
+      items,
+      setupFor(out.sink, {
+        verify: abortingVerifier,
+        spool: beforeVerify.spool,
+        options: { signal },
+      }),
+    ),
+    isAborted,
+  )
+  assert.equal(out.writes.length, 0)
+  assert.equal(beforeVerify.counts.releases, 1)
+
+  state.aborted = false
+  const duringWrite = countingSpool()
+  let writes = 0
+  const sink: Sink = {
+    async write() {
+      writes += 1
+      if (writes === 2) state.aborted = true
+    },
+  }
+  await assert.rejects(
+    pack(items, setupFor(sink, { spool: duringWrite.spool, options: { signal } })),
+    isAborted,
+  )
+  assert.equal(writes, 2)
+  assert.equal(duringWrite.counts.releases, 1)
+})
+
+test('a signal that is already aborted stops the run before anything is read', async () => {
+  const signal = { aborted: true, addEventListener() {}, removeEventListener() {} }
+  let pulled = false
+  function* items(): Iterable<CaptureItem> {
+    pulled = true
+    yield* pageItems(pageOf('x'))
+  }
+  await assert.rejects(
+    pack(items(), setupFor(collectingSink().sink, { options: { signal } })),
+    (error) => error instanceof PackmeinError && error.code === 'ABORTED',
+  )
+  assert.equal(pulled, false)
+})
+
+test('a sink that throws on the second write ends the run with its error and the spool is released', async () => {
+  const failure = new Error('disk full')
+  let writes = 0
+  const sink: Sink = {
+    async write() {
+      writes += 1
+      if (writes === 2) throw failure
+    },
+  }
+  const { spool, counts } = countingSpool()
+  const items = [...pageItems(IMAGE_PAGE), ...resourceItems('a', sampleBytes(10))]
+  await assert.rejects(pack(items, setupFor(sink, { spool })), (error) => error === failure)
+  assert.equal(counts.releases, 1)
+})
+
+test('one handle used by two images is written twice, read twice, and listed once', async () => {
+  const bytes = sampleBytes(50)
+  const recorder = recordingVerifier()
+  const out = collectingSink()
+  const { spool, counts } = countingSpool()
+  const page = pageOf(h('img', { src: { resource: 'a' } }), h('img', { src: { resource: 'a' } }))
+  const report = await pack(
+    [...pageItems(page), ...resourceItems('a', bytes, 7, { bytes: 50 })],
+    setupFor(out.sink, { verify: recorder.verify, spool }),
+  )
+  assert.equal(text(out.bytes()).split(platformBase64(bytes)).length, 3)
+  assert.equal(counts.reads, 2)
+  assert.equal(report.resources.length, 1)
+  assert.equal(report.resources[0]?.bytes, 50)
+})
+
+test('a blocked resource is reported as blocked, its attribute is dropped and the report is partial', async () => {
+  const out = collectingSink()
+  const items = [
+    ...pageItems(IMAGE_PAGE),
+    {
+      kind: 'resource' as const,
+      handle: 'a',
+      url: 'https://example.test/a',
+      status: 'blocked' as const,
+    },
+  ]
+  const report = await pack(items, setupFor(out.sink))
+  assert.equal(report.status, 'partial')
+  assert.deepEqual(report.resources, [{ url: 'https://example.test/a', outcome: 'blocked' }])
+  assert.deepEqual(
+    report.losses.map((loss) => loss.code),
+    ['resource-unreadable'],
+  )
+  assert.doesNotMatch(text(out.bytes()), /<img[^>]*src/)
+})
+
+test('a loaded resource that nothing uses is discarded and left out of the report', async () => {
+  const { spool, counts } = countingSpool()
+  const report = await pack(
+    [...pageItems(pageOf('x')), ...resourceItems('unused', sampleBytes(5))],
+    setupFor(collectingSink().sink, { spool }),
+  )
+  assert.deepEqual(counts.discards, ['unused'])
+  assert.deepEqual(report.resources, [])
+  assert.equal(report.status, 'complete')
+})
+
+test('losses given by the caller join the serializer losses and make the report partial', async () => {
+  const report = await pack(
+    pageItems(pageOf(h('script', {}))),
+    setupFor(collectingSink().sink, { losses: [{ code: 'frame-unreadable', detail: 'frame 3' }] }),
+  )
+  assert.equal(report.status, 'partial')
+  assert.deepEqual(
+    report.losses.map((loss) => loss.code),
+    ['frame-unreadable', 'element-dropped'],
+  )
+})
+
+test('a resource of 200 MiB in 800 chunks is spooled and written in bounded pieces', async () => {
+  const chunkCount = 800
+  const chunk = new Uint8Array(RECORD_LIMITS.chunkBytes)
+  let spooledBytes = 0
+  const spool = {
+    async write(_handle: string, _index: number, data: Uint8Array) {
+      spooledBytes += data.length
+    },
+    async *read() {
+      for (let index = 0; index < chunkCount; index += 1) yield chunk
+    },
+    async discard() {},
+    async release() {},
+  }
+  async function* items(): AsyncIterable<CaptureItem> {
+    yield* pageItems(IMAGE_PAGE)
+    yield {
+      kind: 'resource',
+      handle: 'a',
+      url: 'https://example.test/a',
+      status: 'loaded',
+      mediaType: 'image/png',
+    }
+    for (let index = 0; index < chunkCount; index += 1) {
+      yield {
+        kind: 'chunk',
+        handle: 'a',
+        index,
+        data: new Uint8Array(RECORD_LIMITS.chunkBytes),
+        last: index === chunkCount - 1,
+      }
+    }
+  }
+  let largestWrite = 0
+  let total = 0
+  const sink: Sink = {
+    async write(bytes) {
+      largestWrite = Math.max(largestWrite, bytes.length)
+      total += bytes.length
+    },
+  }
+  await pack(items(), setupFor(sink, { spool }))
+  assert.equal(spooledBytes, chunkCount * RECORD_LIMITS.chunkBytes)
+  assert.ok(largestWrite <= Math.ceil(RECORD_LIMITS.chunkBytes / 3) * 4)
+  assert.ok(total > chunkCount * RECORD_LIMITS.chunkBytes)
+})
+
+test('text between tokens is written in pieces that stay within one chunk', async () => {
+  const bigText = '東'.repeat(RECORD_LIMITS.textLength)
+  const out = collectingSink()
+  await pack(pageItems(pageOf(h('p', {}, bigText), h('p', {}, bigText))), setupFor(out.sink))
+  assert.ok(out.writes.length > 8)
+  for (const write of out.writes) assert.ok(write.length <= RECORD_LIMITS.chunkBytes)
+  assert.equal(text(out.bytes()).split(bigText).length, 3)
+})
+
+test('a spool that returns other bytes than it was given fails closed', async () => {
+  const items = [...pageItems(IMAGE_PAGE), ...resourceItems('a', sampleBytes(10))]
+  const { spool } = countingSpool()
+  const short = { ...spool, read: () => spool.read('nothing') }
+  const out = collectingSink()
+  await assert.rejects(pack(items, setupFor(out.sink, { spool: short })), isUnsafe)
+  const oversize = {
+    ...spool,
+    async *read() {
+      yield new Uint8Array(RECORD_LIMITS.chunkBytes + 1)
+    },
+  }
+  await assert.rejects(pack(items, setupFor(collectingSink().sink, { spool: oversize })), isUnsafe)
+})

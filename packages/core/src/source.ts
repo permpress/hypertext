@@ -111,7 +111,7 @@ function copyOperation(op: unknown): NodeOp | undefined {
 }
 
 /** A page can hand over getters that throw, so a failure to read an operation is a refusal. */
-function copyOperationOrRefuse(frame: FrameId, op: unknown): NodeOp | undefined {
+export function copyOperationOrRefuse(frame: FrameId, op: unknown): NodeOp | undefined {
   try {
     return copyOperation(op)
   } catch (cause) {
