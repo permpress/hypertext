@@ -36,6 +36,14 @@ Node runs the test files in parallel, so several browsers run at once. Bun skips
 
 `packages/harness/test/hostile.test.ts` runs about 120 hand-written hostile pages through `pack` in one sealed Chrome, then opens each released file offline twice (with and without its policy), four files at a time. It takes about four minutes on a laptop, more under load. Run it alone with `node --test packages/harness/test/hostile.test.ts` from the repository root after `pnpm -r run build`. It prints the Chrome version it used.
 
+## The generated hostile pages run on every `make test`, and on a larger scale by hand
+
+`packages/harness/test/hostile-fuzz.test.ts` builds seeded random pages, packs each one with the Chrome verifier and checks that nothing released is active. A refused page must leave the sink empty. A sample of released files is also opened offline three ways: with its policy, without it, and without it and without the frame sandboxes. Three variables set the size: `HOSTILE_SEEDS` (seeds 1 to N, default 300), `HOSTILE_LOADS` (files opened offline, default 16) and `HOSTILE_ONLY` (one seed; its file is opened only if `HOSTILE_LOADS` allows). A value that is not a whole number, or `HOSTILE_SEEDS=0`, fails the test instead of passing on nothing. A failure prints its seed and its faults at once, and a shrunk page for the first three at the end; replay a seed with `HOSTILE_ONLY=<seed> node --test packages/harness/test/hostile-fuzz.test.ts`. The long run is not part of `make ci`:
+
+```sh
+HOSTILE_SEEDS=10000 node --test packages/harness/test/hostile-fuzz.test.ts
+```
+
 ## Draw fixture images and fonts with code
 
 `pnpm --filter @packmein/harness assets` rewrites them from `packages/harness/src/assets.ts`. A test fails when a committed file differs from what the code draws, so edit the code, not the file.

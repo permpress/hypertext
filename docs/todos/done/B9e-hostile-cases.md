@@ -28,7 +28,7 @@ Prove, in a real Chrome, that the packer releases nothing active and rejects wha
 
 **In scope:** a small record builder for tests; the cases below, each with an expected outcome; the referee run for released files, with and without the content security policy; a recorded Chrome version.
 
-**Out of scope:** generated trees and seeded fuzzing ([B9f](../ready/B9f-hostile-generated-trees.md)); any case that needs CSS rewriting or SVG (the serializer drops both, so those cases check only that nothing of them is released); real pages.
+**Out of scope:** generated trees and seeded fuzzing ([B9f](B9f-hostile-generated-trees.md)); any case that needs CSS rewriting or SVG (the serializer drops both, so those cases check only that nothing of them is released); real pages.
 
 ## Target files
 
