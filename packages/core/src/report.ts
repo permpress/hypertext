@@ -17,7 +17,11 @@ export interface Loss {
   detail: string
 }
 
-/** A timeout with a usable page gives `status: 'partial'`. */
+/**
+ * `status` is `partial` when a resource is not embedded or a loss drops content (`LOSS_DROPS_CONTENT`);
+ * losses that only follow from the options or from policy keep it `complete`. A timeout with a
+ * usable page gives `status: 'partial'`.
+ */
 export interface Report {
   status: 'complete' | 'partial'
   /** Which route captured the page; free-form. */

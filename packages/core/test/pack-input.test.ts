@@ -148,30 +148,40 @@ test('limits.resourceBytes makes a larger resource oversized, with no bytes in t
   assert.equal(counts.writes, 1)
 })
 
-test('limits.totalBytes marks the resource that would pass it, and a later small one still fits', async () => {
-  const page = pageOf(
-    h('img', { src: { resource: 'a' } }),
-    h('img', { src: { resource: 'b' } }),
-    h('img', { src: { resource: 'c' } }),
-  )
+test('limits.totalBytes does not count a loaded resource that no attribute uses', async () => {
+  const page = pageOf(h('img', { src: { resource: 'a' } }), h('img', { src: { resource: 'c' } }))
   const items = [
     ...pageItems(page),
     ...resourceItems('a', sampleBytes(60)),
-    ...resourceItems('b', sampleBytes(60)),
+    ...resourceItems('unused', sampleBytes(500)),
     ...resourceItems('c', sampleBytes(30)),
   ]
+  const { spool, counts } = countingSpool()
   const report = await pack(
     items,
-    setupFor(collectingSink().sink, { options: { limits: { totalBytes: 100 } } }),
+    setupFor(collectingSink().sink, { spool, options: { limits: { totalBytes: 100 } } }),
   )
   assert.deepEqual(
     report.resources.map((resource) => [resource.url.slice(-1), resource.outcome]),
     [
       ['a', 'embedded'],
-      ['b', 'oversized'],
       ['c', 'embedded'],
     ],
   )
+  assert.equal(report.status, 'complete')
+  assert.deepEqual(counts.discards, ['unused'])
+})
+
+test('limits.totalBytes refuses a file whose embeds add up to more, though each resource is within resourceBytes', async () => {
+  const page = pageOf(h('img', { src: { resource: 'a' } }), h('img', { src: { resource: 'b' } }))
+  const items = [
+    ...pageItems(page),
+    ...resourceItems('a', sampleBytes(60)),
+    ...resourceItems('b', sampleBytes(60)),
+  ]
+  const error = await codeOfPack(items, { options: { limits: { totalBytes: 100 } } })
+  assert.equal(error.code, 'INVALID_INPUT')
+  assert.match(error.message, /120 bytes, over limits.totalBytes \(100\)/)
 })
 
 test('limits.nodes of 3 refuses a fourth element or text operation', async () => {

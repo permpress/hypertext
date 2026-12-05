@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   type CaptureItem,
+  LOSS_CODES,
+  LOSS_DROPS_CONTENT,
   PackmeinError,
   pack,
   RECORD_LIMITS,
@@ -317,7 +319,7 @@ test('losses given by the caller join the serializer losses and make the report 
   )
 })
 
-test('a resource of 200 MiB in 800 chunks is spooled and written in bounded pieces', async () => {
+test('a resource of 200 MiB in 800 chunks, with limits.resourceBytes raised, is spooled and written in bounded pieces', async () => {
   const chunkCount = 800
   const chunk = new Uint8Array(RECORD_LIMITS.chunkBytes)
   let spooledBytes = 0
@@ -358,7 +360,8 @@ test('a resource of 200 MiB in 800 chunks is spooled and written in bounded piec
       total += bytes.length
     },
   }
-  await pack(items(), setupFor(sink, { spool }))
+  const resourceBytes = chunkCount * RECORD_LIMITS.chunkBytes
+  await pack(items(), setupFor(sink, { spool, options: { limits: { resourceBytes } } }))
   assert.equal(spooledBytes, chunkCount * RECORD_LIMITS.chunkBytes)
   assert.ok(largestWrite <= Math.ceil(RECORD_LIMITS.chunkBytes / 3) * 4)
   assert.ok(total > chunkCount * RECORD_LIMITS.chunkBytes)
@@ -371,6 +374,65 @@ test('text between tokens is written in pieces that stay within one chunk', asyn
   assert.ok(out.writes.length > 8)
   for (const write of out.writes) assert.ok(write.length <= RECORD_LIMITS.chunkBytes)
   assert.equal(text(out.bytes()).split(bigText).length, 3)
+})
+
+const POLICY_ONLY_LOSSES = LOSS_CODES.filter((code) => !LOSS_DROPS_CONTENT[code])
+const CONTENT_LOSSES = LOSS_CODES.filter((code) => LOSS_DROPS_CONTENT[code])
+
+test('the table of losses that drop content names every loss code, and only those', () => {
+  assert.deepEqual(Object.keys(LOSS_DROPS_CONTENT).sort(), [...LOSS_CODES].sort())
+  assert.deepEqual(POLICY_ONLY_LOSSES.slice().sort(), [
+    'nesting-repaired',
+    'quirks-mode-changed',
+    'state-dropped',
+    'style-dropped',
+  ])
+})
+
+for (const code of POLICY_ONLY_LOSSES) {
+  test(`a report whose only loss is ${code} is complete and lists the loss`, async () => {
+    const losses = [{ code, detail: 'by option or policy' }]
+    const report = await pack(pageItems(pageOf('x')), setupFor(collectingSink().sink, { losses }))
+    assert.equal(report.status, 'complete')
+    assert.deepEqual(report.losses, losses)
+  })
+}
+
+for (const code of CONTENT_LOSSES) {
+  test(`a report with the loss ${code} is partial`, async () => {
+    const report = await pack(
+      pageItems(pageOf('x')),
+      setupFor(collectingSink().sink, { losses: [{ code, detail: 'content is gone' }] }),
+    )
+    assert.equal(report.status, 'partial')
+  })
+}
+
+test('a loss code outside the table is assumed to drop content, even beside policy-only losses', async () => {
+  const report = await pack(
+    pageItems(pageOf('x')),
+    setupFor(collectingSink().sink, {
+      losses: [
+        { code: 'style-dropped', detail: 'style attribute (1)' },
+        { code: 'a-later-step', detail: 'unknown' },
+      ],
+    }),
+  )
+  assert.equal(report.status, 'partial')
+})
+
+test('policy-only losses from the serializer keep a page complete, and a dropped element makes it partial', async () => {
+  const styled = await pack(
+    pageItems(pageOf(h('style', {}, 'p {}'), h('p', { style: 'color: red' }, 'x'))),
+    setupFor(collectingSink().sink),
+  )
+  assert.equal(styled.status, 'complete')
+  assert.deepEqual(
+    styled.losses.map((loss) => loss.code),
+    ['style-dropped'],
+  )
+  const dropped = await pack(pageItems(pageOf(h('script', {}))), setupFor(collectingSink().sink))
+  assert.equal(dropped.status, 'partial')
 })
 
 test('a spool that returns other bytes than it was given fails closed', async () => {
