@@ -1,0 +1,168 @@
+// The lists the serializer applies. Each says which row of the E2 serializer table or of plan
+// section 5.7 it comes from; a list marked "ours" goes beyond E2.
+
+/** E2: "Drop script, noscript, noembed, noframes". */
+export const SCRIPTING_ELEMENTS: ReadonlySet<string> = new Set([
+  'script',
+  'noscript',
+  'noembed',
+  'noframes',
+])
+
+/** E2: "Drop link, base, refresh meta, animation elements". The `meta` case is judged by its attributes. */
+export const HEAD_HAZARD_ELEMENTS: ReadonlySet<string> = new Set([
+  'link',
+  'base',
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
+])
+
+/** Ours: elements that load or embed, or that hold content the serializer does not write (frames come later). */
+export const EMBEDDING_ELEMENTS: ReadonlySet<string> = new Set([
+  'object',
+  'embed',
+  'applet',
+  'param',
+  'template',
+  'iframe',
+  'frame',
+  'frameset',
+])
+
+/** E2: "Reject HTML-namespace svg, math, image, mglyph, malignmark"; a parser would read them as foreign content. */
+export const FOREIGN_LOOKALIKE_ELEMENTS: ReadonlySet<string> = new Set([
+  'svg',
+  'math',
+  'image',
+  'mglyph',
+  'malignmark',
+])
+
+/** E2: "turn plaintext and xmp into pre". */
+export const RENAMED_TO_PRE: ReadonlySet<string> = new Set(['plaintext', 'xmp'])
+
+/** Elements whose content is text only, so no tree can hold an element inside them. */
+export const TEXT_ONLY_ELEMENTS: ReadonlySet<string> = new Set(['title', 'textarea'])
+
+/** E2: "extra newline in pre, textarea, listing"; a parser drops one newline right after the start tag. */
+export const LEADING_NEWLINE_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'textarea', 'listing'])
+
+/** The elements a parser never gives an end tag. */
+export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
+  'area',
+  'base',
+  'basefont',
+  'bgsound',
+  'br',
+  'col',
+  'embed',
+  'frame',
+  'hr',
+  'img',
+  'input',
+  'keygen',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
+])
+
+/** E2: "Loaded resources only as data:, a fragment or about:srcdoc#id". A string value on these is dropped. */
+export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'src',
+  'poster',
+  'data',
+  'background',
+  'action',
+  'formaction',
+  'ping',
+  'srcset',
+  'imagesrcset',
+  'cite',
+  'usemap',
+  'manifest',
+  'longdesc',
+  'codebase',
+])
+
+/** E2: "Strip shadowrootmode and related attributes" and `on*`; `attributionsrc` is flagged by the harness scan. */
+export const DROPPED_ATTRIBUTE_PREFIXES: readonly string[] = ['on', 'shadowroot', 'attributionsrc']
+
+/** E2: "list allowed link schemes". */
+const LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'tel'])
+
+/** Elements whose `href` is a link a reader follows. */
+export const LINK_ELEMENTS: ReadonlySet<string> = new Set(['a', 'area'])
+
+/** Ours: the media types a resource may carry. None holds markup (E4 item 9). */
+export const IMAGE_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+])
+export const PLAYABLE_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/wav',
+  'video/mp4',
+  'video/webm',
+])
+
+/**
+ * The only places a resource may stand, as "element attribute", with the types each takes. E8 saw
+ * a `video/webm` label accepted on `video poster`, so a slot takes one family of types.
+ */
+export const RESOURCE_SLOTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['img src', IMAGE_MEDIA_TYPES],
+  ['video poster', IMAGE_MEDIA_TYPES],
+  ['video src', PLAYABLE_MEDIA_TYPES],
+  ['audio src', PLAYABLE_MEDIA_TYPES],
+  ['source src', PLAYABLE_MEDIA_TYPES],
+])
+
+/** E2: "Element names" are lowercase letters, digits and hyphens. */
+export const ELEMENT_NAME = /^[a-z][a-z0-9-]*$/
+/** E2: "Attribute names by case"; no colon, so every prefixed name fails. */
+export const ATTRIBUTE_NAME = /^[a-z][a-z0-9_.-]*$/
+
+/** `lang` and `dir` on `html`, at most this long, keep the charset inside the first 1,024 bytes. */
+export const MAX_LANG_LENGTH = 64
+export const MAX_DIR_LENGTH = 4
+
+/** The parser stops nesting at 512 open elements, so a deeper tree could not match. */
+export const MAX_ELEMENT_DEPTH = 512
+
+/** E1's policy, verbatim. */
+export const POLICY =
+  "default-src 'none'; img-src data:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' data:; base-uri 'none'; form-action 'none'"
+
+/** The last of the control characters a browser strips from the start of an address. */
+const SPACE = 0x20
+
+/**
+ * The scheme a browser reads from an address, or `undefined` for a relative one. A browser removes
+ * tab, newline and carriage return anywhere and leading controls and spaces before it looks.
+ */
+export function linkScheme(address: string): string | undefined {
+  const withoutBreaks = address.replace(/[\t\n\r]/g, '')
+  let start = 0
+  while (start < withoutBreaks.length && withoutBreaks.charCodeAt(start) <= SPACE) start += 1
+  const cleaned = withoutBreaks.slice(start)
+  const colon = cleaned.indexOf(':')
+  if (colon < 1) return undefined
+  const scheme = cleaned.slice(0, colon).toLowerCase()
+  return /^[a-z][a-z0-9+.-]*$/.test(scheme) ? scheme : undefined
+}
+
+/** A fragment, or an address with one of the allowed schemes. A relative address is not kept. */
+export function isKeptLinkAddress(address: string): boolean {
+  if (address.startsWith('#')) return true
+  const scheme = linkScheme(address)
+  return scheme !== undefined && LINK_SCHEMES.has(scheme)
+}

@@ -36,4 +36,16 @@ export interface Report {
  * The loss codes that fixtures already use. A todo that creates a loss code appends it here;
  * `Loss.code` stays `string`.
  */
-export const LOSS_CODES = ['frame-unreadable', 'resource-unreadable'] as const
+export const LOSS_CODES = [
+  'frame-unreadable',
+  'resource-unreadable',
+  'element-dropped',
+  'attribute-dropped',
+  'reference-dropped',
+  'style-dropped',
+  'state-dropped',
+  'foreign-content-dropped',
+  'media-type-refused',
+  'invalid-nesting-dropped',
+  'quirks-mode-changed',
+] as const
