@@ -97,7 +97,7 @@ export const FORGERIES: HostileCase[] = [
       expect: 'released',
       by: 'escaping',
       options: FIXED_NONCE,
-      losses: ['attribute-dropped'],
+      losses: ['attribute-dropped-by-policy'],
     },
   ),
   forged('forged-split-prefix-by-nul', [el('p', {}, `${HEAD}\0${TAIL}`)], {
@@ -113,7 +113,7 @@ export const FORGERIES: HostileCase[] = [
       expect: 'released',
       // The random nonce protects it; the dropped script is incidental.
       by: 'serializer',
-      losses: ['element-dropped'],
+      losses: ['element-dropped-by-policy'],
     },
   ),
   {
@@ -383,7 +383,7 @@ export const PAGE_HEADS: HostileCase[] = [
       ],
     ),
     {
-      losses: ['element-dropped'],
+      losses: ['element-dropped-by-policy'],
       absent: [/iso-2022-jp/, /refresh/, /<base/, /<link/, /hostile\.invalid/],
     },
   ),
@@ -391,7 +391,7 @@ export const PAGE_HEADS: HostileCase[] = [
     'lang-of-200-characters',
     { ...documentOf(['x']), attributes: [{ name: 'lang', value: 'x'.repeat(200) }] },
     {
-      losses: ['attribute-dropped'],
+      losses: ['attribute-dropped-by-policy'],
       absent: [/lang="x{200}/],
     },
   ),
@@ -404,13 +404,13 @@ export const PAGE_HEADS: HostileCase[] = [
         el('body', { onload: PWN, style: `background:url(${REMOTE}/)`, class: 'a' }, 'x'),
       ],
     },
-    { losses: ['attribute-dropped'], absent: [/onload/, / style=/, /hostile\.invalid/] },
+    { losses: ['attribute-dropped-by-policy'], absent: [/onload/, / style=/, /hostile\.invalid/] },
   ),
   headCase(
     'root-handlers',
     { ...documentOf(['x']), attributes: [{ name: 'onclick', value: PWN }] },
     {
-      losses: ['attribute-dropped'],
+      losses: ['attribute-dropped-by-policy'],
       absent: [/onclick/],
     },
   ),

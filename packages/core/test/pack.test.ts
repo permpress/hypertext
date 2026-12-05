@@ -315,7 +315,7 @@ test('losses given by the caller join the serializer losses and make the report 
   assert.equal(report.status, 'partial')
   assert.deepEqual(
     report.losses.map((loss) => loss.code),
-    ['frame-unreadable', 'element-dropped'],
+    ['frame-unreadable', 'element-dropped-by-policy'],
   )
 })
 
@@ -381,9 +381,10 @@ const CONTENT_LOSSES = LOSS_CODES.filter((code) => LOSS_DROPS_CONTENT[code])
 
 test('adding a code that keeps a report complete needs this list updated', () => {
   assert.deepEqual(INFORMATIONAL_LOSSES.slice().sort(), [
+    'attribute-dropped-by-policy',
+    'element-dropped-by-policy',
     'nesting-repaired',
     'quirks-mode-changed',
-    'state-dropped',
     'style-dropped',
   ])
 })
@@ -432,9 +433,58 @@ test('informational losses from the serializer keep a page complete', async () =
   )
 })
 
-test('a dropped element makes a page partial', async () => {
-  const report = await pack(pageItems(pageOf(h('script', {}))), setupFor(collectingSink().sink))
+test('a page with only policy drops is complete and lists each one', async () => {
+  const page = h(
+    'html',
+    { lang: 'en', onload: 'start()' },
+    h(
+      'head',
+      {},
+      h('link', { rel: 'stylesheet', href: 'https://example.test/a.css' }),
+      h('meta', { 'http-equiv': 'refresh', content: '0;url=/next' }),
+      h('base', { href: '/' }),
+    ),
+    h(
+      'body',
+      {},
+      h('script', {}, 'x()'),
+      h('noscript', {}, 'enable scripts'),
+      h('a', { href: '#a', ping: '/p', onclick: 'x()' }, 'a'),
+    ),
+  )
+  const report = await pack(pageItems(page), setupFor(collectingSink().sink))
+  assert.equal(report.status, 'complete')
+  assert.deepEqual(report.losses.map((loss) => loss.code).sort(), [
+    'attribute-dropped-by-policy',
+    'element-dropped-by-policy',
+  ])
+})
+
+test('an element that is page content, once dropped, makes a page partial', async () => {
+  const report = await pack(pageItems(pageOf(h('object', {}))), setupFor(collectingSink().sink))
   assert.equal(report.status, 'partial')
+  assert.deepEqual(
+    report.losses.map((loss) => loss.code),
+    ['element-dropped'],
+  )
+})
+
+test('a state record makes a page partial until state is written', async () => {
+  const items = [
+    ...pageItems(pageOf(h('input', {}))),
+    {
+      kind: 'state' as const,
+      frame: 0,
+      node: 4,
+      state: { type: 'checked' as const, checked: true },
+    },
+  ]
+  const report = await pack(items, setupFor(collectingSink().sink))
+  assert.equal(report.status, 'partial')
+  assert.deepEqual(
+    report.losses.map((loss) => loss.code),
+    ['state-dropped'],
+  )
 })
 
 test('a spool that returns other bytes than it was given fails closed', async () => {

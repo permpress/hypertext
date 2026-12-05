@@ -124,9 +124,9 @@ test('shadow content follows the same rules as light content', () => {
     '<div><template shadowrootmode="open"><a>link</a><pre>\n\nfirst</pre><title></title></template></div>',
   )
   assert.deepEqual(lossCodes(result), [
-    'element-dropped',
+    'element-dropped-by-policy',
     'reference-dropped',
-    'attribute-dropped',
+    'attribute-dropped-by-policy',
     'invalid-nesting-dropped',
   ])
 })
