@@ -67,11 +67,16 @@ function* capturedStrings(capture: Capture): Iterable<string> {
 }
 
 /** The resource records, noting which ones the serializer looked up: those are the resources some attribute used. */
-class AskedResources extends Map<ResourceHandle, ResourceRecord> {
-  readonly asked = new Set<ResourceHandle>()
+/**
+ * The serializer looks a resource up only when an attribute reaches it, so the lookups say which
+ * resources were used. `serialized.uses` lists the embedded ones only, and the report also needs
+ * the blocked and failed ones.
+ */
+class UsageTrackingResources extends Map<ResourceHandle, ResourceRecord> {
+  readonly usedHandles = new Set<ResourceHandle>()
 
   override get(handle: ResourceHandle): ResourceRecord | undefined {
-    this.asked.add(handle)
+    this.usedHandles.add(handle)
     return super.get(handle)
   }
 }
@@ -79,8 +84,8 @@ class AskedResources extends Map<ResourceHandle, ResourceRecord> {
 interface Skeleton {
   serialized: SerializedFrame
   tokenPrefix: string
-  /** Handles that some attribute asked for. */
-  asked: ReadonlySet<ResourceHandle>
+  /** Handles that some attribute used, whether or not they were embedded. */
+  usedHandles: ReadonlySet<ResourceHandle>
 }
 
 function serializeTop(
@@ -89,7 +94,7 @@ function serializeTop(
   randomHex?: PackOptions['randomHex'],
 ): Skeleton {
   const tokenPrefix = chooseTokenPrefix(capturedStrings(capture), randomHex)
-  const resources = new AskedResources()
+  const resources = new UsageTrackingResources()
   for (const [handle, entry] of capture.resources) resources.set(handle, entry.record)
   const top = capture.frames.get(0)
   if (!top) throw new PackmeinError('INVALID_INPUT', 'the stream has no top frame')
@@ -105,7 +110,7 @@ function serializeTop(
     },
     top.ignored,
   )
-  return { serialized, tokenPrefix, asked: resources.asked }
+  return { serialized, tokenPrefix, usedHandles: resources.usedHandles }
 }
 
 const MAX_REASON_LENGTH = 300
@@ -147,7 +152,7 @@ async function verifySkeleton(
 function reportedResources(capture: Capture, skeleton: Skeleton): ReportResource[] {
   const embedded = new Set(skeleton.serialized.uses.map((use) => use.handle))
   const listed: ReportResource[] = []
-  for (const handle of skeleton.asked) {
+  for (const handle of skeleton.usedHandles) {
     const entry = capture.resources.get(handle)
     if (!entry) continue
     const { record } = entry
@@ -245,6 +250,23 @@ async function packThroughSpool(
   return buildReport(setup, capture, skeleton)
 }
 
+/**
+ * The guard listens to the signal for the length of the run. The packer races the stream, the
+ * verifier, the sink and the spool's writes and discards against it.
+ */
+async function packWithAbortGuard(
+  items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
+  setup: PackOptions,
+  spool: Spool,
+): Promise<Report> {
+  const abort = createAbortGuard(signalOf(setup.options))
+  try {
+    return await packThroughSpool(items, setup, spool, abort)
+  } finally {
+    abort.dispose()
+  }
+}
+
 /** After a failure the release error would hide the failure, so it is dropped. */
 async function releaseAfterFailure(spool: Spool): Promise<void> {
   try {
@@ -266,17 +288,13 @@ export async function pack(
   setup: PackOptions,
 ): Promise<Report> {
   const spool = setup.spool ?? memorySpool()
-  let abort: AbortGuard | undefined
   let report: Report
   try {
-    abort = createAbortGuard(signalOf(setup.options))
-    report = await packThroughSpool(items, setup, spool, abort)
+    report = await packWithAbortGuard(items, setup, spool)
   } catch (error) {
-    abort?.dispose()
     await releaseAfterFailure(spool)
     throw error
   }
-  abort.dispose()
   await spool.release()
   return report
 }

@@ -89,16 +89,15 @@ function copyStylesheet(raw: Record<string, unknown>): StylesheetRecord {
     const segment: unknown = segments[index]
     if (typeof segment === 'string') {
       textLength += segment.length
+      if (textLength > RECORD_LIMITS.textLength) {
+        refuse(`a stylesheet holds more than ${RECORD_LIMITS.textLength} code units`)
+      }
     } else if (!isRecordObject(segment) || typeof segment.resource !== 'string') {
       refuse(`segment ${index} of a stylesheet has a shape no record has`)
     }
-    if (textLength > RECORD_LIMITS.textLength) {
-      refuse(`a stylesheet holds more than ${RECORD_LIMITS.textLength} code units`)
-    }
   }
-  const violation = boundsViolation(copy)
-  if (violation) refuse(violation)
-  return { kind: 'stylesheet', frame: copy.frame, scope: copy.scope, segments: [] }
+  // `copyItem` checks `media` next; the segments were judged above, and the copy holds none.
+  return copy
 }
 
 function copyElementState(raw: unknown): ElementState {

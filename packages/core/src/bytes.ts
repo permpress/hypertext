@@ -39,6 +39,8 @@ const BASE64_ALPHABET = Uint8Array.from(
 const BASE64_PADDING = '='.charCodeAt(0)
 const SIX_BITS = 0x3f
 
+// `?? 0` below only satisfies the checker for indexed access; every index is in range.
+
 /** Appends a fresh `chunk` to the bytes left over from the last one. */
 function joined(carry: Uint8Array, chunk: Uint8Array): Uint8Array {
   const bytes = new Uint8Array(carry.length + chunk.length)

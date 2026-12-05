@@ -26,7 +26,7 @@ function countOccurrences(text: string, part: string, limit: number): number {
 }
 
 /** What may follow a token: the closing quote of its attribute, which inside `srcdoc` is written as `&quot;`, or `&amp;quot;` one level deeper, and so on. */
-const TOKEN_ENDING = /["]|&(?:amp;)*quot;/y
+const TOKEN_ENDING = /"|&(?:amp;)*quot;/y
 
 function checkAnchor(html: string, { use, at }: TokenSite): void {
   const lead = `data:${use.mediaType};base64,`
@@ -82,18 +82,19 @@ const TEXT_UNITS_PER_WRITE = Math.floor(RECORD_LIMITS.chunkBytes / 3)
 const HIGH_SURROGATE_START = 0xd800
 const HIGH_SURROGATE_END = 0xdbff
 
-/** Cuts at `limit` units, but never between the halves of a surrogate pair. */
-function sliceEnd(text: string, start: number): number {
+/** Where the slice that starts at `start` ends: at most `TEXT_UNITS_PER_WRITE` units on, and never between the halves of a surrogate pair. */
+function endOfSlice(text: string, start: number): number {
   const end = Math.min(text.length, start + TEXT_UNITS_PER_WRITE)
-  const code = text.charCodeAt(end - 1)
-  const splitsPair = end < text.length && code >= HIGH_SURROGATE_START && code <= HIGH_SURROGATE_END
+  if (end === text.length) return end
+  const lastCode = text.charCodeAt(end - 1)
+  const splitsPair = lastCode >= HIGH_SURROGATE_START && lastCode <= HIGH_SURROGATE_END
   return splitsPair ? end - 1 : end
 }
 
 async function writeText(output: SkeletonOutput, text: string): Promise<void> {
   for (let start = 0; start < text.length; ) {
     output.abort.check()
-    const end = sliceEnd(text, start)
+    const end = endOfSlice(text, start)
     await output.abort.race(output.sink.write(encodeUtf8(text.slice(start, end))))
     start = end
   }

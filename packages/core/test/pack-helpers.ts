@@ -48,7 +48,7 @@ export function resourceHeader(
   }
 }
 
-/** A resource record followed by its chunks, cut at the given sizes (the last cut repeats). */
+/** A resource record followed by its chunks, each `chunkSize` bytes long except the last. */
 export function resourceItems(
   handle: string,
   bytes: Uint8Array,

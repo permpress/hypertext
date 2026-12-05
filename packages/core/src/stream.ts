@@ -71,6 +71,7 @@ interface ResourceEntry {
   record: ResourceRecord
   /** Raw bytes counted from the chunks, whether they were kept or not. */
   bytes: number
+  /** Fixed when the header arrives; `record.status` changes later. */
   expectsChunks: boolean
   nextIndex: number
   sealed: boolean
@@ -81,7 +82,7 @@ export interface Capture {
   resources: Map<ResourceHandle, ResourceEntry>
 }
 
-export interface ReaderEnvironment {
+interface ReaderEnvironment {
   spool: Spool
   limits: PackLimits
   abort: AbortGuard
@@ -146,18 +147,18 @@ function createReader(environment: ReaderEnvironment) {
   let operationCount = 0
   let heldUnitCount = 0
   /** Frames, resources and chunks: a ceiling, so that none can pile up. */
-  let otherCount = 0
-  /** Bytes in the spool now. */
+  let framesResourcesChunksCount = 0
+  /** Bytes in the spool now: every loaded resource counts, used or not, because whether a page uses it is known only after the stream ends. */
   let keptBytes = 0
 
-  function countOthers(count: number): void {
-    otherCount += count
-    if (otherCount > RECORD_LIMITS.nodes) {
+  function countFramesResourcesChunks(count: number): void {
+    framesResourcesChunksCount += count
+    if (framesResourcesChunksCount > RECORD_LIMITS.nodes) {
       refuse(`more than ${RECORD_LIMITS.nodes} frames, resources and chunks`)
     }
   }
 
-  function chargeOperations(count: number): void {
+  function chargeSerializerBudget(count: number): void {
     operationCount += count
     if (operationCount > RECORD_LIMITS.nodes) {
       refuse(`more than ${RECORD_LIMITS.nodes} operations and unwritten records`)
@@ -177,7 +178,7 @@ function createReader(environment: ReaderEnvironment) {
 
   function acceptFrame(record: FrameRecord): void {
     if (capture.frames.has(record.frame)) refuse(`frame ${record.frame} has two frame records`)
-    countOthers(1)
+    countFramesResourcesChunks(1)
     capture.frames.set(record.frame, { frame: record, ops: [], ignored: [] })
   }
 
@@ -185,7 +186,7 @@ function createReader(environment: ReaderEnvironment) {
     for (const op of ops) {
       if (op.op !== 'shadow') nodeCount += 1
     }
-    chargeOperations(ops.length)
+    chargeSerializerBudget(ops.length)
     if (nodeCount > limits.nodes) {
       refuse(`more than ${limits.nodes} element and text operations (limits.nodes)`)
     }
@@ -194,7 +195,7 @@ function createReader(environment: ReaderEnvironment) {
 
   function acceptResource(record: ResourceRecord): void {
     if (capture.resources.has(record.handle)) refuse(`resource "${record.handle}" has two records`)
-    countOthers(1)
+    countFramesResourcesChunks(1)
     const expectsChunks = record.status === 'loaded'
     capture.resources.set(record.handle, {
       record,
@@ -205,7 +206,6 @@ function createReader(environment: ReaderEnvironment) {
     })
   }
 
-  /** Counts every loaded resource, used or not: whether a page uses it is known only after the stream ends. */
   function exceedsLimits(entry: ResourceEntry, chunkLength: number): boolean {
     const { resourceBytes, totalBytes } = limits
     const tooBig = resourceBytes !== undefined && entry.bytes > resourceBytes
@@ -214,7 +214,9 @@ function createReader(environment: ReaderEnvironment) {
   }
 
   async function markOversized(entry: ResourceEntry, chunkLength: number): Promise<void> {
-    keptBytes -= entry.bytes - chunkLength
+    // `entry.bytes` includes this chunk, which was never added to `keptBytes`.
+    const earlierChunkBytes = entry.bytes - chunkLength
+    keptBytes -= earlierChunkBytes
     entry.record.status = 'oversized'
     await abort.race(spool.discard(entry.record.handle))
   }
@@ -229,10 +231,11 @@ function createReader(environment: ReaderEnvironment) {
       refuse(`resource "${chunk.handle}" has chunk ${chunk.index}, expected ${entry.nextIndex}`)
     }
     // An empty chunk costs a spool entry, so chunks count against the ceiling for frames and resources.
-    countOthers(1)
+    countFramesResourcesChunks(1)
     entry.nextIndex += 1
     entry.bytes += chunk.data.length
     entry.sealed = chunk.last
+    // An earlier chunk made it oversized: its bytes are still counted, but nothing is kept.
     if (entry.record.status !== 'loaded') return
     if (exceedsLimits(entry, chunk.data.length)) {
       await markOversized(entry, chunk.data.length)
@@ -251,7 +254,7 @@ function createReader(environment: ReaderEnvironment) {
         return acceptNodes(frameOf(item.frame), item.ops)
       case 'stylesheet':
       case 'state':
-        chargeOperations(1)
+        chargeSerializerBudget(1)
         frameOf(item.frame).ignored.push(item)
         return
       case 'resource':

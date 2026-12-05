@@ -8,7 +8,7 @@ import type { ResourceHandle } from './records.ts'
 export interface Spool {
   /** Chunks of one resource arrive with `index` 0, 1, 2 and so on. */
   write(handle: ResourceHandle, index: number, data: Uint8Array): Promise<void>
-  /** The chunks of one resource, in index order. */
+  /** The chunks of one resource, in index order, each at most `RECORD_LIMITS.chunkBytes` long and together as many bytes as were written; the packer fails the run otherwise. */
   read(handle: ResourceHandle): AsyncIterable<Uint8Array>
   /** Drops the chunks of one resource. */
   discard(handle: ResourceHandle): Promise<void>
