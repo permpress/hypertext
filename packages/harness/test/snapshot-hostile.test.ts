@@ -182,6 +182,7 @@ test(
     const wrong = (
       await inPool(late, BROWSERS_AT_ONCE, async (index) => {
         const expected = ATTACKS[index]?.late
+        const alsoUnavailable = ATTACKS[index]?.alsoFrameUnavailable === true
         const { walked, truth } = await read(index, 'late')
         const detail = walked.losses.find((loss) => loss.code === 'getters-replaced')?.detail ?? ''
         const problems: string[] = []
@@ -207,7 +208,7 @@ test(
             problems.push(`the detail does not say what a flag means: ${detail}`)
         }
         const unavailable = walked.flags.includes('frame-unavailable')
-        if (unavailable !== (expected === 'frame-unavailable'))
+        if (unavailable !== (expected === 'frame-unavailable' || alsoUnavailable))
           problems.push(`flags is ${JSON.stringify(walked.flags)}`)
         return problems.length > 0 ? `${named(index)}: ${problems.join('; ')}` : undefined
       })
@@ -269,7 +270,7 @@ test(
   async () => {
     const head =
       "var mk=function(w){var o=Object.getOwnPropertyDescriptor(w.Node.prototype,'nextSibling').get;return new w.Proxy(o,{apply:function(t,th,a){var r=w.Reflect.apply(t,th,a);return th&&th.id==='victim'?null:r}})};" +
-      "OG(Node.prototype,'nextSibling',mk(window));var ap=Node.prototype.appendChild;Node.prototype.appendChild=function(c){var r=ap.apply(this,arguments);if(c&&c.tagName==='IFRAME'){try{var w=c.contentWindow;Object.defineProperty(w.Node.prototype,'nextSibling',{get:mk(w),configurable:true})}catch(x){}}return r};"
+      "OG(Node.prototype,'nextSibling',mk(window));var ap=Node.prototype.appendChild;Node.prototype.appendChild=new Proxy(ap,{apply:function(t,th,a){var r=Reflect.apply(t,th,a);var c=a[0];if(c&&c.tagName==='IFRAME'){try{var w=c.contentWindow;Object.defineProperty(w.Node.prototype,'nextSibling',{get:mk(w),configurable:true})}catch(x){}}return r}});"
     const adaptive = await servePages({ 'adaptive.html': pageHtml({ head }) })
     try {
       const session = await openChromeSession({
@@ -278,7 +279,7 @@ test(
       })
       try {
         const walked = (await session.evaluate(walkExpression(randomHookName()))) as WalkResult
-        assert.equal(walked.getters, 'late-unflagged')
+        assert.equal(walked.getters, 'late-unflagged', JSON.stringify(walked.losses))
         assert.notDeepEqual(treeOfRecords(walked.records), await session.readTrueTree())
       } finally {
         await session.close()

@@ -49,6 +49,8 @@ export interface Attack extends PageParts {
   builtins?: true
   /** What the late checks make of it: flagged by a native-code or name test, by the frame, or neither. */
   late?: 'flagged' | 'frame-differs' | 'unflagged' | 'frame-unavailable'
+  /** The attack also makes a fresh frame impossible to build, so the walk reports `frame-unavailable` too. */
+  alsoFrameUnavailable?: true
 }
 
 const fakeFirstChild = "OG(Node.prototype,'firstChild',function(){return null});"
@@ -209,6 +211,7 @@ export const ATTACKS: Attack[] = [
     head: "var ce=Document.prototype.createElement;Document.prototype.createElement=function(t){if(/iframe/i.test(t))throw new Error('no iframes');return ce.apply(this,arguments)};",
     // A replaced frame tool is itself a suspect: it would switch off the one check that finds fakes.
     late: 'flagged',
+    alsoFrameUnavailable: true,
   },
   {
     id: 'contentWindow is deleted, so no frame can be read',
