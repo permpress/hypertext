@@ -372,7 +372,7 @@ Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes t
 | 6 | [B6](../todos/done/B6-firefox-and-webkit.md): offline checks in Firefox and WebKit | Correct files pass; gaps listed |
 | 7 | [B7](../todos/done/B7-state-and-cost-measures.md): state, size, time and memory measures | Each planted change fails |
 | 8 | [B8](../todos/done/B8-record-and-report-types.md): record, report and option types in `core` | Typecheck |
-| 9 | Serializer and browser verifier, in seven pull requests: [B9a](../todos/done/B9a-serializer-documents.md) documents, [B9b](../todos/done/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/done/B9c-spooling-packer.md) spooling packer, [B9d](../todos/done/B9d-browser-verifier.md) browser verifier, [B9e](../todos/ready/B9e-hostile-cases.md) and [B9f](../todos/ready/B9f-hostile-generated-trees.md) hostile cases, and [B9g](../todos/done/B9g-nesting-repair.md) the nesting repair loop (D21), which needs B9c and B9d | Hostile cases from E2 |
+| 9 | Serializer and browser verifier, in seven pull requests: [B9a](../todos/done/B9a-serializer-documents.md) documents, [B9b](../todos/done/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/done/B9c-spooling-packer.md) spooling packer, [B9d](../todos/done/B9d-browser-verifier.md) browser verifier, [B9e](../todos/done/B9e-hostile-cases.md) and [B9f](../todos/ready/B9f-hostile-generated-trees.md) hostile cases, and [B9g](../todos/done/B9g-nesting-repair.md) the nesting repair loop (D21), which needs B9c and B9d | Hostile cases from E2 |
 | 10 | [B10](../todos/ready/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
 | 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
 
@@ -382,7 +382,7 @@ The owner settled the two choices that row 9 waited on. D20: the packer verifies
 
 The owner settled four more choices on 2026-12-05. D22: B10 builds the early hook, the frozen object and the isolated-world walk, and adds the `getters` report field, the `frame-unavailable` flag and the loss `getters-replaced`. D23: B8's types get no changeset until B9 onward gives them a use. D24: B9 to B10 drop all CSS and report `style-dropped`. D25: one set of limits applies on every route for now, with frame depth 8.
 
-The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/ready/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
+The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
 Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 

@@ -328,3 +328,20 @@ test(
     })
   },
 )
+
+const CLOBBERING_NAMES = ['attributes', 'childNodes', 'nodeType', 'localName', 'namespaceURI', 'id']
+
+test(
+  'controls named like properties of their form do not change what is read',
+  BROWSER_TEST,
+  async () => {
+    const controls = CLOBBERING_NAMES.map((name) => ({ name: 'input', attributes: { name } }))
+    const written = writePages([
+      pageOf([{ name: 'form', attributes: { 'data-k': 'v' }, children: controls }]),
+    ])
+    assert.deepEqual(await verify(written.bytes, written.tree), { ok: true })
+    // A handler that the serializer did not mean to write is still seen: it is not hidden by the controls.
+    const planted = written.html.replace('<form ', '<form onclick="1" ')
+    assert.equal(failureOf(await verify(planted, written.tree)).reason, 'violation')
+  },
+)

@@ -26,6 +26,10 @@ The offline and live-page tests start the Google Chrome found at its usual macOS
 
 Node runs the test files in parallel, so several browsers run at once. Bun skips the tests that start Chrome, except one in `chrome.test.ts`, which checks that the browser starts, answers through its pipes and is cleaned up. As of December 2026, with every test on both runtimes, the package tests took about as long on Bun as on Node: six minutes or more each on macOS. A new test that starts Chrome takes the `BROWSER_TEST` options from `offline-helpers.ts`.
 
+## The hostile cases are the slowest test file
+
+`packages/harness/test/hostile.test.ts` runs about 120 hand-written hostile pages through `pack` in one sealed Chrome, then opens each released file offline twice (with and without its policy), four files at a time. It takes about four minutes on a laptop, more under load. Run it alone with `node --test packages/harness/test/hostile.test.ts` from the repository root after `pnpm -r run build`. It prints the Chrome version it used.
+
 ## Draw fixture images and fonts with code
 
 `pnpm --filter @packmein/harness assets` rewrites them from `packages/harness/src/assets.ts`. A test fails when a committed file differs from what the code draws, so edit the code, not the file.

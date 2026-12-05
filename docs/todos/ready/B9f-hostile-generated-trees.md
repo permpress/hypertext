@@ -20,7 +20,7 @@ Show, over many generated trees, what E2 showed for 10,000: nothing released is 
 
 - [E2 result](../../research/capture-engine/hostile-round-trip.md), "Generated trees found no active content": seeds 1 to 10,000, even seeds with a mild vocabulary and odd seeds with a chaotic one. The `DOMParser` verifier gave the same verdict as a file load on all of them and released 7,884 of 10,000. The first version of the serializer, on seeds 1 to 2,000, ran no code but made 3 requests.
 - The spike's generator is `spikes/hostile-round-trip/src/fuzz.js` on branch `spike/e2-hostile-round-trip` (commit `e3bd190`). It built trees in an inert document; this todo builds records instead.
-- [B9e](B9e-hostile-cases.md): the builder, the pipeline and the referee.
+- [B9e](../done/B9e-hostile-cases.md): the builder, the pipeline and the referee.
 
 ## Scope
 

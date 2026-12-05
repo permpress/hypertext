@@ -194,3 +194,8 @@ The serializer cannot see a closed shadow root from page script. The tightened v
 - An attribute allow-list for HTML; the tightened version still blocks attributes by name.
 
 Agreement between `DOMParser` and the file load compares one Chrome build with itself. Random testing with these seeds cannot show that no other bypass exists.
+
+## Note, 2026-12-05: form clobbering
+
+Running the cases through the packer (B9e) showed one gap in the verifier rules. A control named like a form property (`attributes`, `childNodes`, `nodeType`) shadows that property on the form, so a verifier that read `form.attributes` missed a planted `onclick` and refused clean pages. `parseTree` now reads every DOM property through the prototype getter.
+
