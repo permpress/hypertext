@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `B8` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.3, 5.4, 6 and 9.2 (row 8), decision D18 |
 | Depends on | B7 |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
