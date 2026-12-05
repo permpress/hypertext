@@ -1,8 +1,8 @@
-# The walker can trust getters saved before page code runs, and must report a possible tampering where it cannot
+# The walker can trust getters saved before page code runs, and must report possible tampering where it cannot
 
 **As of December 2026.** Experiment E10 asked what the in-page walker may trust when a hostile page replaced prototype getters, built-ins or iterators before the bundle ran (the open question in [B10](../../todos/ready/B10-page-walker-and-bundle.md)). Code is in `spikes/clean-getters/` on branch [`spike/e10-clean-getters`](https://github.com/permpress/packmein/tree/spike/e10-clean-getters/spikes/clean-getters) (commit `42a6e43`), which is never merged. Raw results were written to its git-ignored `out/` folder and are not committed.
 
-## The verdict is "partly": only getters saved before page code ran were fully safe
+## The verdict is "partly": only getters saved before page code ran, or an isolated world, were fully safe
 
 The pass condition was stated before the runs: an option passes if the walker reads the true tree for every attack, or fails loudly or flags the tampering when it cannot. Silent wrong data is the failure that matters. The true tree is the one that Chrome's DevTools Protocol (CDP) reads with `DOM.getDocument` and `pierce`, which runs no page script.
 
@@ -10,7 +10,7 @@ The pass condition was stated before the runs: an option passes if the walker re
 |---|---|---|---|---|---|
 | Naive reads (`el.firstChild`, `for…of`, `push`) | 39 of 66 | 25 | 0 | 2 | Control, not an option |
 | (a) Saved getters, early hook | 66 of 66 | 0 | 0 | 0 | Same result in Chrome, Firefox and WebKit |
-| (a) Saved getters, late injection | 26 of 66 | 4 | 28 | 8 | Flags come from the checks below |
+| (a) Saved getters, late injection (with the native-code and name checks) | 26 of 66 | 4 | 28 | 8 | Flags come from the checks below |
 | (b) Pristine frame, late | 50 of 66 | 2 | 3 | 11 | The frame can be poisoned or refused |
 | (b) Pristine frame, methods saved early | 63 of 66 | 1 | 2 | 0 | A `load` listener poisons the new frame |
 | (c) Late walk with checks | 26 of 66 | 2 | 30 | 8 | The frame comparison catches 2 attacks that late (a) misses |
@@ -41,7 +41,7 @@ The walkers follow B10's saved-getter design and a few rules the spike found nec
 - The early hook is an `addScriptToEvaluateOnNewDocument` script (Chrome) or an init script (Playwright) that keeps the saved functions in a closure and exposes one non-writable window property holding a frozen object.
 - Descriptors are read from own properties only, because an inherited `get` on `Object.prototype` can stand in for a data property such as `NamedNodeMap.prototype.item`.
 
-The walker's checks changed after the first review round (a name check, own-property reads, the frozen hook, four more attacks), and the full matrix and the polyfill runs were repeated in all three engines. The policy, side-effect, style and cost runs came from the first pass; the changes add a few comparisons per capture and do not change those results. Firefox and WebKit report through `console.log` and a timer saved by the init script at document start, so their "late" runs used an early-saved reporting channel.
+The walker's checks changed after the first review round (a name check, own-property reads, the frozen hook, four more attacks), and the full matrix and the polyfill runs were repeated in all three engines. The policy, side-effect, style and cost runs came from the first pass, and the Chrome ones ran on spike code that is in neither commit (the walker was unchanged). The later changes add a few comparisons per capture and are expected not to change those results; they were not rerun. The unfrozen-hook result can be reproduced with `E10_NOFREEZE=1 node run-matrix.mjs chrome hook-api`; its output was not kept. Firefox and WebKit report through `console.log` and a timer saved by the init script at document start, so their "late" runs used an early-saved reporting channel.
 
 ## Naive reads were wrong on 25 of 66 attacks, and early saved getters read all 66 true
 
@@ -49,7 +49,7 @@ Naive reads were silently wrong on 25 of 66 attacks. They failed on replaced acc
 
 | Attack group | Naive | (a) early | (a) late |
 |---|---|---|---|
-| Replaced prototype accessors | wrong, or true when the walker never reads that accessor (`childNodes` attacks hit it, `firstChild` attacks did not) | true | wrong, flagged or threw |
+| Replaced prototype accessors (a selection of the 66, not a sum) | wrong, or true when the walker never reads that accessor (`childNodes` attacks hit it, `firstChild` attacks did not) | true | wrong, flagged or threw |
 | Iterators, `Array.from`, `Object.prototype` and `Array.prototype` setters, `push` | wrong | true | true |
 | Own accessors and swapped prototypes on nodes | wrong | true | true |
 | Getter that answers differently on a second read, mutates the tree, or returns `document.all` | 4 of 5 true, because the naive walker never reads `firstChild` | true | wrong, flagged |
@@ -57,11 +57,11 @@ Naive reads were silently wrong on 25 of 66 attacks. They failed on replaced acc
 | Frozen or sealed prototypes, nothing replaced (2) | true | true | true |
 | `JSON`, `Map`, `Set`, `MutationObserver`, `Symbol`, `defineProperty` traps | true | true | true |
 
-Three points need saying. First, the early saved walk runs no page code, so a getter that changes the tree during the walk (time of check) cannot fire; the late walk fired it and changed the page mid-walk. Second, the page's tampering of `Map`, `Set`, `JSON` and `MutationObserver` did not matter because the walker uses none of them, and a later design that adds one inherits the hole. Third, the same saved getters called as `getter.call(node)` and stored in an ordinary array (`A-early-call`) read wrong, with no flag, on 4 attacks: setters on `Object.prototype` and `Array.prototype`, `Array.prototype.push`, and `Function.prototype.call`. Saving the getters is not enough, because the way they are called and the way results are stored also matter.
+Three points follow. First, the early saved walk runs no page code, so a getter that changes the tree during the walk (time of check against time of use) cannot fire. The late walk fired it and changed the page mid-walk. Second, the page's tampering of `Map`, `Set`, `JSON` and `MutationObserver` did not matter because the walker uses none of them, and a later design that adds one inherits the hole. Third, the same saved getters called as `getter.call(node)` and stored in an ordinary array (`A-early-call`) read wrong, with no flag, on 4 attacks: setters on `Object.prototype` and `Array.prototype`, `Array.prototype.push`, and `Function.prototype.call`. Saving the getters is not enough, because the way they are called and the way results are stored also matter.
 
 A frozen `Node.prototype` after a replacement cannot be repaired, so the late walker reads the attacker's getter. Freezing without replacement changed nothing.
 
-A style read behaves the same way. With `getComputedStyle` and `getPropertyValue` replaced, the naive read and the late saved read both returned `none` for a `p` whose true `display` is `block`; the early saved read and a frame read returned `block`. The B10 walker reads no styles, so this was one probe.
+A style read behaves the same way. With `getComputedStyle` and `getPropertyValue` replaced, the naive read and the late saved read both returned `none` for a `p` whose true `display` is `block`; the early saved read and a frame read returned `block`. The B10 walker reads no styles, so this was one probe, in Chrome only.
 
 ## Late injection is wrong in the same cases, and detection catches most but not the adaptive ones
 
@@ -74,7 +74,7 @@ The checks in option (c) are cheap and detect most JavaScript replacements:
 - **Double read.** Reading each value twice flagged the getter that answers differently on a second read and the `toString` side-effect object. Both were already flagged by the first two tests, so the double read added no detection of its own here.
 - **Comparison with a frame.** A full second walk through a frame's getters, compared token by token, caught the two attacks that the other tests miss (`proxy-getter` and `native-text-getter`). It is the only check that did.
 
-What the checks cannot see is a Proxy around a native getter on the page's realm plus the same Proxy kind in the new frame. A fully spoofed name defeats the name test in the same way. `Function.prototype.toString` on a callable Proxy returns native text, and a Proxy keeps the target's `name`. On `adaptive-proxy-load` and `adaptive-proxy-append`, every late route and every check read the same wrong tree and raised no flag. A page that is willing to do this defeats late detection. Detection is evidence of tampering, never proof of its absence. In four runs the frame was unavailable (`createElement` hooks, a deleted `HTMLIFrameElement`, a replaced `Function.prototype.call`), the tree was true, and (c) still raised `frame-unavailable`.
+What the checks cannot see is a Proxy around a native getter on the page's realm plus the same Proxy kind in the new frame. A fully spoofed name defeats the name test in the same way. `Function.prototype.toString` on a callable Proxy returns native text, and a Proxy keeps the target's `name`. On `adaptive-proxy-load` and `adaptive-proxy-append`, every late route and every check read the same wrong tree and raised no flag. A page that is willing to do this defeats late detection. Detection is evidence of tampering, never proof of its absence. One cause of an unavailable frame is a bug of the spike: its final frame code calls `Object.prototype.hasOwnProperty.call`, so a replaced `Function.prototype.call` broke the late frame and one of the 11 late (b) failures. In four runs the frame was unavailable (`createElement` hooks, a deleted `HTMLIFrameElement`, a replaced `Function.prototype.call`), the tree was true, and (c) still raised `frame-unavailable`.
 
 ## A frame helps only when its creation is not hooked, and it changes the page
 
@@ -97,7 +97,7 @@ Policy tests used the control page with six response headers. `require-trusted-t
 
 The frame also changes the page. In Chrome, one frame run on a page with a `MutationObserver` and a capturing `load` listener produced 2 mutation records (the insert and the remove), 1 `load` event, and an `IFRAME` among the added nodes. The saved-getter walk produced none of these. B10's own text names this cost ("adds a DOM node and mutates it").
 
-## The saved walk costs 3 ms on 10,000 nodes, a frame adds 1 to 4 ms, and a full comparison costs 10 to 17 ms
+## The saved walk costs 3 to 4 ms on 10,000 nodes, a frame adds 1 to 4 ms, and a full comparison costs 10 to 17 ms
 
 The test page held 10,010 element and text nodes (55,825 tokens). Each figure is the median of 7 runs after one warm-up, from `performance.now()` inside the page, in milliseconds.
 
@@ -129,8 +129,8 @@ The early hook raised no flag on any of them, because it saves the natives befor
 
 ## Recommendation (opinion): save at the early hook, prefer the isolated world, report late tampering, and drop the frame as a source
 
-1. **Build option (a) as the default read path.** Capture at document start and expose only one frozen object. Call only through the saved `Reflect.apply`, store into null-prototype objects, and use no iterator, `Map`, `JSON` or recursion in the walk. It read the true tree on 66 of 66 attacks in three engines for about 3 ms on 10,000 nodes.
-2. **Where CDP drives the page (the Chrome route), run the walk in an isolated world** (`Page.createIsolatedWorld`). It read the true tree on 66 of 66 attacks, needs no hook, and has no tamper channel in the corpus. Closed shadow roots need a hook that runs before page code in any case.
+1. **Build option (a) as the default read path.** Capture at document start and expose only one frozen object. Call only through the saved `Reflect.apply`, store into null-prototype objects, and use no iterator, `Map`, `JSON` or recursion in the walk. It read the true tree on 66 of 66 attacks in three engines for 3 ms (Chrome) to 4 ms (Firefox, WebKit) on 10,000 nodes.
+2. **Where CDP drives the page (the Chrome route), run the walk in an isolated world** (`Page.createIsolatedWorld`), still with the saved getters. The isolated world read the true tree on 66 of 66 attacks and needs no hook. The walker run there was the naive one. The corpus has no page with a named control such as `<input name="attributes">`, which clobbers properties in every world, so the isolated world alone is not shown to be enough. Closed shadow roots need a hook that runs before page code in any case.
 3. **Where only late injection is possible (a script tag, a bookmarklet), accept the limit and report it.** Use option (c): the native-code and name tests, and a frame comparison where a frame can be made. The double read is cheap but added no detection here. Flag the capture, do not trust an unflagged one as proof, and let the host refuse a flagged capture.
 4. **Do not build (b) as the source of truth.** Early, it adds nothing over (a). Late, it fails when the page is hostile (11 threw, 2 silent), and a `load` listener defeats it even when its methods were saved. Keep a frame only as the comparison step of (c), where it caught two stealth attacks that the other checks missed.
 
@@ -138,21 +138,21 @@ The early hook raised no flag on any of them, because it saves the natives befor
 
 | Option | Change to B10 |
 |---|---|
-| (a) | Split `inject.ts` into an `install` script that runs at document start and a `run` call that uses it; the Chrome route registers `install` with `Page.addScriptToEvaluateOnNewDocument`. Save `Reflect.apply`, `Object.create`, `Object.getOwnPropertyDescriptor`, `Function.prototype.toString` and `String.prototype.indexOf` as well, and add `NamedNodeMap.length` and `item`, `Element.shadowRoot` and `Document.documentElement` to the saved list. Call with `Reflect.apply` (not `.call`), keep `walk`'s state in null-prototype objects, and drop `for…of`, spread and `push` from the read path. Keep the saved functions in a closure, and expose one non-writable property that holds a frozen object (an unfrozen object let a page replace the methods); read descriptors from own properties only; do not set `globalThis.__packmein` before the walk. |
+| (a) | Split `inject.ts` into an `install` script that runs at document start and a `run` call that uses it; the Chrome route registers `install` with `Page.addScriptToEvaluateOnNewDocument`. Save `Reflect.apply`, `Object.create`, `Object.getOwnPropertyDescriptor`, `Function.prototype.toString` and `String.prototype.indexOf` as well, and add `NamedNodeMap.length` and `item`, `Element.shadowRoot` and `Document.documentElement` to the saved list. Call with `Reflect.apply` (not `.call`), keep `walk`'s state in null-prototype objects, and drop `for…of`, spread and `push` from the read path. Keep the saved functions in a closure. Expose one non-writable `window` property, under a name the install picks, that holds a frozen object (an unfrozen object let a page replace the methods), and set no other global before the walk. Save `Object.prototype.hasOwnProperty` too, and read descriptors from own properties only. |
 | (b) | The above for the early part, and a frame helper that creates, reads and removes the frame, with saved `createElement`, `appendChild`, `remove` and `contentWindow`. Needs a loss for a refused or unreadable frame, and accepts one inserted node, two mutation records and one `load` event on the page. Not recommended. |
-| (c) | Keep today's late `saveGetters`, add the native-code and name tests, read descriptors from own properties only, add the frame comparison (the only check that caught `proxy-getter` and `native-text-getter`) and an optional double read, and add a report field. Everything the report says rests on the flag, so the host decides what to do with a flagged capture. |
+| (c) | Keep today's late `saveGetters`, add the native-code and name tests, read descriptors from own properties only, add the frame comparison (the only check that caught `proxy-getter` and `native-text-getter`) and an optional double read, and add a report field. The frame comparison brings the frame's side effects (one inserted node, two mutation records, one `load` event the page can see), measured for (c) as for (b). Everything the report says rests on the flag, so the host decides what to do with a flagged capture. |
 | Isolated world | The Chrome route evaluates the bundle with the `contextId` of an isolated world instead of the page's; the in-page route cannot. |
 
 ### What the report must say
 
-Proposed wording, ours. Add a loss code `getters-tampered`, whose detail lists the flagged names. Add a report field with one of three values. Add a separate flag `frame-unavailable` that can accompany any late value. The values are: `saved-early` (getters saved before page code, or read in an isolated world), `saved-late-unflagged` (late, no tampering seen, which is not a guarantee) and `saved-late-flagged`. A report with `saved-late-unflagged` must say that a page built to hide its tampering passes the checks. A capture with `getters-tampered` is `partial`, never `complete`.
+Proposed wording, ours. Add a loss code `getters-replaced`, whose detail lists the flagged names; it says a JavaScript function stands where a native getter was, which a harmless library can cause. Add a report field `getters` with one of four values: `early` (saved before page code), `isolated` (read in an isolated world), `late-unflagged` (no replacement seen, which is not a guarantee) and `late-flagged`. Add a separate flag `frame-unavailable` that can accompany a late value without changing the status. A report with `late-unflagged` must say that a page built to hide its tampering passes the checks. A capture with `getters-replaced` is `partial`, never `complete`. Whether `late-unflagged` may be `complete` is the owner's decision; we lean to yes, with the field present.
 
-## Many cases were not tested
+## The result stops short of real pages, other injection routes and several attack classes
 
 - **Real libraries and real pages.** The seven patchers are stand-ins; no real core-js, zone.js, Prototype.js or MooTools ran, and no real page was walked. How often a real page tampers is unknown.
-- **The serializer and packer in a poisoned realm.** Only the read phase was tested. B10 runs `pack` in the same page after `walk`, and `pack` uses arrays, `Map`, `JSON` and `TextEncoder`. Whether the packer needs the same discipline, or the records should leave the page before packing, is open.
+- **The serializer, packer and verifier in a poisoned realm.** Only the read phase was tested. B10 runs `pack` in the same page after `walk`, and `pack` uses arrays, `Map`, `JSON` and `TextEncoder`. Whether the packer needs the same discipline, or the records should leave the page before packing, is open.
 - **DOM clobbering.** Controls named `firstChild` or `attributes` (the E2 case) were not repeated here; saved getters are immune by design, but no run showed it.
-- **The hook's remaining exposure.** Freezing the hook's object stopped the one attack tried. A page can still list `window`'s properties and call the hook with hostile arguments, and the hook's name was fixed, not random. Other hand-off attacks were not tried: `toJSON` or getters on the result's prototype chain, a replaced `console.log`, and `postMessage`.
+- **The hook's remaining exposure.** Freezing the hook's object stopped the one attack tried. A page can still list `window`'s properties and call the hook. That matters once the walker reads closed shadow roots or form values. A page can also pass hostile arguments, and the hook's name was fixed, not random. Other hand-off attacks were not tried: `toJSON` or getters on the result's prototype chain, a replaced `console.log`, and `postMessage`.
 - **Frames the hook does not cover.** Init scripts may not run in synchronously created `about:blank` and `srcdoc` frames, frames filled by `document.write`, or popups. B10 must read child documents with the getters saved in the top realm (cross-realm calls worked in (b)); this was not tested.
 - **Weaker checks.** A comment defeats the native-code substring test, and renaming defeats the name test. Renaming a bound function and swapping a getter into both realms were not tried beyond `native-text-getter`.
 - **Policy enforcement.** Apart from `sandbox`, no positive control showed that a response header took effect.
