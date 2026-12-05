@@ -29,6 +29,7 @@ export function capture(w) {
   flags.n = 0
   const toStr = w.Function.prototype.toString
   const indexOf = w.String.prototype.indexOf
+  const hasOwn = w.Object.prototype.hasOwnProperty
   const NONE = []
   const NATIVE = ['[native code]']
   const isNative = (fn) => {
@@ -39,10 +40,12 @@ export function capture(w) {
   const flag = (what) => { flags[flags.n++] = what }
   const take = (proto, name) => {
     const d = apply(gopd, w.Object, [proto, name])
-    const fn = d === undefined ? undefined : d.get !== undefined ? d.get : d.value
+    // Own properties only: an inherited `get` on Object.prototype must not stand in for a data property.
+    const isGetter = d !== undefined && apply(hasOwn, d, ['get'])
+    const fn = d === undefined ? undefined : isGetter ? d.get : apply(hasOwn, d, ['value']) ? d.value : undefined
     if (typeof fn !== 'function') flag(`missing:${name}`)
     else if (!isNative(fn)) flag(`nonnative:${name}`)
-    else if (typeof fn.name === 'string' && apply(indexOf, fn.name, ['bound ']) === 0) flag(`bound:${name}`)
+    else if (fn.name !== (isGetter ? 'get ' + name : name)) flag(`name:${name}`)
     return fn
   }
   g.firstChild = take(w.Node.prototype, 'firstChild')
@@ -164,7 +167,7 @@ export function frameWalk(saved, byIndex) {
   let m = saved
   if (!m) {
     const gd = Object.getOwnPropertyDescriptor
-    const pick = (p, n) => { const d = gd(p, n); return d.get || d.value }
+    const pick = (p, n) => { const d = gd(p, n); return Object.prototype.hasOwnProperty.call(d, 'get') ? d.get : d.value }
     m = {
       apply: Reflect.apply,
       createElement: Document.prototype.createElement,
@@ -216,9 +219,10 @@ export function auditedLate() {
 }
 
 /** Runs at document start in the early case; keeps what it needs in its own scope. */
-export function earlyHook(name) {
+export function earlyHook(name, doFreeze) {
   const gd = Object.getOwnPropertyDescriptor
-  const pick = (p, n) => { const d = gd(p, n); return d.get || d.value }
+  const pick = (p, n) => { const d = gd(p, n); return Object.prototype.hasOwnProperty.call(d, 'get') ? d.get : d.value }
+  const freeze = Object.freeze
   const saved = {
     apply: Reflect.apply,
     createElement: Document.prototype.createElement,
@@ -235,5 +239,6 @@ export function earlyHook(name) {
     aCall: () => walkWithCall(cap, doc),
     b: () => frameWalk(saved, false),
   }
-  Object.defineProperty(window, name, { value: api })
+  // Frozen, so that a page which finds the property cannot swap a method.
+  Object.defineProperty(window, name, { value: doFreeze ? freeze(api) : api })
 }

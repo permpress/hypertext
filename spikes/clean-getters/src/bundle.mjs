@@ -13,7 +13,7 @@ export const lateB = run('frameWalk(undefined, false)')
 export const lateBIndex = run('frameWalk(undefined, true)')
 export const lateC = run('auditedLate()')
 export const naive = run('naiveWalk()')
-export const earlyInstall = `(() => { ${LIBRARY}\n earlyHook(${JSON.stringify(HOOK_NAME)}) })()`
+export const earlyInstall = `(() => { ${LIBRARY}\n earlyHook(${JSON.stringify(HOOK_NAME)}, ${!process.env.E10_NOFREEZE}) })()`
 const viaHook = (m) => `window[${JSON.stringify(HOOK_NAME)}].${m}()`
 export const earlyA = viaHook('a')
 export const earlyACall = viaHook('aCall')
