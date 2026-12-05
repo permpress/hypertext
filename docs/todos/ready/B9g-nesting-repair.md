@@ -30,7 +30,7 @@ Everything else stays refused. The exact tree match is the only gate. The loss c
 
 - [E9 results](../../research/capture-engine/nesting-repair.md): the classes, the recipes, "Per class, a different repair wins", the step counts, and the recommendation this todo builds. Read "Recommendation (opinion)" and "Real pages, static rules, other builds and the owner's browsers were not tested" first.
 - [E9 todo](../done/E9-nesting-repair.md): the experiment's scope and its code, which is on a branch that is never merged.
-- [B9a](B9a-serializer-documents.md): the serializer, the tree types, the filter rules and the refusal this todo narrows. [B9b](B9b-serializer-shadow-and-frames.md): `srcdoc` frames.
+- [B9a](../done/B9a-serializer-documents.md): the serializer, the tree types, the filter rules and the refusal this todo narrows. [B9b](B9b-serializer-shadow-and-frames.md): `srcdoc` frames.
 - [B9c](B9c-spooling-packer.md): `pack`, where the loop sits. [B9d](B9d-browser-verifier.md): `matchTrees`, the `path` grammar, and `parseTree`, which parses without running script or loading anything.
 - [B9e](B9e-hostile-cases.md) and [B9f](B9f-hostile-generated-trees.md): the cases whose expectations change.
 

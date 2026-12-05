@@ -1,3 +1,4 @@
+export { encodeUtf8 } from './bytes.ts'
 export { ERROR_CODES, type ErrorCode, PackmeinError } from './errors.ts'
 export type { CaptureFrame, CaptureHooks, FetchResource, ResourceRequest } from './hooks.ts'
 export { boundsViolation, RECORD_LIMITS } from './limits.ts'
@@ -34,3 +35,20 @@ export {
   type ReportResource,
   type ResourceOutcome,
 } from './report.ts'
+export {
+  chooseTokenPrefix,
+  createTokenCounter,
+  type ResourceUse,
+  type SerializeContext,
+  type SerializedFrame,
+  serializeFrame,
+} from './serialize.ts'
+export type {
+  TreeComment,
+  TreeDocument,
+  TreeElement,
+  TreeNode,
+  Verifier,
+  VerifyFailure,
+  VerifyResult,
+} from './tree.ts'

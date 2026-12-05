@@ -1,6 +1,6 @@
 # @packmein/core
 
-`@packmein/core` holds the types and error codes that the packmein engine will build on: capture records, options, the report, hooks and size limits. Installing it will not let you save a web page, and no other packmein package can do that yet.
+`@packmein/core` holds the types, error codes and first engine step that packmein builds on: capture records, options, the report, hooks, size limits and a serializer for one frame. Installing it will not let you save a web page, and no other packmein package can do that yet.
 
 [packmein](https://github.com/permpress/packmein) is meant to save a web page, as rendered, into a single HTML file you can read offline. As of December 2026, its engine is at an early start, and anything here may change.
 
@@ -30,6 +30,10 @@ const error = new PackmeinError('ABORTED', 'the capture was cancelled')
 const code: ErrorCode = error.code // 'ABORTED'
 console.log(ERROR_CODES.includes(code)) // true
 ```
+
+## The serializer turns one frame of records into a document skeleton
+
+`serializeFrame(frame, ops, context)` writes the HTML of one frame and the tree a correct parser must read from it. It drops scripts, event handlers, remote addresses, styles and form state, and reports each loss. A resource it keeps becomes a `data:` address that holds a random token, which a later step replaces with the resource's base64. It writes nesting that HTML cannot express as recorded, so a verifier rejects it. `chooseTokenPrefix` draws the random prefix of the tokens, and `createTokenCounter` numbers them. Shadow roots and frames are not written yet.
 
 ## Only Node and Bun have been tested
 

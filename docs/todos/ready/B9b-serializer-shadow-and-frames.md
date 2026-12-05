@@ -20,7 +20,7 @@ Extend `serializeFrame` so a host with a shadow root is written as a declarative
 
 - [E1 result](../../research/capture-engine/offline-output.md): `srcdoc` frames with `sandbox=""` and their own policy render in Chromium, Firefox and WebKit; bare fragment links inside such frames break (`#t` loads the parent file in WebKit), so they become `about:srcdoc#id` (plan 5.7). `@font-face` inside shadow roots fails everywhere; moving it out is part of the style work, not this todo.
 - [E2 result](../../research/capture-engine/hostile-round-trip.md): "Serializer rules" rows for `srcdoc`, `shadowrootmode` and nested frames. An exact tree match must include each `srcdoc`, and a closed declarative shadow root is never written.
-- [B9a](B9a-serializer-documents.md): the scaffold, the tree types and the rules this todo extends.
+- [B9a](../done/B9a-serializer-documents.md): the scaffold, the tree types and the rules this todo extends.
 
 ## Scope
 
