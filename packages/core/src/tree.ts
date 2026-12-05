@@ -32,5 +32,8 @@ export type VerifyResult =
   | { ok: true }
   | { ok: false; reason: VerifyFailure; path: string; detail: string }
 
-/** Parses `bytes` and compares what it reads with the tree the serializer intended. */
+/**
+ * Parses `bytes` and compares what it reads with the tree the serializer intended. A rejected
+ * promise means the parse could not be trusted (a throw, a crash, a time limit): refuse, never release.
+ */
 export type Verifier = (bytes: Uint8Array, intended: TreeDocument) => Promise<VerifyResult>

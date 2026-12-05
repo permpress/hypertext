@@ -275,3 +275,32 @@ test('a page that asks for another host fails the open call', BROWSER_TEST, asyn
     })
   })
 })
+
+test(
+  'a page that patches DOMParser fools the main world and not the isolated world',
+  BROWSER_TEST,
+  async () => {
+    const script = `<script>
+    const real = DOMParser.prototype.parseFromString
+    DOMParser.prototype.parseFromString = function () {
+      return real.call(this, '<!doctype html><html><head></head><body></body></html>', 'text/html')
+    }
+  </script>`
+    await serving({ body: script }, async (server, url) => {
+      const own = await openChromeSession({ url, localOrigins: server.origins })
+      try {
+        const expression = `(${parseTree})(${JSON.stringify(text.html)}, 8)`
+        const fooled = (await own.evaluate(expression)) as TreeDocument
+        assert.deepEqual((fooled.root.children[1] as TreeElement).children, [])
+        const changed = text.html.replace('<body>', '<body title="x">')
+        assert.equal(
+          failureOf(await chromeVerify(own)(encodeUtf8(changed), text.tree)).reason,
+          'mismatch',
+        )
+        assert.deepEqual(await chromeVerify(own)(text.bytes, text.tree), { ok: true })
+      } finally {
+        await own.close()
+      }
+    })
+  },
+)

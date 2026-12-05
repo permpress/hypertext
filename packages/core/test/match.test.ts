@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { matchTrees, type TreeDocument, type TreeElement, type TreeNode } from '../src/index.ts'
+import { POLICY } from '../src/rules.ts'
 
 type Attributes = [string, string][]
 
@@ -37,15 +38,17 @@ test('equal trees match', () => {
 })
 
 test('the scaffold meta elements pass the scan', () => {
-  const head = el(
-    'head',
-    [],
+  const metas = [
     el('meta', [
       ['http-equiv', 'content-security-policy'],
-      ['content', 'x'],
+      ['content', POLICY],
     ]),
-  )
-  const tree = documentOf(el('html', [], head, el('body')))
+    el('meta', [
+      ['http-equiv', 'x-dns-prefetch-control'],
+      ['content', 'off'],
+    ]),
+  ]
+  const tree = documentOf(el('html', [], el('head', [], ...metas), el('body')))
   assert.deepEqual(matchTrees(tree, structuredClone(tree)), { ok: true })
 })
 
@@ -87,11 +90,9 @@ test('a comment differs', () => {
   assert.equal(failureOf(page('a'), page({ comment: 'a' })).path, 'html[0]/body[1]/#text[0]')
 })
 
-test('a renamed element or a changed namespace is a mismatch', () => {
+test('a renamed element is a mismatch', () => {
   const closedEarly = failureOf(page(el('p', [], el('div'))), page(el('p'), el('div')))
   assert.equal(closedEarly.path, 'html[0]/body[1]/p[0]/div[0]')
-  const svg: TreeElement = { ...el('p'), namespace: 'svg' }
-  assert.equal(failureOf(page(el('p')), page(svg)).path, 'html[0]/body[1]/p[0]')
 })
 
 test('document fields have the path #document', () => {
@@ -174,6 +175,11 @@ test('a violation comes before a mismatch elsewhere', () => {
   assert.equal(result.path, 'html[0]/body[1]/b[1]')
 })
 
+test('a closed shadow root is named before a violation that stands earlier', () => {
+  const parsed = page(el('b', [['onclick', 'x']]), template('closed'))
+  assert.equal(failureOf(page(), parsed).reason, 'closed-shadow-root')
+})
+
 const SAFE_IMAGE = 'data:image/png;base64,pm0123abcd00000001'
 const VIOLATIONS: [string, TreeElement][] = [
   ['onerror', el('img', [['onerror', 'x']])],
@@ -224,6 +230,41 @@ const VIOLATIONS: [string, TreeElement][] = [
   ['a link element', el('link', [['rel', 'stylesheet']])],
   ['a base element', el('base', [['href', '#']])],
   ['a style element', el('style')],
+  [
+    'srcset that starts with a fragment',
+    el('img', [['srcset', '#a 1x, https://x.example/p.png 2x']]),
+  ],
+  [
+    'imagesrcset that starts with a fragment',
+    el('img', [['imagesrcset', '#a, https://x.example/p.png']]),
+  ],
+  [
+    'ping that starts with a fragment',
+    el('a', [
+      ['href', '#a'],
+      ['ping', '#a https://x.example/p'],
+    ]),
+  ],
+  ['a fragment with a space and a list', el('img', [['src', '#a https://x.example/p.png']])],
+  ['an animate element', el('animate')],
+  ['an animateMotion element', el('animateMotion')],
+  ['a set element', el('set')],
+  ['an svg element', { ...el('svg'), namespace: 'svg' }],
+  ['a math element', { ...el('math'), namespace: 'math' }],
+  [
+    'meta x-dns-prefetch-control on',
+    el('meta', [
+      ['http-equiv', 'x-dns-prefetch-control'],
+      ['content', 'on'],
+    ]),
+  ],
+  [
+    'meta content-security-policy that allows everything',
+    el('meta', [
+      ['http-equiv', 'content-security-policy'],
+      ['content', 'default-src *'],
+    ]),
+  ],
   ['a style attribute', el('div', [['style', 'color: red']])],
   [
     'meta refresh',

@@ -23,6 +23,11 @@ export interface ChromeSession {
   /** Evaluates one expression in the page. Rejects with the page's message when it throws. */
   evaluate(expression: string): Promise<unknown>
   /**
+   * Evaluates one expression in an isolated world of the page: the page's own script cannot
+   * replace the DOM functions that the expression calls.
+   */
+  evaluateIsolated(expression: string): Promise<unknown>
+  /**
    * Ends the session and removes the browser and its profile. Rejects when the page asked for
    * anything beyond the local origins, or when the session failed earlier.
    */
@@ -71,12 +76,18 @@ async function evaluateIn(
   sessionId: string,
   lost: AbortSignal,
   expression: string,
+  contextId?: number,
 ): Promise<unknown> {
   const answer = await unlessAborted(
     lost,
     devTools.send<Evaluated>(
       'Runtime.evaluate',
-      { expression, awaitPromise: true, returnByValue: true },
+      {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+        ...(contextId === undefined ? {} : { contextId }),
+      },
       sessionId,
     ),
   )
@@ -111,8 +122,28 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
     if (url !== 'about:blank') await navigate(devTools, sessionId, sinkhole, url, lost)
     const refusedAtOpen = refusedConnections(sinkhole)
     if (refusedAtOpen) throw refusedAtOpen
+    const { frameTree } = await unlessAborted(
+      lost,
+      devTools.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree', {}, sessionId),
+    )
+    const { executionContextId } = await unlessAborted(
+      lost,
+      devTools.send<{ executionContextId: number }>(
+        'Page.createIsolatedWorld',
+        { frameId: frameTree.frame.id, worldName: 'packmein-isolated' },
+        sessionId,
+      ),
+    )
+    const evaluating = async (expression: string, contextId?: number) => {
+      const value = await evaluateIn(devTools, sessionId, lost, expression, contextId)
+      // A verdict is not released after a request that the sinkhole refused.
+      const refused = refusedConnections(sinkhole)
+      if (refused) throw refused
+      return value
+    }
     ready.resolve({
-      evaluate: (expression) => evaluateIn(devTools, sessionId, lost, expression),
+      evaluate: (expression) => evaluating(expression),
+      evaluateIsolated: (expression) => evaluating(expression, executionContextId),
       close: async () => {
         closing.resolve()
         await ended
@@ -144,15 +175,16 @@ export async function evaluateInChrome(
 }
 
 /**
- * A `Verifier` that decodes in Node, parses in the session's Chrome with `parseTree` and judges in
- * Node with `matchTrees`. Each verdict is independent: the parse runs in a new `DOMParser`
+ * A `Verifier` that decodes in Node, parses in an isolated world of the session's Chrome with
+ * `parseTree` (so that script of a page opened with `url` cannot patch the DOM it reads) and
+ * judges in Node with `matchTrees`. Each verdict is independent: the parse runs in a new `DOMParser`
  * document and keeps nothing.
  */
 export function chromeVerify(session: ChromeSession): Verifier {
   return verifyWith(
     // `matchTrees` throws on a tree of the wrong shape, so a page cannot turn a cast into a pass.
     (text, depthLimit) =>
-      session.evaluate(
+      session.evaluateIsolated(
         `(${parseTree})(${JSON.stringify(text)}, ${depthLimit})`,
       ) as Promise<TreeDocument>,
   )

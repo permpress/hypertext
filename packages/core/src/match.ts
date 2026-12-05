@@ -2,6 +2,7 @@ import {
   ADDRESS_ATTRIBUTES,
   isKeptLinkAddress,
   MAX_ELEMENT_DEPTH,
+  POLICY,
   RESOURCE_SLOTS,
 } from './rules.ts'
 import type { TreeDocument, TreeElement, TreeNode, VerifyResult } from './tree.ts'
@@ -22,13 +23,29 @@ const BANNED_ELEMENTS: ReadonlySet<string> = new Set([
   'frameset',
   'portal',
   'fencedframe',
+  // They can change a loading attribute after the scan has passed it.
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
 ])
 
-/** The only `http-equiv` values the scaffold writes; a `refresh`, a `set-cookie` or a `content-type` is not among them. */
-const ALLOWED_HTTP_EQUIV: ReadonlySet<string> = new Set([
-  'content-security-policy',
-  'x-dns-prefetch-control',
+/** The only `http-equiv` meta elements the scaffold writes, with the one `content` each may hold. */
+const ALLOWED_HTTP_EQUIV: ReadonlyMap<string, string> = new Map([
+  ['content-security-policy', POLICY],
+  ['x-dns-prefetch-control', 'off'],
 ])
+
+/** Attributes that hold a list of addresses, so no first entry makes the rest safe. */
+const LIST_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'srcset',
+  'imagesrcset',
+  'ping',
+  'attributionsrc',
+])
+
+/** A fragment link, or one into a frame's own document: a single token without a space or a comma. */
+const FRAGMENT_ADDRESS = /^(#|about:srcdoc#)[^\s,]*$/
 
 /** Attributes that name something to load. `srcdoc` holds a document, which the tree match covers. */
 const LOADING_ATTRIBUTES: ReadonlySet<string> = new Set(
@@ -76,7 +93,8 @@ function attributeOf(element: TreeElement, name: string): string | undefined {
 }
 
 function isAllowedAddress(element: TreeElement, attribute: string, value: string): boolean {
-  if (value.startsWith('#') || value.startsWith('about:srcdoc#')) return true
+  if (LIST_ATTRIBUTES.has(attribute)) return false
+  if (FRAGMENT_ADDRESS.test(value)) return true
   const allowedTypes = RESOURCE_SLOTS.get(`${element.name} ${attribute}`)
   const mediaType = DATA_ADDRESS.exec(value)?.[1]
   return allowedTypes !== undefined && mediaType !== undefined && allowedTypes.has(mediaType)
@@ -86,7 +104,7 @@ function isAllowedAddress(element: TreeElement, attribute: string, value: string
 function isAllowedLink(element: TreeElement, value: string): boolean {
   const isLinkElement =
     element.namespace === 'html' && (element.name === 'a' || element.name === 'area')
-  if (value.startsWith('about:srcdoc#') || value.startsWith('#')) return true
+  if (FRAGMENT_ADDRESS.test(value)) return true
   return isLinkElement && isKeptLinkAddress(value)
 }
 
@@ -113,16 +131,22 @@ function attributeProblem(element: TreeElement, name: string, value: string): st
 }
 
 function elementProblem(element: TreeElement): string | undefined {
+  // The serializer writes no foreign content, and a foreign element can load through `href` or a CSS `url()`.
+  if (element.namespace !== 'html') return `a ${element.namespace} element`
   const name = element.name.toLowerCase()
   if (BANNED_ELEMENTS.has(name)) return `<${name}> is not allowed`
   if (name === 'meta') {
     const httpEquiv = attributeOf(element, 'http-equiv')
-    if (httpEquiv !== undefined && !ALLOWED_HTTP_EQUIV.has(httpEquiv)) {
-      return `meta http-equiv=${shown(httpEquiv)}`
+    if (
+      httpEquiv !== undefined &&
+      ALLOWED_HTTP_EQUIV.get(httpEquiv) !== attributeOf(element, 'content')
+    ) {
+      return `meta http-equiv=${shown(httpEquiv)} with another content than the scaffold's`
     }
   }
-  if (name === 'iframe' && attributeOf(element, 'sandbox') !== '')
+  if (name === 'iframe' && attributeOf(element, 'sandbox') !== '') {
     return 'iframe without sandbox=""'
+  }
   return undefined
 }
 
@@ -132,38 +156,61 @@ function hasClosedShadowRoot(element: TreeElement): boolean {
   return mode !== undefined && mode.toLowerCase() !== 'open'
 }
 
-function scanElement(element: TreeElement, path: string, depth: number): Failure | undefined {
+/** What a pass over the tree looks for in one element. */
+type Check = (element: TreeElement) => Pick<Failure, 'reason' | 'detail'> | undefined
+
+const closedRootCheck: Check = (element) =>
+  hasClosedShadowRoot(element)
+    ? { reason: 'closed-shadow-root', detail: 'a closed shadow root' }
+    : undefined
+
+const violationCheck: Check = (element) => {
+  const detail =
+    elementProblem(element) ??
+    element.attributes
+      .map(([name, value]) => attributeProblem(element, name, value))
+      .find((problem) => problem !== undefined)
+  return detail === undefined ? undefined : { reason: 'violation', detail }
+}
+
+function scanElement(
+  element: TreeElement,
+  path: string,
+  depth: number,
+  check: Check,
+): Failure | undefined {
   if (depth > MAX_SCAN_DEPTH) return fail('mismatch', path, `nesting deeper than ${MAX_SCAN_DEPTH}`)
-  if (hasClosedShadowRoot(element)) return fail('closed-shadow-root', path, 'a closed shadow root')
-  const elementFound = elementProblem(element)
-  if (elementFound) return fail('violation', path, elementFound)
-  for (const [name, value] of element.attributes) {
-    const found = attributeProblem(element, name, value)
-    if (found) return fail('violation', path, found)
-  }
+  const found = check(element)
+  if (found) return fail(found.reason, path, found.detail)
   return (
-    scanNodes(element.children, path, depth) ??
-    scanNodes(element.content ?? [], join(path, 'content'), depth) ??
-    scanFrame(element, path, depth)
+    scanNodes(element.children, path, depth, check) ??
+    scanNodes(element.content ?? [], join(path, 'content'), depth, check) ??
+    scanFrame(element, path, depth, check)
   )
 }
 
-function scanFrame(element: TreeElement, path: string, depth: number): Failure | undefined {
+function scanFrame(
+  element: TreeElement,
+  path: string,
+  depth: number,
+  check: Check,
+): Failure | undefined {
   const frame = element.srcdoc
   if (!frame) return undefined
   const framePath = join(path, 'srcdoc')
-  return scanElement(frame.root, join(framePath, stepOf(frame.root, 0)), depth + 1)
+  return scanElement(frame.root, join(framePath, stepOf(frame.root, 0)), depth + 1, check)
 }
 
 function scanNodes(
   nodes: readonly TreeNode[],
   parentPath: string,
   depth: number,
+  check: Check,
 ): Failure | undefined {
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index]
     if (node === undefined || typeof node === 'string' || isComment(node)) continue
-    const found = scanElement(node, join(parentPath, stepOf(node, index)), depth + 1)
+    const found = scanElement(node, join(parentPath, stepOf(node, index)), depth + 1, check)
     if (found) return found
   }
   return undefined
@@ -313,6 +360,9 @@ function compareDocuments(
 export function matchTrees(intended: TreeDocument, parsed: TreeDocument): VerifyResult {
   const rootPath = stepOf(parsed.root, 0)
   return (
-    scanElement(parsed.root, rootPath, 0) ?? compareDocuments(intended, parsed, '') ?? { ok: true }
+    // A closed root is named before any violation, as the todo says, wherever it stands.
+    scanElement(parsed.root, rootPath, 0, closedRootCheck) ??
+    scanElement(parsed.root, rootPath, 0, violationCheck) ??
+    compareDocuments(intended, parsed, '') ?? { ok: true }
   )
 }
