@@ -1,1 +1,36 @@
 export { ERROR_CODES, type ErrorCode, PackmeinError } from './errors.ts'
+export type { CaptureFrame, CaptureHooks, FetchResource, ResourceRequest } from './hooks.ts'
+export { boundsViolation, RECORD_LIMITS } from './limits.ts'
+export {
+  type AbortSignalLike,
+  type CaptureOptions,
+  OPTION_DEFAULTS,
+} from './options.ts'
+export type {
+  Attribute,
+  AttributeValue,
+  CaptureItem,
+  CaptureRecord,
+  CssSegment,
+  ElementOp,
+  ElementState,
+  FrameId,
+  FrameRecord,
+  NodeId,
+  NodeOp,
+  NodesRecord,
+  ResourceChunk,
+  ResourceHandle,
+  ResourceRecord,
+  ShadowOp,
+  StateRecord,
+  StylesheetRecord,
+  TextOp,
+} from './records.ts'
+export {
+  LOSS_CODES,
+  type Loss,
+  type Report,
+  type ReportResource,
+  type ResourceOutcome,
+} from './report.ts'

@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | ID | `B8` |
-| Status | `ready` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.3, 5.4, 6 and 9.2 (row 8), decision D18 |
 | Depends on | B7 |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
-| Branch | `feat/b8-record-and-report-types` |
+| Branch | `feat/b8-core-types` |
 | PR title | `feat(core): add record, report and option types` |
 | Size | M (planned 250 to 350 changed lines, tests included) |
 | PR | — |
@@ -137,16 +137,16 @@ The rules that go with the shapes:
 
 ## Steps
 
-- [ ] Write `limits.ts` with the five numbers. Say in a comment that the numbers come from the E4 table of provisional limits and that a deployed Workers test may change them.
-- [ ] Write `records.ts`. Keep `ElementOp`, `TextOp` and `ShadowOp` apart and share nothing but `id`, so jscpd (10 duplicated lines fail) has nothing to flag.
-- [ ] Write `options.ts`: copy the `CaptureOptions` block of plan section 5.3 and replace `AbortSignal` with `AbortSignalLike`. `OPTION_DEFAULTS` holds only values the plan states: `javascript: true`, `cookies: 'isolated'`, `viewport: { width: 1280, height: 800 }`, `formText: false`, `media: 'poster'`, `fonts: 'embed'`, `allowPrivateNetwork: false`. `scroll` has no entry because its default depends on the route; `timeouts` and `limits` have none because the plan gives no values (see the open questions).
-- [ ] Write `report.ts` from plan section 5.4. Name the element type of `resources` `ReportResource`.
-- [ ] Write `hooks.ts`.
-- [ ] Write `boundsViolation`.
-- [ ] Re-export every name from `src/index.ts` with `export type` for types and plain `export` for `RECORD_LIMITS`, `boundsViolation`, `OPTION_DEFAULTS` and `LOSS_CODES`.
-- [ ] Write the tests below.
-- [ ] Replace "holds only error types" in `packages/core/README.md` and `description` in `package.json`; keep the sentence that nothing saves a page yet.
-- [ ] Run `pnpm exec knip` and fix what it reports.
+- [x] Write `limits.ts` with the five numbers. Say in a comment that the numbers come from the E4 table of provisional limits and that a deployed Workers test may change them.
+- [x] Write `records.ts`. Keep `ElementOp`, `TextOp` and `ShadowOp` apart and share nothing but `id`, so jscpd (10 duplicated lines fail) has nothing to flag.
+- [x] Write `options.ts`: copy the `CaptureOptions` block of plan section 5.3 and replace `AbortSignal` with `AbortSignalLike`. `OPTION_DEFAULTS` holds only values the plan states: `javascript: true`, `cookies: 'isolated'`, `viewport: { width: 1280, height: 800 }`, `formText: false`, `media: 'poster'`, `fonts: 'embed'`, `allowPrivateNetwork: false`. `scroll` has no entry because its default depends on the route; `timeouts` and `limits` have none because the plan gives no values (see the open questions).
+- [x] Write `report.ts` from plan section 5.4. Name the element type of `resources` `ReportResource`.
+- [x] Write `hooks.ts`.
+- [x] Write `boundsViolation`.
+- [x] Re-export every name from `src/index.ts` with `export type` for types and plain `export` for `RECORD_LIMITS`, `boundsViolation`, `OPTION_DEFAULTS` and `LOSS_CODES`.
+- [x] Write the tests below.
+- [x] Replace "holds only error types" in `packages/core/README.md` and `description` in `package.json`; keep the sentence that nothing saves a page yet.
+- [x] Run `pnpm exec knip` and fix what it reports.
 
 ## How knip sees the exports
 
@@ -205,10 +205,33 @@ make ci
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
+- [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
+- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Done 2026-12-05.
+
+- **Built:** in `packages/core/src`, `limits.ts` (`RECORD_LIMITS`, `boundsViolation`), `records.ts`, `options.ts` (`AbortSignalLike`, `CaptureOptions`, `OPTION_DEFAULTS`), `report.ts` (`Report`, `ReportResource`, `Loss`, `LOSS_CODES`) and `hooks.ts`; every name is re-exported from `index.ts`. Tests in `test/limits.test.ts`, `records.test.ts`, `types.test.ts` and `options.test.ts` (17 cases in all with the existing ones; they pass on Node and Bun). The shapes are the todo's, which match plan sections 5.3 and 5.4. `README.md` and `description` of `@packmein/core` say what the package holds.
+- **Checks:** `make ci` passed on the final tree. Naming `AbortSignal` in `packages/core/src` makes `tsc -p tsconfig.json` fail with TS2304 (tried by hand). `knip` reports nothing.
+- **Deviations:**
+  - The branch is `feat/b8-core-types`, not the one the todo names.
+  - `boundsViolation` also checks the attribute values inside element operations, and reports an item of an unknown kind with a message (`unknown item kind ...`) instead of passing it. A `never`-typed default makes a new item kind fail to compile until it has a branch.
+  - The todo's docs list did not name the root `README.md` and `AGENTS.md`; both said the core holds only error types, so they were updated.
+  - No changeset, as the todo proposes. The repo's rule is "a change that users should see adds a changeset", with no check that enforces it; the new types are visible to users of the published `@packmein/core` (0.0.3), so the owner should decide.
+- **Review:** the first Opus review found a `boundsViolation` that let a new item kind pass, untested url and media boundaries and a weak stream test; fixed. The readability review found an inline stylesheet branch, a repeated message, and uneven comments; fixed in a separate commit, except renaming `attributeLength` (the todo and B10 use that name). The second Opus review found that the `never` default returned the item itself at run time, tests that never put the oversize item after a valid one, and no guard in `nodeOpViolation`; fixed.
+- **Still open (owner):**
+  - Whether and when core's new types ship (a changeset).
+  - A ninth error code for "page too large", or `INVALID_INPUT`.
+  - One set of limits for all routes, or one per route.
+  - Defaults for `timeouts` and `limits`.
+  - Where `sha256` comes from.
+  - Free-form `stopReason` and `route`.
+  - Whether a closed shadow root gets a loss entry.
+  - `OPTION_DEFAULTS` keeps the todo's `Readonly<Pick<...>>` type, so each default reads as possibly `undefined` and the object is not frozen; `Required` and `Object.freeze` would fix both.
+  - `boundsViolation` does not check `ElementState` `value` text, tag and attribute names, `mediaType` or `via`; `RECORD_LIMITS.nodes` is for the packer to enforce.

@@ -1,0 +1,137 @@
+import type {
+  Attribute,
+  CaptureItem,
+  CssSegment,
+  NodeOp,
+  NodesRecord,
+  ResourceChunk,
+  StylesheetRecord,
+} from './records.ts'
+
+/**
+ * The numbers come from the table of provisional limits in experiment E4 (large-page memory).
+ * A test on deployed Workers may change them.
+ */
+export const RECORD_LIMITS = {
+  /** Raw bytes in one resource chunk. */
+  chunkBytes: 262_144,
+  /** Node operations in one `nodes` record. Our own number, not from E4. */
+  opsPerBatch: 1_000,
+  /** UTF-16 code units in one text node or one stylesheet segment. */
+  textLength: 1_048_576,
+  /** UTF-16 code units in one attribute value, `url` or `media` string. */
+  attributeLength: 4_194_304,
+  /** Elements plus text nodes in one capture. */
+  nodes: 100_000,
+} as const
+
+/**
+ * Compilation fails for a new kind that a switch does not handle. At run time an item from
+ * outside the type system, such as JSON from a page, still gets a message, not a pass.
+ */
+function unknownKind(unhandled: never): string {
+  const { kind, op } = unhandled as { kind?: unknown; op?: unknown }
+  return `unknown item kind ${String(kind ?? op)}`
+}
+
+function overLimit(
+  subject: string,
+  length: number,
+  limit: number,
+  unit: string,
+): string | undefined {
+  return length > limit ? `${subject} holds ${length} ${unit}, over ${limit}` : undefined
+}
+
+function firstViolation<T>(
+  values: readonly T[],
+  violationOf: (value: T) => string | undefined,
+): string | undefined {
+  for (const value of values) {
+    const violation = violationOf(value)
+    if (violation) return violation
+  }
+  return undefined
+}
+
+function attributeViolation(attribute: Attribute): string | undefined {
+  if (typeof attribute.value !== 'string') return undefined
+  return overLimit(
+    `attribute "${attribute.name}"`,
+    attribute.value.length,
+    RECORD_LIMITS.attributeLength,
+    'code units',
+  )
+}
+
+function nodeOpViolation(op: NodeOp): string | undefined {
+  switch (op.op) {
+    case 'text':
+      return overLimit(`text node ${op.id}`, op.text.length, RECORD_LIMITS.textLength, 'code units')
+    case 'element':
+      return firstViolation(op.attributes, attributeViolation)
+    case 'shadow':
+      return undefined
+    default:
+      return unknownKind(op)
+  }
+}
+
+function urlViolation(url: string): string | undefined {
+  return overLimit('url', url.length, RECORD_LIMITS.attributeLength, 'code units')
+}
+
+function chunkViolation(chunk: ResourceChunk): string | undefined {
+  return overLimit(
+    `chunk ${chunk.index} of resource "${chunk.handle}"`,
+    chunk.data.length,
+    RECORD_LIMITS.chunkBytes,
+    'bytes',
+  )
+}
+
+function nodesViolation(record: NodesRecord): string | undefined {
+  return (
+    overLimit(
+      `nodes record of frame ${record.frame}`,
+      record.ops.length,
+      RECORD_LIMITS.opsPerBatch,
+      'operations',
+    ) ?? firstViolation(record.ops, nodeOpViolation)
+  )
+}
+
+function segmentViolation(segment: CssSegment): string | undefined {
+  if (typeof segment !== 'string') return undefined
+  return overLimit('stylesheet segment', segment.length, RECORD_LIMITS.textLength, 'code units')
+}
+
+function stylesheetViolation(sheet: StylesheetRecord): string | undefined {
+  const segment = firstViolation(sheet.segments, segmentViolation)
+  if (segment) return segment
+  if (sheet.media === undefined) return undefined
+  return overLimit('media', sheet.media.length, RECORD_LIMITS.attributeLength, 'code units')
+}
+
+/**
+ * Says why an item breaks `RECORD_LIMITS`, or returns `undefined` when it is within them. It
+ * judges one item: `nodes` limits a whole capture, which the packer checks, and a stylesheet split
+ * into many segments passes here because the packer also sums the text of each stylesheet.
+ */
+export function boundsViolation(item: CaptureItem): string | undefined {
+  switch (item.kind) {
+    case 'chunk':
+      return chunkViolation(item)
+    case 'nodes':
+      return nodesViolation(item)
+    case 'stylesheet':
+      return stylesheetViolation(item)
+    case 'frame':
+    case 'resource':
+      return urlViolation(item.url)
+    case 'state':
+      return undefined
+    default:
+      return unknownKind(item)
+  }
+}
