@@ -207,6 +207,12 @@ export const ATTACKS: Attack[] = [
   {
     id: 'createElement throws for an iframe',
     head: "var ce=Document.prototype.createElement;Document.prototype.createElement=function(t){if(/iframe/i.test(t))throw new Error('no iframes');return ce.apply(this,arguments)};",
+    // A replaced frame tool is itself a suspect: it would switch off the one check that finds fakes.
+    late: 'flagged',
+  },
+  {
+    id: 'contentWindow is deleted, so no frame can be read',
+    head: 'delete HTMLIFrameElement.prototype.contentWindow;',
     late: 'frame-unavailable',
   },
 ]

@@ -130,6 +130,8 @@ Our reading of D32 to D34, which the owner may correct: they answer the three qu
 | `iframe` attribute that is not allowed, not an address and not a permission, such as `frameborder` | `attribute-dropped` | `partial` |
 | Address attributes (`src`, `srcset`, `action`, `data`, and so on) and an `href` that is not kept | `reference-dropped` | `partial` |
 | `style` element, `style` attribute, stylesheet record (D24) | `style-dropped` | `complete` |
+| An open shadow root that the page walker does not record (B10) | `shadow-root-dropped` | `partial` |
+| A getter that the page replaced before a late read, or a late read that differs from a fresh frame's (D22) | `getters-replaced` | `partial` |
 | State record, any kind (D33) | `state-dropped` | `partial` |
 | Element in the SVG or MathML namespace | `foreign-content-dropped` | `partial` |
 | Child element of `title`, `textarea` or `iframe` | `invalid-nesting-dropped` | `partial` |
@@ -414,7 +416,7 @@ Still **proposed**, from E3 and E4, for the Chrome step's own todos to settle:
 
 ### 9.2 The first todos
 
-Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes the walker's shape. The harness step closes with row 7.
+Rows 1 to 10 and E7 have todo files, and B10 is done. Rows 11 onward get theirs now that B10 has fixed the walker's shape. The harness step closes with row 7.
 
 | Order | Pull request | Proof |
 |---|---|---|
@@ -428,7 +430,7 @@ Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes t
 | 7 | [B7](../todos/done/B7-state-and-cost-measures.md): state, size, time and memory measures | Each planted change fails |
 | 8 | [B8](../todos/done/B8-record-and-report-types.md): record, report and option types in `core` | Typecheck |
 | 9 | Serializer and browser verifier, in seven pull requests: [B9a](../todos/done/B9a-serializer-documents.md) documents, [B9b](../todos/done/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/done/B9c-spooling-packer.md) spooling packer, [B9d](../todos/done/B9d-browser-verifier.md) browser verifier, [B9e](../todos/done/B9e-hostile-cases.md) and [B9f](../todos/ready/B9f-hostile-generated-trees.md) hostile cases, and [B9g](../todos/done/B9g-nesting-repair.md) the nesting repair loop (D21), which needs B9c and B9d | Hostile cases from E2 |
-| 10 | [B10](../todos/ready/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
+| 10 | [B10](../todos/done/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
 | 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.

@@ -28,7 +28,12 @@ function installedFor(): Installed {
 }
 
 function optionsOf(json: string) {
-  const parsed: unknown = JSON.parse(json)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the options are not valid JSON', { cause })
+  }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new PackmeinError('INVALID_INPUT', 'the options are not a JSON object')
   }

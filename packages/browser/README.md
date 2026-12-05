@@ -23,7 +23,7 @@ const { bytes, report } = await snapshot(document, { limits: { nodes: 50_000 } }
 console.log(report.status, report.getters)
 ```
 
-`snapshot(document, options)` is the whole page route. It checks the signal and `unsupportedInPage(options)` before it reads anything, then walks, packs and verifies. A page cannot honor `javascript: false`, `cookies`, `scroll: true`, `viewport`, `timeouts`, `allowPrivateNetwork: true` or `formText: true`, so `snapshot` rejects with `UNSUPPORTED_OPTION` and names them. It calls `install('late', document)`, so its report is always late.
+`snapshot(document, options)` is the whole page route. It checks the signal and `unsupportedInPage(options)` before it reads anything, then walks, packs and verifies. A page cannot honor `javascript: false`, `cookies`, `scroll: true`, `viewport`, `timeouts`, `allowPrivateNetwork: true` or `formText: true`, so `snapshot` rejects with `UNSUPPORTED_OPTION` and names them. It calls `install('late')`, so its report is always late.
 
 ## Two scripts let a host read the page before page code runs
 
@@ -31,7 +31,7 @@ console.log(report.status, report.getters)
 
 The host wraps `INSTALL_SCRIPT` in a function with two parameters, `PACKMEIN_MODE` and `PACKMEIN_HOOK` (a random name), and registers it with `Page.addScriptToEvaluateOnNewDocument`, with a `worldName` for an isolated world. The script saves the getters and defines one frozen object on `window[PACKMEIN_HOOK]`, which cannot be assigned, redefined or deleted. The object carries a `walk(document, options)` made at document start, so a page that replaces a built-in later cannot change the code that reads it.
 
-`INJECTED_SCRIPT` is an expression, to be evaluated with a `PACKMEIN_HOOK` parameter in the same world. Its value has two methods: `walk(optionsJson)` and `run(optionsJson)`, which returns the report and the file as base64 chunks of at most 8 MiB of raw bytes. Without a hook it installs late. It brings the packer and the serializer into the page, and `Array`, `Map`, `Set` and `JSON` there are the page's own: a page that replaced them before it ran can change what `run` packs and verifies. Only `walk` on the hook, and `run` in an isolated world, are held against such a page. The Chrome route should take the records from the hook and pack them in the host.
+`INJECTED_SCRIPT` is an expression, to be evaluated with a `PACKMEIN_HOOK` parameter in the same world. Its value has two methods: `walk(optionsJson)` and `run(optionsJson)`, which returns the report and the file as base64 chunks of at most 8 MiB of raw bytes. Without a hook it installs late. A host must wrap it as described, because a bare script would take its hook name from a page global. It brings the packer and the serializer into the page, and `Array`, `Map`, `Set` and `JSON` there are the page's own: a page that replaced them before it ran can change what `run` packs and verifies. Only `walk` on the hook, and `run` in an isolated world, are held against such a page. The Chrome route should take the records from the hook and pack them in the host.
 
 ## Only Chrome has been tested
 

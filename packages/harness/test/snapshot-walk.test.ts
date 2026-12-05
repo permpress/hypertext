@@ -535,10 +535,17 @@ test(
       document.addEventListener('load', () => { loads++ }, true)
       const result = (${injectedExpression(HOOK)}).walk('{}')
       const records = observer.takeRecords()
-      return { getters: result.getters, mutations: records.length, iframes: document.querySelectorAll('iframe').length, added: records.map((r) => r.addedNodes.length + '/' + r.removedNodes.length) }
-    })()`)) as { getters: string; mutations: number; iframes: number; added: string[] }
+      return { getters: result.getters, loads, mutations: records.length, iframes: document.querySelectorAll('iframe').length, added: records.map((r) => r.addedNodes.length + '/' + r.removedNodes.length) }
+    })()`)) as {
+        getters: string
+        loads: number
+        mutations: number
+        iframes: number
+        added: string[]
+      }
       assert.deepEqual(outcome, {
         getters: 'late-unflagged',
+        loads: 1,
         mutations: 2,
         iframes: 0,
         added: ['1/0', '0/1'],

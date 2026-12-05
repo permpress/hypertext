@@ -16,11 +16,11 @@
 
 ## Goal
 
-Answer one question: when a hostile page has replaced prototype getters, built-ins or iterators before the in-page walker runs, what may the walker trust, and which of three options (saved getters, a pristine frame, accept and report) should [B10](../ready/B10-page-walker-and-bundle.md) build?
+Answer one question: when a hostile page has replaced prototype getters, built-ins or iterators before the in-page walker runs, what may the walker trust, and which of three options (saved getters, a pristine frame, accept and report) should [B10](../done/B10-page-walker-and-bundle.md) build?
 
 ## Context
 
-- [B10](../ready/B10-page-walker-and-bundle.md), open question "Pristine DOM getters": the question for the owner, and the options named there.
+- [B10](../done/B10-page-walker-and-bundle.md), open question "Pristine DOM getters": the question for the owner, and the options named there.
 - [Hostile round trip](../../research/capture-engine/hostile-round-trip.md): "Read the DOM through saved prototype getters"; page code that replaces built-ins before the serializer runs was not tested.
 - [Skeleton verification](../../research/capture-engine/skeleton-verification.md) and [nesting repair](../../research/capture-engine/nesting-repair.md): the E8 and E9 results, for the shape of the walker's output and of these pages.
 

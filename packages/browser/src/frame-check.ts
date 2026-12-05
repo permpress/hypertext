@@ -73,7 +73,15 @@ export function compareWithFrame(
     // The frame must not be part of the tree that is read.
     call(remove, frame)
     removed = true
-    return sameTree(pageRead, readTree(document, framed.saved, nodeLimit)) ? 'same' : 'differs'
+    // Appending the frame fires a `load` event on the page, so a listener may already have changed
+    // what stands in the frame. A fresh `about:blank` frame has no legitimate replacement or gap.
+    if (framed.suspects.length > 0 || framed.missing.length > 0) return 'differs'
+    try {
+      return sameTree(pageRead, readTree(document, framed.saved, nodeLimit)) ? 'same' : 'differs'
+    } catch {
+      // The page read passed with the page's getters, so a refusal here is a difference.
+      return 'differs'
+    }
   } catch {
     return 'unavailable'
   } finally {
