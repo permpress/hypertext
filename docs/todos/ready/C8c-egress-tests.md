@@ -12,7 +12,7 @@
 | Size | M (planned 350 lines of tests, plus the fixtures; if the matrix of C8a is large, split by request type) |
 | PR | — |
 
-> **C8a result (2026-12-05), recommended, awaiting owner:** the case list is the table of the [C8a result](../../research/capture-engine/egress-policy.md) (42 network cases, plus the address forms). Residual or open cases to mark `todo`: WebRTC UDP on a supplied Chrome, hints (silent even in the control), and `chrome:`/`file:` navigation (a driver check, not a proxy one). Cases that raise no Chrome event and need the proxy log: WebSocket, TURN over TCP, `loadNetworkResource`. Include the rebinding planted fault (look the name up twice), which reached the target in the spike.
+> **C8a result (2026-12-05), recommended, awaiting owner:** the case list is the table of the [C8a result](../../research/capture-engine/egress-policy.md) (42 network cases, plus the address forms). Residual or open cases to mark `todo`: WebRTC UDP on a supplied Chrome, hints (silent even in the control), and `chrome:`/`file:` navigation (a driver check, not a proxy one). Cases that raise no Chrome event in at least one design and need the proxy log: WebSocket, TURN over TCP, `loadNetworkResource`, `<a ping>`. Use a distinct name or port per case, and let the checked mode's connector reach loopback so a policy miss shows as a reached target. Include the rebinding planted fault (look the name up twice), which reached the target in the spike.
 
 ## Goal
 
