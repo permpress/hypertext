@@ -5,11 +5,11 @@
 | Field | Value |
 |---|---|
 | ID | `E12` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1 and 9.2 (row 11 onward) |
 | Depends on | None |
 | ADRs | None |
-| Branch | `docs/e12-canvas-and-video-frames` |
+| Branch | `docs/e12-canvas-video` |
 | PR title | `docs(research): record E12 canvas and video frame results` |
 | Size | M (a results page of about 150 lines; spike code stays on its branch) |
 | PR | — |
