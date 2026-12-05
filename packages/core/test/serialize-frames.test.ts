@@ -248,7 +248,7 @@ test('only id, class, title, name, width and height stay on an iframe', () => {
   assert.equal(result.html.includes('<script>'), false)
   assert.deepEqual(lossCodes(result), [
     'reference-dropped',
-    'attribute-dropped',
+    'attribute-dropped-by-policy',
     'frame-unreadable',
   ])
 })

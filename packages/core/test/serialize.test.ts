@@ -20,6 +20,7 @@ import {
   SCAFFOLD_HEAD,
   serializePage,
   serializeRoot,
+  withShadow,
 } from './helpers.ts'
 
 const body = (...children: Parameters<typeof serializePage>[0]) => bodyHtml(serializePage(children))
@@ -144,7 +145,7 @@ test('event handler attributes go in any letter case, with one loss', () => {
   const result = serializePage([h('p', { ONERROR: '1', onclick: '1', OnLoad: '1', id: 'k' }, 'x')])
   assert.equal(bodyHtml(result), '<p id="k">x</p>')
   assert.deepEqual(result.losses, [
-    { code: 'attribute-dropped', detail: 'ONERROR (1), onclick (1), OnLoad (1)' },
+    { code: 'attribute-dropped-by-policy', detail: 'ONERROR (1), onclick (1), OnLoad (1)' },
   ])
 })
 
@@ -416,7 +417,9 @@ test('a lang of 200 characters and a dir of 5 go, and the charset stays in the f
   const result = serializeRoot(page)
   assert.ok(result.html.startsWith(`<!doctype html><html><head><meta charset="utf-8">`))
   assert.ok(result.html.indexOf('<meta charset') < 1024)
-  assert.deepEqual(result.losses, [{ code: 'attribute-dropped', detail: 'lang (1), dir (1)' }])
+  assert.deepEqual(result.losses, [
+    { code: 'attribute-dropped-by-policy', detail: 'lang (1), dir (1)' },
+  ])
 })
 
 test('the longest kept lang and dir keep the charset inside the first 1,024 bytes', () => {
@@ -435,7 +438,9 @@ test('other attributes of html and head go with a loss', () => {
   )
   const result = serializeRoot(page)
   assert.ok(result.html.startsWith('<!doctype html><html lang="fr" dir="rtl"><head>'))
-  assert.deepEqual(result.losses, [{ code: 'attribute-dropped', detail: 'class (1), profile (1)' }])
+  assert.deepEqual(result.losses, [
+    { code: 'attribute-dropped-by-policy', detail: 'class (1), profile (1)' },
+  ])
 })
 
 test('meta refresh, meta charset, base and link in the head are not written, and only the others lose', () => {
@@ -453,7 +458,7 @@ test('meta refresh, meta charset, base and link in the head are not written, and
     `<!doctype html><html><head>${SCAFFOLD_HEAD}<meta name="viewport" content="width=device-width"></head><body></body></html>`,
   )
   assert.deepEqual(result.losses, [
-    { code: 'element-dropped', detail: 'meta (1), base (1), link (1)' },
+    { code: 'element-dropped-by-policy', detail: 'meta (1), base (1), link (1)' },
   ])
 })
 
@@ -578,7 +583,7 @@ test('a meta that holds both charset and http-equiv is reported', () => {
       h('meta', { 'HTTP-EQUIV': 'refresh' }),
     ],
   })
-  assert.deepEqual(result.losses, [{ code: 'element-dropped', detail: 'meta (2)' }])
+  assert.deepEqual(result.losses, [{ code: 'element-dropped-by-policy', detail: 'meta (2)' }])
 })
 
 test('a second body, a second head and an html inside the body are written as recorded', () => {
@@ -600,3 +605,131 @@ test('a token prefix or counter that is not letters and digits is refused', () =
     code: 'INVALID_INPUT',
   })
 })
+
+// One page for each place the serializer drops something, with the code the drop reports. A code
+// ending in `-by-policy` keeps a file complete, so a drop of page content must never use one.
+const DROP_SITES: { name: string; page: Parameters<typeof serializePage>[0]; code: string }[] = [
+  { name: 'a script', page: [h('script', {}, 'x')], code: 'element-dropped-by-policy' },
+  { name: 'a noscript', page: [h('noscript', {}, 'x')], code: 'element-dropped-by-policy' },
+  {
+    name: 'a link',
+    page: [h('link', { rel: 'preload', href: '/a' })],
+    code: 'element-dropped-by-policy',
+  },
+  { name: 'a base', page: [h('base', { href: '/' })], code: 'element-dropped-by-policy' },
+  {
+    name: 'a refresh meta',
+    page: [h('meta', { 'http-equiv': 'refresh' })],
+    code: 'element-dropped-by-policy',
+  },
+  {
+    name: 'an event handler',
+    page: [h('p', { onclick: 'x' }, 'a')],
+    code: 'attribute-dropped-by-policy',
+  },
+  {
+    name: 'a ping',
+    page: [h('a', { href: '#a', ping: '/p' }, 'a')],
+    code: 'attribute-dropped-by-policy',
+  },
+  {
+    name: 'a srcdoc on a page element',
+    page: [h('div', { srcdoc: '<p>' }, 'a')],
+    code: 'attribute-dropped-by-policy',
+  },
+  {
+    name: 'a declarative shadow attribute',
+    page: [h('div', { shadowrootmode: 'open' })],
+    code: 'attribute-dropped-by-policy',
+  },
+  {
+    name: 'an iframe permission',
+    page: [h('iframe', { allow: 'camera' })],
+    code: 'attribute-dropped-by-policy',
+  },
+  {
+    name: 'an element with an unknown name',
+    page: [h('Foo:bar', {}, 'a')],
+    code: 'element-dropped',
+  },
+  { name: 'an object', page: [h('object', {}, 'a')], code: 'element-dropped' },
+  { name: 'a frameset', page: [h('frameset')], code: 'element-dropped' },
+  {
+    name: 'an HTML set element, whose text a browser shows',
+    page: [h('set', {}, 'Price')],
+    code: 'element-dropped',
+  },
+  {
+    name: 'a namespaced attribute named like a handler',
+    page: [
+      { ...h('p', {}, 'a'), attributes: [{ name: 'onclick', namespace: 'urn:x', value: 'x' }] },
+    ],
+    code: 'attribute-dropped',
+  },
+  {
+    name: 'a namespaced attribute on an iframe',
+    page: [{ ...h('iframe'), attributes: [{ name: 'onclick', namespace: 'urn:x', value: 'x' }] }],
+    code: 'attribute-dropped',
+  },
+  {
+    name: 'a shadow root on an iframe',
+    page: [withShadow(h('iframe'), [h('p', {}, 'a')])],
+    code: 'element-dropped',
+  },
+  {
+    name: 'an element inside a textarea',
+    page: [h('textarea', {}, h('b'))],
+    code: 'invalid-nesting-dropped',
+  },
+  { name: 'embed', page: [h('embed')], code: 'element-dropped' },
+  { name: 'applet', page: [h('applet')], code: 'element-dropped' },
+  { name: 'frame', page: [h('frame')], code: 'element-dropped' },
+  { name: 'noembed', page: [h('noembed', {}, 'a')], code: 'element-dropped-by-policy' },
+  { name: 'noframes', page: [h('noframes', {}, 'a')], code: 'element-dropped-by-policy' },
+  {
+    name: 'attributionsrc',
+    page: [h('a', { attributionsrc: '/x' })],
+    code: 'attribute-dropped-by-policy',
+  },
+  { name: 'a template', page: [h('template', {}, 'a')], code: 'element-dropped' },
+  { name: 'an svg element in HTML', page: [h('svg', {}, 'a')], code: 'element-dropped' },
+  {
+    name: 'a shadow root on a host that cannot hold one',
+    page: [withShadow(h('input'), [h('p', {}, 'a')])],
+    code: 'element-dropped',
+  },
+  {
+    name: 'an attribute with an invalid name',
+    page: [h('p', { 'bad name': 'x' }, 'a')],
+    code: 'attribute-dropped',
+  },
+  {
+    name: 'an iframe presentation attribute',
+    page: [h('iframe', { frameborder: '0' })],
+    code: 'attribute-dropped',
+  },
+  { name: 'an action address', page: [h('form', { action: '/send' })], code: 'reference-dropped' },
+  { name: 'a srcset', page: [h('img', { srcset: 'a.png 2x' })], code: 'reference-dropped' },
+  { name: 'a state record', page: [h('input')], code: 'state-dropped' },
+]
+
+for (const { name, page, code } of DROP_SITES) {
+  test(`${name} reports ${code}`, () => {
+    const ignored =
+      code === 'state-dropped'
+        ? [
+            {
+              kind: 'state' as const,
+              frame: 0,
+              node: 4,
+              state: { type: 'checked' as const, checked: true },
+            },
+          ]
+        : []
+    // An iframe with no frame record also reports an unreadable frame.
+    const codes = lossCodes(serializePage(page, { ignored })).filter(
+      (found) => found !== 'frame-unreadable',
+    )
+    assert.deepEqual(codes, [code])
+  })
+}
