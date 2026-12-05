@@ -9,7 +9,7 @@
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `feat/b10-page-walker-and-bundle` |
 | PR title | `feat(browser): walk a page into records and build the injected bundle` |
-| Size | M (planned 350 to 400 lines without the generated bundle) |
+| Size | M to L (planned 350 to 400 lines for the walker and the bundle, plus about 200 for install, the frame check and the core names; split the core names and `frame-check.ts` into their own pull request if the total passes 600) |
 | PR | — |
 
 ## Goal
@@ -21,30 +21,44 @@ Make the first fixture pass end to end. The walker reads the live `text` fixture
 - Plan section 5.1: one synchronous copy of live state; hooks the host supplies; closed shadow roots resolved before the copy. Section 5.3: `snapshot(document, options)` in `@packmein/browser`, and the option table (what a page cannot do).
 - Plan section 6: the injected script is "esbuild bundle in a generated string module"; rolldown is the alternative.
 - [B8](B8-record-and-report-types.md), [B9c](B9c-spooling-packer.md), [B9d](B9d-browser-verifier.md): the types, the packer and the verifier. B9d created the private `@packmein/browser` package and `evaluateInChrome`.
-- [E2 result](../../research/capture-engine/hostile-round-trip.md): "Read the DOM through saved prototype getters" (controls named like DOM properties made the first version drop a whole form); the serializer cannot see a closed shadow root from page script; page code that replaces built-in functions before the serializer runs was not tested.
+- [E2 result](../../research/capture-engine/hostile-round-trip.md): "Read the DOM through saved prototype getters" (controls named like DOM properties made the first version drop a whole form); the serializer cannot see a closed shadow root from page script; page code that replaces built-in functions before the serializer runs was not tested there. [E10](../done/E10-clean-getters.md) tested it, and the owner decided from it (D22, below).
 - `packages/harness/fixtures/text/` (`page.html`, `saved.html`, `fixture.json`), `src/compare.ts`, `src/thresholds.ts`, `src/reference.ts`, `src/boxes.ts`, `src/pixels.ts`, `src/state.ts`, `src/resources.ts`, `src/cost.ts`: the measures. Nothing here changes them.
 
 ## Scope
 
 **In scope:** `walk` for documents, elements, text and attributes of the light tree; `snapshot`; the option check of the page route; the bundle and its build; the hook types that need a DOM type; the first end-to-end test.
 
-**Out of scope, one todo each in row 11 (written after this one fixes the walker's shape):** stylesheets and computed styles; resources and their fetching (`fetchResource` hook); open and closed shadow trees (the `closedShadowRoot` hook is only typed here); form and canvas state and secrets; frames (`captureFrame` hook is only typed here); scrolling; lazy content.
+**Out of scope, one todo each in row 11 (written after this one fixes the walker's shape):** CSS rewriting and computed styles (the styles todo; until then every `style` element and attribute is dropped with the loss `style-dropped`, D24); resources and their fetching (`fetchResource` hook); open and closed shadow trees (the `closedShadowRoot` hook is only typed here); form and canvas state and secrets; frames (`captureFrame` hook is only typed here); scrolling; lazy content.
+
+## The owner's decisions that shape this todo
+
+On 2026-12-05 the owner chose 'Early hook + frozen object' for E10 (plan decision D22). The walker reads the page through getters saved before page scripts run, behind one frozen object. On the Chrome route the walk also runs in an isolated world with the saved getters. For late injection (a script tag or bookmarklet) the limit is accepted and reported with the loss `getters-replaced`, a `getters` report field (`early`, `isolated`, `late-unflagged`, `late-flagged`) and a `frame-unavailable` flag. The pristine frame is not a source of truth.
+
+The same day the owner chose 'Drop CSS with a loss for now' (D24): the walker records `style` elements and attributes as written, the serializer drops them (B9a), and the report carries `style-dropped`. The owner also chose 'One set now, per route later' for limits (D25): the E4 numbers apply on every route as the default, and the Chrome step overrides them. Frame depth defaults to 8, in [B9b](B9b-serializer-shadow-and-frames.md).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/browser/src/walk.ts` | (new) `walk`, `saveGetters` |
+| `packages/browser/src/getters.ts` | (new) `saveGetters` and the saved functions; no side effect on import |
+| `packages/browser/src/install.ts` | (new) `install(mode)`: calls `saveGetters`, runs the late checks; no side effect on import |
+| `packages/browser/src/install-entry.ts` | (new) entry of `INSTALL_SCRIPT`: calls `install` and defines the frozen hook object |
+| `packages/browser/src/walk.ts` | (new) `walk`, reading only through the getters of `getters.ts` |
+| `packages/browser/src/frame-check.ts` | (new) the late frame comparison and the `frame-unavailable` flag |
+| `packages/core/src/report.ts`, `index.ts` | `getters` and `flags` on `Report`, `getters-replaced` in `LOSS_CODES`, see "Changes B10 needs in core" |
+| `packages/core/src/pack.ts` (B9c) | `pack` accepts `getters` and `flags` and copies them into the report |
+| `packages/harness/src/in-chrome.ts` | `InChromeOptions` gains `earlyScripts`, `world` and the true-tree reader (B9d's `evaluateInChrome`) |
+| `packages/core/test/report.test.ts` | (new or extended) the new report names |
 | `packages/browser/src/snapshot.ts` | (new) `snapshot`, `unsupportedInPage` |
 | `packages/browser/src/hooks.ts` | (new) the DOM-typed hooks |
-| `packages/browser/src/inject.ts` | (new) entry of the bundle: sets `globalThis.__packmein` |
+| `packages/browser/src/inject.ts` | (new) entry of the run script: reads the frozen hook object and calls `walk` and `snapshot` |
 | `packages/browser/scripts/bundle.mjs` | (new) builds the bundle string with esbuild |
-| `packages/browser/src/generated/injected.ts` | (new, generated, committed) `export const INJECTED_SCRIPT: string` |
-| `packages/browser/src/index.ts` | re-export `walk`, `snapshot`, `INJECTED_SCRIPT` and the hook types |
+| `packages/browser/src/generated/injected.ts` | (new, generated, committed) `export const INSTALL_SCRIPT: string` and `export const INJECTED_SCRIPT: string` |
+| `packages/browser/src/index.ts` | re-export `walk`, `snapshot`, `INSTALL_SCRIPT`, `INJECTED_SCRIPT` and the hook types |
 | `packages/browser/package.json` | `devDependencies: { "esbuild": "<exact version, at least 7 days old>" }`; script `bundle` |
 | `packages/browser/test/bundle.test.ts`, `unsupported.test.ts` | (new) the committed bundle equals a fresh build; the option check |
 | `packages/harness/test/snapshot-text.test.ts` | (new) the first end-to-end test |
-| `knip.json` | add `packages/browser/src/inject.ts` and `packages/browser/scripts/bundle.mjs` to the entry files (esbuild's API call is invisible to knip) |
+| `knip.json` | add `packages/browser/src/install.ts`, `packages/browser/src/inject.ts` and `packages/browser/scripts/bundle.mjs` to the entry files (esbuild's API call is invisible to knip) |
 | `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `biome.json`, `.jscpd.json` | as the steps below find necessary |
 | `docs/agents/layout.md`, `docs/agents/commands.md`, `packages/browser/README.md` | document the package, the bundle script and the end-to-end test |
 
@@ -55,7 +69,7 @@ Shapes are proposals.
 ```ts
 // walk.ts
 export interface WalkOptions { limits?: CaptureOptions['limits'] }
-export interface WalkResult { records: CaptureRecord[]; losses: Loss[] }
+export interface WalkResult { records: CaptureRecord[]; losses: Loss[]; getters: GettersSource; flags: ReportFlag[] }
 /** One synchronous copy; returns records in the order B8 documents. Never awaits, never mutates. */
 export function walk(document: Document, options?: WalkOptions): WalkResult
 
@@ -69,11 +83,21 @@ export type ClosedShadowRootOf = (host: Element) => ShadowRoot | null     // syn
 export type ElementToImage = (element: Element) => Promise<{ mediaType: string; chunks: AsyncIterable<Uint8Array> } | undefined>
 export interface SnapshotHooks extends CaptureHooks { closedShadowRoot?: ClosedShadowRootOf; elementImage?: ElementToImage }
 
-// inject.ts, after the bundle runs: globalThis.__packmein
+// install.ts exports install(mode): it saves the getters, defines nothing on import, and returns the
+// saved functions, the mode and the flags. INSTALL_SCRIPT is a thin entry, install-entry.ts, that calls
+// install and stores the result as one frozen object on one non-writable, non-configurable window
+// property. The host prepends two constants to INSTALL_SCRIPT: the mode and a random name for the
+// property (a fixed name can be found). An in-page caller prepends nothing: snapshot calls install('late').
+// INJECTED_SCRIPT (inject.ts) is an expression whose value is the Injected object below. It takes the
+// saved functions from the frozen object by name, or from install('late') when none exists.
 interface Injected {
   walk(optionsJson: string): WalkResult
   run(optionsJson: string): Promise<{ chunks: string[]; report: Report }>   // output as base64 chunks of at most 8 MiB raw
 }
+// Modes:
+//   'new-document': registered in the page's world with Page.addScriptToEvaluateOnNewDocument; getters 'early'.
+//   'isolated-world': registered with a worldName, so it runs in an isolated world; getters 'isolated', which wins if both apply.
+//   'late': runs the checks of "Late injection"; getters 'late-unflagged' or 'late-flagged'.
 ```
 
 The hooks are types only in this todo. `snapshot` takes no hooks yet, because a parameter that nothing reads would be an option that is ignored. The first todo that uses a hook adds it to `snapshot` and to `walk`. Knip sees the types through `src/index.ts`; `types.test.ts`-style `satisfies` lines in `unsupported.test.ts` exercise them.
@@ -84,13 +108,16 @@ The hooks are types only in this todo. `snapshot` takes no hooks yet, because a 
 - Element: `namespace` from `namespaceURI` (`html`, `svg`, `math`; any other namespace throws `INVALID_INPUT`), `name` as `localName`, every attribute in order as `{ name, namespace?, value }` with the raw value. The walker judges nothing; the serializer applies the rules, so one place holds them. One exception, so that relative links survive (plan 5.7: ordinary links stay): for `href` on `a` and `area`, the value is the resolved address from the saved `HTMLAnchorElement` or `HTMLAreaElement` `href` getter, except that a raw value starting with `#` is kept as written, so fragment links stay fragments.
 - A host with an open shadow root (`shadowRoot` not null) is recorded without it and adds the loss `shadow-root-dropped` (append the code to `LOSS_CODES`), so the report is not `complete` while content is missing. Closed roots cannot be seen and are not reported (E2; the hook arrives with the shadow todo).
 - Text: `Text` nodes only. Comments, processing instructions and CDATA are skipped. A document whose `contentType` is not `text/html`, or whose root is not `html`, throws `INVALID_INPUT`.
-- Limits: more element and text nodes than `limits.nodes ?? RECORD_LIMITS.nodes`, a text over `textLength` or an attribute value over `attributeLength` throws `INVALID_INPUT` naming the limit (proposal, see B8).
+- Limits: more element and text nodes than `limits.nodes ?? RECORD_LIMITS.nodes`, a text over `textLength` or an attribute value over `attributeLength` throws `INVALID_INPUT` naming the limit (D25: the node count and the text length of `RECORD_LIMITS` in core, E4's numbers, on every route).
 - Form controls (proposal, until the forms todo): the `value` attribute of every `input`, and the text children of `textarea`, are never recorded. Typed text is not read, and the secrets rules of plan 5.6 for form state are not met yet. The text fixture has no form.
-- **Saved getters.** `saveGetters()` is idempotent and reads the property descriptors once. `inject.ts` calls it the moment the bundle runs, and `walk` calls it if nothing has (never at module load, because `Node` does not exist in Node or Bun and tests and `smoke` import the package there). It reads the property descriptors of `Node.prototype` (`firstChild`, `nextSibling`, `nodeType`), `Element.prototype` (`localName`, `namespaceURI`, `attributes`), `Attr.prototype` (`name`, `value`, `namespaceURI`), `CharacterData.prototype` (`data`) and `HTMLAnchorElement.prototype` and `HTMLAreaElement.prototype` (`href`); `walk` calls them with `Reflect.apply`, never through the page object's own properties. This follows E2's rule. It protects against a page that changes an element's properties; it does not protect against a page that replaced the prototype getters **before** the bundle ran (see the open questions).
+- **Saved getters (D22).** `saveGetters()` is idempotent and reads the property descriptors once. `install.ts` calls it at document start, before page scripts; `snapshot` calls `install('late')` before `walk` if nothing has, so the late checks run first and `walk` itself never mutates (never at module load, because `Node` does not exist in Node or Bun and tests and `smoke` import the package there). It reads the descriptors of `Node.prototype` (`firstChild`, `nextSibling`, `nodeType`), `Element.prototype` (`localName`, `namespaceURI`, `attributes`, `shadowRoot`), `Document.prototype` (`documentElement`, `contentType`, `URL`, `compatMode`), `Attr.prototype` (`name`, `value`, `namespaceURI`), `NamedNodeMap.prototype` (`length`, `item`), `CharacterData.prototype` (`data`) and `HTMLAnchorElement.prototype` and `HTMLAreaElement.prototype` (`href`). It also saves `Reflect.apply`, `Object.create`, `Object.getOwnPropertyDescriptor`, `Object.prototype.hasOwnProperty`, `Function.prototype.toString` and `String.prototype.indexOf`, and keeps every saved function in a closure. The frame check also saves `createElement`, `appendChild`, `remove` and `contentWindow`. [E10](../../research/capture-engine/clean-getters.md) sets these call and storage rules: call only through the saved `Reflect.apply` (not `.call`), keep `walk`'s state in null-prototype objects, read descriptors from own properties only, and use no `for…of`, spread, `push`, `Map`, `JSON` or recursion in the read path. The hook is one frozen object on one non-writable, non-configurable `window` property; E10 showed that an unfrozen object let a page replace its methods.
+- **Isolated world.** On the Chrome route the host registers `INSTALL_SCRIPT` with `Page.addScriptToEvaluateOnNewDocument` and a `worldName`, so it runs at document start in an isolated world, and evaluates the run script in that same world. The walk still uses the saved getters, and `getters` is `isolated`. The host finds the world's context through `Runtime.executionContextCreated` and evaluates in it. The shadow todo adds a page-world hook for closed shadow roots, which must run before page code. The in-page route cannot use an isolated world.
+- **Late injection.** When `install` runs after page scripts (`mode: 'late'`), it keeps today's late save and adds the checks of E10's option (c). The saved descriptor functions must look native (`Function.prototype.toString` through the saved `indexOf`) and carry the expected name. A frame comparison in `frame-check.ts` reads the tree once more through getters from a fresh `about:blank` frame and compares. A flagged name or a differing tree adds the loss `getters-replaced`, and `getters` is then `late-flagged`. The `detail` lists the flagged names and says that a JavaScript function stands where a native getter was, which a harmless library can also cause. With no flag, `getters` is `late-unflagged`, which is no guarantee. If the page refuses the frame or the read fails, the report gets the flag `frame-unavailable` and `getters` follows the other checks. The frame is a comparison only, never the source of truth. It adds one node, two mutation records and one `load` event to the page, which `packages/browser/README.md` says.
+- **`style` is recorded, not judged.** `style` elements and attributes pass through as written; B9a's serializer drops them with `style-dropped` (D24). The walker adds no loss for them.
 
 ## `snapshot` and the page route's options
 
-`snapshot(document, options)` checks the signal (`ABORTED` if already aborted), calls `unsupportedInPage` and throws `PackmeinError('UNSUPPORTED_OPTION', names)` when it is not empty, then runs `walk`, then `pack` (B9c, passing the walker's `losses` as `losses`) with `verify: verifyBytes` (B9d), a sink that collects bytes, and `route: 'page'`. It returns the collected bytes and the report. `unsupportedInPage` follows the plan's table, and where the table is silent it follows the rule "a route raises `UNSUPPORTED_OPTION` rather than ignoring an option". **The entries marked proposal are ours:**
+`snapshot(document, options)` checks the signal (`ABORTED` if already aborted), calls `unsupportedInPage` and throws `PackmeinError('UNSUPPORTED_OPTION', names)` when it is not empty, then runs `walk`, then `pack` (B9c, passing the walker's `losses` as `losses` and its `getters` and `flags` as `getters` and `flags`) with `verify: verifyBytes` (B9d), a sink that collects bytes, and `route: 'page'`. It returns the collected bytes and the report. `unsupportedInPage` follows the plan's table, and where the table is silent it follows the rule "a route raises `UNSUPPORTED_OPTION` rather than ignoring an option". **The entries marked proposal are ours:**
 
 | Option | In a page |
 |---|---|
@@ -108,17 +135,33 @@ The injected `run(optionsJson)` parses the JSON (a `signal` cannot cross it), ca
 
 ## The bundle
 
-- `scripts/bundle.mjs` calls esbuild's API with `absWorkingDir` set to the package folder (esbuild writes source paths into comments, and the test and the script run from different folders): entry `src/inject.ts` (which imports `./walk.ts` and `./snapshot.ts` directly and **never `index.ts`**, which re-exports the bundle and would embed its previous self), `bundle: true`, `format: 'iife'`, `platform: 'browser'`, `target: 'es2024'`, `minify: false`, `write: false`. It writes `src/generated/injected.ts` as `export const INJECTED_SCRIPT = <JSON string of the output>` with a header comment saying "generated by scripts/bundle.mjs, do not edit". The bundle contains core and the browser package, nothing from Node.
+- `scripts/bundle.mjs` calls esbuild's API twice with `absWorkingDir` set to the package folder (esbuild writes source paths into comments, and the test and the script run from different folders). The entries are `src/install.ts` for `INSTALL_SCRIPT` and `src/inject.ts` for `INJECTED_SCRIPT`. Each imports `./getters.ts`, `./walk.ts` and `./snapshot.ts` directly and **never `index.ts`**, which re-exports the bundle and would embed its previous self. Both use `bundle: true`, `format: 'iife'`, `platform: 'browser'`, `target: 'es2024'`, `minify: false`, `write: false`. The script writes `src/generated/injected.ts` with `export const INSTALL_SCRIPT = <JSON string>` and `export const INJECTED_SCRIPT = <JSON string>` and a header comment saying "generated by scripts/bundle.mjs, do not edit". The bundles contain core and the browser package, nothing from Node.
 - The file is **committed**, and `test/bundle.test.ts` runs the build in memory and fails if the committed text differs, as the harness already does for fixture assets (`pnpm --filter @packmein/harness assets`). Committing it avoids a missing file: B9d makes `check-code` build before it typechecks, but a gitignored module would still be absent on a clean clone until `bundle` ran. The `bundle` script rewrites it.
 - `packages/browser/package.json` scripts: `"bundle": "node scripts/bundle.mjs"`. `build` stays `tsc`. Biome and jscpd skip `src/generated/` (`biome.json` `files.includes`, `.jscpd.json` `ignore`); knip sees the file through `src/index.ts`.
 - **esbuild** is named by the plan and is not yet in the repository. Before adding it: check its license (MIT) and those of its `@esbuild/*` platform packages with `scripts/check-licenses.mjs`, use an exact version at least seven days old (`pnpm-workspace.yaml` enforces this), and run `pnpm install`. Try it without approving any build script first: esbuild takes its binary from an optional `@esbuild/*` package, so its install script may not be needed (unverified). If pnpm 12 blocks the install, read pnpm's current documentation for the setting that approves it and ask the owner before changing `pnpm-workspace.yaml`. If either check fails, the plan's alternative is rolldown; record why in the pull request.
 
+## Changes B10 needs in core
+
+B8's `packages/core/src/report.ts` has `Report` (`status`, `route`, `stopReason`, `url`, `finalUrl`, `capturedAt`, `version`, `resources`, `losses`) and `LOSS_CODES`. It has no field for how the getters were read. B10 makes these changes, with a test each in core:
+
+- Add `'getters-replaced'` to `LOSS_CODES`.
+- Add `export const GETTERS_SOURCES = ['early', 'isolated', 'late-unflagged', 'late-flagged'] as const` and `export type GettersSource = (typeof GETTERS_SOURCES)[number]`.
+- Add `export const REPORT_FLAGS = ['frame-unavailable'] as const` and `export type ReportFlag = (typeof REPORT_FLAGS)[number]`.
+- Add `getters?: GettersSource` and `flags?: readonly ReportFlag[]` to `Report`. Both are optional, so a route that never reads a live page (without a browser) omits them. The comment on `getters` says that `late-unflagged` is no guarantee: a page built to hide its tampering passes the checks.
+- Export the four new names from `packages/core/src/index.ts`.
+- B9c's `PackOptions` gains `getters?: GettersSource` and `flags?: readonly ReportFlag[]`, and `pack` copies them into the report. The status rule stays: any loss, so `getters-replaced`, gives `partial`.
+
+This changes the published `@packmein/core` surface; no changeset is added (D23).
+
 ## Steps
 
+- [ ] Add the core changes above, with tests, first.
 - [ ] Add the dependency, approve its build script if pnpm asks, and see `make ci` still pass with the empty bundle.
-- [ ] Write `walk.ts` and the saved getters.
+- [ ] Write `install.ts` (the frozen hook object and the `mode` values) and `getters.ts` and `walk.ts` under the call and storage rules.
+- [ ] Write `frame-check.ts` and the late checks, with the loss, the `getters` value and the `frame-unavailable` flag.
 - [ ] Write `hooks.ts`, `snapshot.ts` and `inject.ts`.
-- [ ] Write `scripts/bundle.mjs`, generate the file, and add the Biome and jscpd exclusions.
+- [ ] Write `scripts/bundle.mjs` for both scripts, generate the file, and add the Biome and jscpd exclusions.
+- [ ] Extend `evaluateInChrome` with `earlyScripts` (`Page.addScriptToEvaluateOnNewDocument` before navigation, with an optional `worldName`), `world` (evaluate in the context that the named world created) and a reader for the true tree (`DOM.getDocument` with `pierce`), which the attack-page tests compare with.
 - [ ] Write the two unit test files.
 - [ ] Write the end-to-end test below.
 - [ ] Update the layout, commands and README docs.
@@ -127,17 +170,19 @@ The injected `run(optionsJson)` parses the JSON (a `signal` cannot cross it), ca
 
 `packages/harness/test/snapshot-text.test.ts`, `BROWSER_TEST` options:
 
-1. Start the fixture server; call `evaluateInChrome([INJECTED_SCRIPT, "__packmein.run('{}')"], { url: `${origins[0]}/text/page.html`, localOrigins: origins })` (B9d), so the page is opened in the isolated Chrome that reaches only the fixture origins.
+1. Start the fixture server; call `evaluateInChrome` (B9d, extended in this todo) with `earlyScripts: [INSTALL_SCRIPT]` registered under a `worldName` and `world` set to that name, so the expressions run in that world; the expressions that load `INJECTED_SCRIPT` and call the hook's `run('{}')`, `url: `${origins[0]}/text/page.html`` and `localOrigins: origins`, so the page is opened in the isolated Chrome that reaches only the fixture origins.
 2. Join the base64 chunks into bytes and write them to a temporary file.
 3. Assert `checkOffline(file)` returns `[]`.
 4. With the harness's own functions, read both the new file and `fixtures/text/saved.html`: text (`readSavedText` against `readLiveText`, `compare`), resources and styles (`readSavedResources`, `compareResources`), boxes, pixels, state, and size. Assert that each score of the new file passes the `FIXTURE_*` thresholds and **equals** the score of the hand-written file.
-5. Assert the report: `status: 'complete'`, `route: 'page'`, `resources: []`, and `losses` equal to `routes.page.losses` of `fixture.json` (`[]`).
+5. Assert the report: `status: 'complete'`, `route: 'page'` (the Chrome step's own route will set its name; here the bundle runs in an isolated world to test the walker's read path), `resources: []`, and `losses` equal to `routes.page.losses` of `fixture.json` (`[]`), `getters: 'isolated'` and no `flags`.
 
 Further tests (same file or neighbours):
 
-- `__packmein.walk` returns an array and not a promise, and the page's HTML and a `MutationObserver` record list are unchanged by it (one synchronous copy that mutates nothing).
+- The hook's `walk` returns an array and not a promise, and the page's HTML and a `MutationObserver` record list are unchanged by it (one synchronous copy that mutates nothing).
 - A page script that, after injection, replaces `Node.prototype.firstChild` and an element's own `attributes` property: the walk is unchanged.
 - A page with a form control named `id`, `attributes` or `children`: the records still hold the whole form (E2's clobbering case).
+- The same hostile pages in E10's corpus that the spike used (at least a handful, one per attack kind: replaced getter, replaced iterator, replaced `Reflect.apply`, replaced hook property) with the early script in the page's world (no `world`): the records equal the tree that the harness reads through `DOM.getDocument`, and `getters` is `early`.
+- The same pages with only late injection: a flagged page gives `getters: 'late-flagged'` and the loss `getters-replaced`, status `partial`; a clean page gives `late-unflagged`.
 
 ## Edge cases (must be covered)
 
@@ -157,15 +202,19 @@ Further tests (same file or neighbours):
 | `import '@packmein/browser'` in Node | No error (getters are saved on the first `walk`) |
 | Comments, processing instructions and CDATA | Not in the records |
 | `bundle.test.ts` after a source edit with no regenerated file | Fails with the command to run |
-| `INJECTED_SCRIPT` evaluated twice in one page | Second run replaces `__packmein` without error |
+| `INJECTED_SCRIPT` evaluated twice in one page | The second run finds the same frozen hook and works without error |
+| A page that replaces the hook's property after install | The property is non-writable, so the replacement fails, as does `Object.defineProperty` or `delete`; the walk is unchanged |
+| Late injection after a page replaced `Node.prototype.firstChild` with a script function | `getters-replaced` with `nonnative:firstChild` in `detail`, `getters: 'late-flagged'`, status `partial` |
+| Late injection where the frame cannot be created (the page refuses it) | Flag `frame-unavailable`; `getters` follows the other checks |
+| A page with `<style>` and a `style` attribute | Walker records both; the output has none; the report holds `style-dropped` |
 
 ## Acceptance criteria
 
-The text fixture passes every harness measure and the offline check with a file made by the bundle, in the isolated Chrome. Its scores equal those of `saved.html`. The bundle is committed and matches a fresh build. `make ci` passes from a clean clone. No rule of the E2 serializer table is applied twice (the walker copies, the serializer judges).
+The text fixture passes every harness measure and the offline check with a file made by the bundle, in the isolated Chrome, with `getters: 'isolated'`. E10's attack pages read the true tree with the early script and are flagged or reported under late injection. The new file's scores equal those of `saved.html`. The bundle is committed and matches a fresh build. `make ci` passes from a clean clone. No rule of the E2 serializer table is applied twice (the walker copies, the serializer judges).
 
 ## Tests
 
-Unit tests with no DOM stay in `packages/browser/test` (the bundle test; `unsupportedInPage`, 8 cases). Everything that needs a DOM runs in the harness, because Bun and Node have none and the harness opens Chrome. At least 14 cases in all.
+Unit tests with no DOM stay in `packages/browser/test` (the bundle test; `unsupportedInPage`, 8 cases) and in `packages/core/test` (the report names). Everything that needs a DOM runs in the harness, because Bun and Node have none and the harness opens Chrome. At least 20 cases in all.
 
 ## Verification
 
@@ -178,19 +227,19 @@ make ci
 
 ## Docs to update
 
-`docs/agents/layout.md`, `docs/agents/commands.md` (the `bundle` script), `packages/browser/README.md`, the plan's section 9.2 (the sentence about rows 11 onward) and section 6 if the build tool changes.
+`docs/agents/layout.md`, `docs/agents/commands.md` (the `bundle` script), `packages/browser/README.md` and `packages/core/README.md` (the new report names), the plan's section 9.2 (the sentence about rows 11 onward) and section 6 if the build tool changes.
 
 ## Risks and open questions
 
-- **Pristine DOM getters.** In a page, the bundle runs after the page's scripts, which may have replaced `Node.prototype` accessors. E2 did not test this. Options: save them when the bundle starts (this todo; the Chrome route can inject before page scripts, an in-page caller cannot); read them from a fresh `about:blank` frame's realm (adds a DOM node to the page and mutates it); or accept the limit and report it. Question for the owner: which, and must the in-page route defend against it at all?
-  - **E10 result: recommended, awaiting owner.** [E10](../done/E10-clean-getters.md) ran that experiment (see the [results](../../research/capture-engine/clean-getters.md)): 66 hostile pages, three engines. Getters saved before page code, behind a frozen hook object, read the true tree on all 66 (every attack ran after the hook); saved late, 32 were wrong (28 flagged, 4 silent); the frame was poisoned by a page that listens for `load`. Our reading: first, save at an early hook behind a frozen object, called through `Reflect.apply` into null-prototype objects; second, on the Chrome route, run the walk in an isolated world, still with the saved getters (DOM clobbering was not tested there); third, for late injection, keep today's late save, add native-code and name checks and a frame comparison, and report `getters-replaced` and a `getters` field; do not build the frame as a source of truth. The change to this todo is the split of `inject.ts` into an early `install` and a `run`, a longer saved list, and the call and storage rules, as listed in the results page. **This todo stays as drafted until the owner decides.** Not tested: the packer in a poisoned realm, DOM clobbering, injection under CSP, extension worlds.
+- **Pristine DOM getters: decided (D22).** On 2026-12-05 the owner chose 'Early hook + frozen object' after [E10](../done/E10-clean-getters.md) ([results](../../research/capture-engine/clean-getters.md)). The design is in "What `walk` does" and "Changes B10 needs in core". Not tested by E10 and still open here: real libraries and pages, the packer and verifier in a poisoned realm (`pack` uses arrays, `Map`, `JSON` and `TextEncoder` in the same page after `walk`; keeping the records out of the page before packing is a later question), DOM clobbering of the saved getters, injection under CSP, extension worlds, and frames the hook does not cover (`srcdoc`, `document.write`, popups).
+- **Whether `late-unflagged` may be `complete`.** The owner's answer sets the field, its values and the loss `getters-replaced`, not this. Our reading: any loss gives `partial`, so a flagged late capture is `partial`, and an unflagged one is `complete` with `getters: 'late-unflagged'`. The owner may correct this.
 - **Which options a page honors.** Several rows of the option table are ours (explicit `'isolated'`, `viewport`, `timeouts`, `allowPrivateNetwork`). The owner may prefer to accept them and let them mean nothing; that would break the plan's "rather than ignoring" rule.
 - **The page route returns bytes.** The plan names only `snapshot(document, options)`. Returning `{ bytes, report }` is a proposal; a `Blob` suits a page that downloads it, and a stream suits large output. The Chrome step may need a different handoff (E6: messages up to 31 MiB pass, so chunks of 8 MiB or less) and reuses `walk` and the bundle only.
 - **Bundle committed or built.** Committing a generated file makes review noisy. The alternative (build in `typecheck`) changes `check-code` and conflicts with CI work in flight.
 - **esbuild's install script and pnpm.** If pnpm blocks it, an owner decision on `pnpm-workspace.yaml` is needed; if its licenses fail the allow-list, rolldown is the plan's alternative.
 - **Secrets before the forms todo.** The walker drops `input` values and `textarea` text when `formText` is false, but it does not yet know password, hidden, payment and one-time-code fields as plan 5.6 lists them. Until the forms todo, no real page should be saved with this route.
 - **Row 11 is not written yet.** Its todos (styles, resources, shadow trees, forms and canvas, frames) depend on the shape that this walker fixes, so they are written after this todo is done.
-- **First fixture only.** The text fixture has no styles, so equality of boxes and pixels says little about CSS. The `hidden` paragraph is kept with its `hidden` attribute: the hand-written file drops it, and both show no text for it.
+- **First fixture only.** The text fixture has no styles, so equality of boxes and pixels says little about CSS. CSS is dropped here by decision (D24); the styles todo of row 11 changes that. The `hidden` paragraph is kept with its `hidden` attribute: the hand-written file drops it, and both show no text for it.
 
 ## Definition of done
 

@@ -1,5 +1,7 @@
 # E10: Find out what the in-page walker may trust when a hostile page changed the DOM getters before it ran
 
+> Decided: see D22 in the [plan](../../plans/packmein-v1.md).
+
 | Field | Value |
 |---|---|
 | ID | `E10` |

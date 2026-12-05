@@ -1,5 +1,7 @@
 # E9: Find out whether repairing nesting that HTML cannot express is safe and worth it
 
+> Decided: see D21 in the [plan](../../plans/packmein-v1.md).
+
 | Field | Value |
 |---|---|
 | ID | `E9` |
