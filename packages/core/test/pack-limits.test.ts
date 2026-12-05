@@ -217,13 +217,99 @@ test('a verifier that throws a value with no string form still fails with UNSAFE
   assert.equal(result.code, 'UNSAFE_OUTPUT')
 })
 
-test('a sink is never called when the stream is cut short', async () => {
+test('a sink is never called when the stream ends inside a resource or before the top frame', async () => {
   let called = false
   const sink: Sink = {
     async write() {
       called = true
     },
   }
-  await assert.rejects(pack([TOP, { kind: 'nodes', frame: 0, ops: [] }], setupFor(sink)))
+  const cut = [
+    ...pageItems(pageOf(h('img', { src: { resource: 'a' } }))),
+    ...resourceItems('a', sampleBytes(9), 4).slice(0, 2),
+  ]
+  await assert.rejects(pack(cut, setupFor(sink)), (error) => codeOf(error) === 'INVALID_INPUT')
+  await assert.rejects(pack([], setupFor(sink)), (error) => codeOf(error) === 'INVALID_INPUT')
   assert.equal(called, false)
+})
+
+test('a signal that aborts while the verifier is called does not leave an unhandled rejection', async () => {
+  const gate = abortableSignal()
+  const verify: Verifier = () => {
+    gate.abort()
+    return Promise.reject(new Error('late'))
+  }
+  await assert.rejects(
+    pack(
+      pageItems(pageOf('x')),
+      setupFor(collectingSink().sink, { verify, options: { signal: gate.signal } }),
+    ),
+    (error) => codeOf(error) === 'ABORTED',
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+
+test('an abort ends a sink write that never settles', async () => {
+  const gate = abortableSignal()
+  const sink: Sink = { write: () => new Promise(() => {}) }
+  const pending = pack(pageItems(pageOf('x')), setupFor(sink, { options: { signal: gate.signal } }))
+  setTimeout(() => gate.abort(), 5)
+  await assert.rejects(pending, (error) => codeOf(error) === 'ABORTED')
+})
+
+test('limits.totalBytes bounds what is written, so many uses of one resource are refused', async () => {
+  const page = pageOf(...Array.from({ length: 5 }, () => h('img', { src: { resource: 'a' } })))
+  const items = [...pageItems(page), ...resourceItems('a', sampleBytes(100))]
+  const result = await rejectionOf(items, { options: { limits: { totalBytes: 400 } } })
+  assert.equal(result.code, 'INVALID_INPUT')
+  assert.match(result.message, /500 bytes, over limits.totalBytes/)
+  const fits = await codeOfFits(items)
+  assert.equal(fits, undefined)
+})
+
+async function codeOfFits(items: CaptureItem[]): Promise<string | undefined> {
+  const error = await pack(
+    items,
+    setupFor(collectingSink().sink, { options: { limits: { totalBytes: 500 } } }),
+  ).then(
+    () => undefined,
+    (caught: unknown) => caught,
+  )
+  return codeOf(error)
+}
+
+test('empty chunks count against the ceiling, so a flood of them ends the run', async () => {
+  async function* items(): AsyncIterable<CaptureItem> {
+    yield* pageItems(pageOf(h('img', { src: { resource: 'a' } })))
+    yield {
+      kind: 'resource',
+      handle: 'a',
+      url: 'https://example.test/a',
+      status: 'loaded',
+      mediaType: 'image/png',
+    }
+    for (let index = 0; ; index += 1) {
+      yield { kind: 'chunk', handle: 'a', index, data: new Uint8Array(0), last: false }
+    }
+  }
+  const result = await rejectionOf(items())
+  assert.equal(result.code, 'INVALID_INPUT')
+  assert.match(result.message, /frames, resources and chunks/)
+})
+
+test('a resource handle counts toward the held text and has a length limit', async () => {
+  const handle = 'h'.repeat(RECORD_LIMITS.attributeLength + 1)
+  const result = await rejectionOf([
+    ...pageItems(pageOf('x')),
+    { kind: 'resource', handle, url: 'u', status: 'failed' },
+  ])
+  assert.equal(result.code, 'INVALID_INPUT')
+})
+
+test('a stream that is not iterable, or whose steps are not objects, is INVALID_INPUT', async () => {
+  const stepless = { [Symbol.iterator]: () => ({ next: () => null }) }
+  for (const items of [null, 5, stepless]) {
+    const result = await rejectionOf(items as unknown as Iterable<unknown>)
+    assert.equal(result.code, 'INVALID_INPUT')
+  }
 })

@@ -4,7 +4,7 @@ import type { AbortSignalLike } from './options.ts'
 export interface AbortGuard {
   /** Throws `ABORTED` once the signal has aborted. */
   check: () => void
-  /** Settles like `work`, or rejects with `ABORTED` as soon as the signal aborts, so a stuck await cannot outlast it. */
+  /** Settles like `work`, or rejects with `ABORTED` as soon as the signal aborts. The packer races the stream, the verifier, the sink and the spool's writes and discards; `spool.read` and `spool.release` are not raced. */
   race: <T>(work: Promise<T>) => Promise<T>
   /** Removes the listener; call once, when the run ends. */
   dispose: () => void
@@ -42,6 +42,8 @@ export function createAbortGuard(signal: AbortSignalLike | undefined): AbortGuar
   return {
     check,
     race: async (work) => {
+      // Handled first, so a rejection that arrives after an abort is not reported as unhandled.
+      work.catch(() => {})
       check()
       return Promise.race([work, aborted])
     },

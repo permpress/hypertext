@@ -4,6 +4,7 @@ import { copyItem } from './items.ts'
 import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
 import type { CaptureOptions } from './options.ts'
 import type {
+  Attribute,
   CaptureItem,
   FrameId,
   FrameRecord,
@@ -89,11 +90,12 @@ export interface ReaderEnvironment {
 /** The most UTF-16 code units of page text, names, values and addresses the reader holds, as many as the serializer writes. */
 const MAX_HELD_UNITS = 2 ** 27
 
-function attributeUnits(attributes: readonly { name: string; value: unknown }[]): number {
+function attributeUnits(attributes: readonly Attribute[]): number {
   let units = 0
   for (const attribute of attributes) {
     units += attribute.name.length
-    if (typeof attribute.value === 'string') units += attribute.value.length
+    units +=
+      typeof attribute.value === 'string' ? attribute.value.length : attribute.value.resource.length
   }
   return units
 }
@@ -104,7 +106,7 @@ function opUnits(op: NodeOp): number {
 }
 
 function resourceUnits(record: ResourceRecord): number {
-  const texts = [record.url, record.mediaType, record.sha256, record.via]
+  const texts = [record.handle, record.url, record.mediaType, record.sha256, record.via]
   return texts.reduce((units, text) => units + (text?.length ?? 0), 0)
 }
 
@@ -137,13 +139,13 @@ const TOP_FRAME: FrameId = 0
  * straight to the spool. The reader keeps counts, never the bytes.
  */
 function createReader(environment: ReaderEnvironment) {
-  const { spool, limits } = environment
+  const { spool, limits, abort } = environment
   const capture: Capture = { frames: new Map(), resources: new Map() }
   let nodeCount = 0
   /** Operations of every kind and unwritten records: the serializer's budget, applied before the bytes are spooled. */
   let operationCount = 0
   let heldUnitCount = 0
-  /** Frames and resources: a ceiling, so that none can pile up. */
+  /** Frames, resources and chunks: a ceiling, so that none can pile up. */
   let otherCount = 0
   /** Bytes in the spool now. */
   let keptBytes = 0
@@ -151,7 +153,7 @@ function createReader(environment: ReaderEnvironment) {
   function countOthers(count: number): void {
     otherCount += count
     if (otherCount > RECORD_LIMITS.nodes) {
-      refuse(`more than ${RECORD_LIMITS.nodes} frames and resources`)
+      refuse(`more than ${RECORD_LIMITS.nodes} frames, resources and chunks`)
     }
   }
 
@@ -203,6 +205,7 @@ function createReader(environment: ReaderEnvironment) {
     })
   }
 
+  /** Counts every loaded resource, used or not: whether a page uses it is known only after the stream ends. */
   function exceedsLimits(entry: ResourceEntry, chunkLength: number): boolean {
     const { resourceBytes, totalBytes } = limits
     const tooBig = resourceBytes !== undefined && entry.bytes > resourceBytes
@@ -213,7 +216,7 @@ function createReader(environment: ReaderEnvironment) {
   async function markOversized(entry: ResourceEntry, chunkLength: number): Promise<void> {
     keptBytes -= entry.bytes - chunkLength
     entry.record.status = 'oversized'
-    await spool.discard(entry.record.handle)
+    await abort.race(spool.discard(entry.record.handle))
   }
 
   async function acceptChunk(chunk: ResourceChunk): Promise<void> {
@@ -225,6 +228,8 @@ function createReader(environment: ReaderEnvironment) {
     if (chunk.index !== entry.nextIndex) {
       refuse(`resource "${chunk.handle}" has chunk ${chunk.index}, expected ${entry.nextIndex}`)
     }
+    // An empty chunk costs a spool entry, so chunks count against the ceiling for frames and resources.
+    countOthers(1)
     entry.nextIndex += 1
     entry.bytes += chunk.data.length
     entry.sealed = chunk.last
@@ -234,7 +239,7 @@ function createReader(environment: ReaderEnvironment) {
       return
     }
     keptBytes += chunk.data.length
-    await spool.write(chunk.handle, chunk.index, chunk.data)
+    await abort.race(spool.write(chunk.handle, chunk.index, chunk.data))
   }
 
   async function accept(item: CaptureItem): Promise<void> {
@@ -262,7 +267,7 @@ function createReader(environment: ReaderEnvironment) {
     if (record.status !== 'loaded' || record.bytes === undefined || record.bytes === entry.bytes)
       return
     record.status = 'failed'
-    await spool.discard(record.handle)
+    await abort.race(spool.discard(record.handle))
   }
 
   async function finish(): Promise<Capture> {
@@ -280,11 +285,15 @@ function createReader(environment: ReaderEnvironment) {
 
 type ItemIterator = AsyncIterator<CaptureItem> | Iterator<CaptureItem>
 
-function iteratorOf(items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>): ItemIterator {
-  const asyncFactory = (items as AsyncIterable<CaptureItem>)[Symbol.asyncIterator]
-  return typeof asyncFactory === 'function'
-    ? asyncFactory.call(items)
-    : (items as Iterable<CaptureItem>)[Symbol.iterator]()
+function iteratorOf(items: unknown): ItemIterator {
+  try {
+    const asyncFactory = (items as AsyncIterable<CaptureItem>)[Symbol.asyncIterator]
+    return typeof asyncFactory === 'function'
+      ? asyncFactory.call(items)
+      : (items as Iterable<CaptureItem>)[Symbol.iterator]()
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the items are not a stream', { cause })
+  }
 }
 
 /** Not awaited: an iterator that is stuck would keep a close waiting just as long. */
@@ -310,6 +319,7 @@ export async function readCapture(
   try {
     for (;;) {
       const step = await abort.race(Promise.resolve(iterator.next()))
+      if (!isRecordObject(step)) refuse('the stream gave a step that is not an object')
       if (step.done) break
       await reader.accept(copyItem(step.value))
     }

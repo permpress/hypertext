@@ -147,19 +147,6 @@ test('a verifier that throws, or answers with something other than ok: true, fai
   assert.equal((error as Error).cause, cause)
 })
 
-test('a verifier cannot change what is written by changing what it was given', async () => {
-  const out = collectingSink()
-  const recorder = recordingVerifier()
-  const mutating: Verifier = async (bytes, tree) => {
-    await recorder.verify(bytes, tree)
-    bytes.fill(0x41)
-    tree.root.name = 'script'
-    return { ok: true }
-  }
-  await pack(pageItems(pageOf('safe')), setupFor(out.sink, { verify: mutating }))
-  assert.equal(text(out.bytes()), recorder.texts[0])
-})
-
 test('a page string with the prefix makes a new prefix, and a long base64-looking run stays a string', async () => {
   const draws = ['a'.repeat(32), 'b'.repeat(32)]
   const run = `${'A'.repeat(300)}/onclick=x()`

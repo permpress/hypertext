@@ -94,7 +94,7 @@ async function writeText(output: SkeletonOutput, text: string): Promise<void> {
   for (let start = 0; start < text.length; ) {
     output.abort.check()
     const end = sliceEnd(text, start)
-    await output.sink.write(encodeUtf8(text.slice(start, end)))
+    await output.abort.race(output.sink.write(encodeUtf8(text.slice(start, end))))
     start = end
   }
 }
@@ -121,7 +121,7 @@ async function* checkedChunks(
 async function writeResource(output: SkeletonOutput, handle: ResourceHandle): Promise<void> {
   for await (const encoded of base64Chunks(checkedChunks(output, handle))) {
     output.abort.check()
-    await output.sink.write(encoded)
+    await output.abort.race(output.sink.write(encoded))
   }
 }
 

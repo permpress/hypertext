@@ -135,7 +135,7 @@ function copyResource(raw: Record<string, unknown>): ResourceRecord {
   if (typeof status !== 'string' || !RESOURCE_STATUSES.has(status)) refuse('status is not valid')
   const copy: ResourceRecord = {
     kind: 'resource',
-    handle: textOf(raw.handle, 'handle'),
+    handle: shortText(raw.handle, 'handle'),
     url: textOf(raw.url, 'url'),
     status: status as ResourceRecord['status'],
   }

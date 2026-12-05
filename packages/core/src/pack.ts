@@ -167,6 +167,9 @@ function reportedResources(capture: Capture, skeleton: Skeleton): ReportResource
 }
 
 function copiedLosses(losses: readonly Loss[] | undefined): Loss[] {
+  if (losses !== undefined && !Array.isArray(losses)) {
+    throw new PackmeinError('INVALID_INPUT', 'losses is not a list')
+  }
   return (losses ?? []).map(({ code, detail }) => ({ code: shown(code), detail: shown(detail) }))
 }
 
@@ -179,7 +182,8 @@ async function discardUnused(
   const embedded = new Set(skeleton.serialized.uses.map((use) => use.handle))
   for (const [handle, entry] of capture.resources) {
     abort.check()
-    if (entry.record.status === 'loaded' && !embedded.has(handle)) await spool.discard(handle)
+    if (entry.record.status === 'loaded' && !embedded.has(handle))
+      await abort.race(spool.discard(handle))
   }
 }
 
@@ -202,6 +206,24 @@ function buildReport(setup: PackOptions, capture: Capture, skeleton: Skeleton): 
   return report
 }
 
+/**
+ * `limits.totalBytes` also bounds what is written: a resource used twice is written twice, so
+ * the raw bytes of all embeds may not add up to more than it.
+ */
+function checkEmbeddedBytes(capture: Capture, skeleton: Skeleton, limits: PackLimits): void {
+  if (limits.totalBytes === undefined) return
+  let embedded = 0
+  for (const use of skeleton.serialized.uses) {
+    embedded += capture.resources.get(use.handle)?.bytes ?? 0
+  }
+  if (embedded > limits.totalBytes) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `the embedded resources add up to ${embedded} bytes, over limits.totalBytes (${limits.totalBytes})`,
+    )
+  }
+}
+
 async function packThroughSpool(
   items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
   setup: PackOptions,
@@ -212,6 +234,7 @@ async function packThroughSpool(
   abort.check()
   const capture = await readCapture(items, { spool, limits, abort })
   const skeleton = serializeTop(capture, limits, setup.randomHex)
+  checkEmbeddedBytes(capture, skeleton, limits)
   const { html, uses } = skeleton.serialized
   const sites = checkTokens(html, skeleton.tokenPrefix, uses)
   await discardUnused(capture, skeleton, spool, abort)
