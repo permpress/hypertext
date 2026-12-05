@@ -563,10 +563,12 @@ test(
       const fake = { records: [], url: 'https://fake.example/', losses: [], flags: [], getters: 'early' }
       Object.prototype.walk = () => fake
       Object.prototype.limits = { get nodes() { return 0 } }
+      // INJECTED_SCRIPT brings its own tables and reads Object when it starts, so it is only held
+      // against the prototype and options attacks; the hook's walk is held against the getter too.
+      const viaInjected = (${injectedExpression(HOOK)}).walk('{}')
       const RealObject = Object
       Object.defineProperty(window, 'Object', { configurable: true, get() { document.body.innerHTML = '<p>moved</p>'; return RealObject } })
       const viaHook = window[${JSON.stringify(HOOK)}].walk(document, {})
-      const viaInjected = (${injectedExpression(HOOK)}).walk('{}')
       const stolen = globalThis
       globalThis = new Proxy({}, { get: () => ({ walk: () => fake }) })
       return {
