@@ -294,6 +294,7 @@ function keptAttributeValue(
     writer.log.note('attribute-dropped', name)
     return undefined
   }
+  // A policy name wins over a malformed one: `onload ` is a handler, however it is spelled.
   if (isPolicyAttribute(name)) {
     writer.log.note('attribute-dropped-by-policy', name)
     return undefined
@@ -523,7 +524,7 @@ function writeChildDocument(writer: Writer, source: SourceElement): ChildDocumen
 }
 
 /** The loss for an `iframe` attribute that is not kept: policy, an address, or the page's own content. */
-function unwrittenFrameAttributeCode({ name, namespace }: Attribute): LossCode {
+function lossCodeForDroppedFrameAttribute({ name, namespace }: Attribute): LossCode {
   if (namespace !== undefined) return 'attribute-dropped'
   if (isPolicyAttribute(name) || IFRAME_POLICY_ATTRIBUTES.has(name)) {
     return 'attribute-dropped-by-policy'
@@ -541,7 +542,7 @@ function writeFrame(writer: Writer, source: SourceElement, parent: TreeElement):
     if (IFRAME_ATTRIBUTES.has(attribute.name)) {
       allowed.push(attribute)
     } else {
-      writer.log.note(unwrittenFrameAttributeCode(attribute), attribute.name)
+      writer.log.note(lossCodeForDroppedFrameAttribute(attribute), attribute.name)
     }
   }
   if (source.shadow) writer.log.note('element-dropped', '#shadow-root')

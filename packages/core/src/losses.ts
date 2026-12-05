@@ -15,14 +15,14 @@ export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
   // An element the page showed, and what it holds, is gone: an unknown name, an embedding element, an
   // unhostable shadow host. Elements that policy requires dropped use the `-by-policy` code.
   'element-dropped': true,
-  // Policy drops a script, `noscript`, `noembed`, `noframes`, a `link`, a `base` or a `meta` with `http-equiv`. The page's reader
-  // sees the same page, so the file stays complete (D32).
+  // Dropped by policy: `SCRIPTING_ELEMENTS`, `HEAD_HAZARD_ELEMENTS` and a `meta` with `http-equiv`.
+  // A reader of the page sees no difference, so the file stays complete (D32).
   'element-dropped-by-policy': false,
   // An attribute the page set is gone: an invalid name, a namespaced or repeated attribute, or an
   // `iframe` attribute outside the allowed few.
   'attribute-dropped': true,
-  // Policy drops an event handler, `ping`, a page's `srcdoc`, a shadow-root declaration, an
-  // attribute of the root or `head`, or an `iframe` permission (D32).
+  // Dropped by policy: `isPolicyAttribute` names, any attribute of the root or `head`, and an
+  // `iframe` permission (D32).
   'attribute-dropped-by-policy': false,
   // An address the file does not keep, so an image or a link is gone.
   'reference-dropped': true,
@@ -36,7 +36,7 @@ export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
   'style-dropped': false,
   // The serializer writes no element state yet, whatever `formText` says. This also covers a canvas
   // image. It counts as content until state is written (D33). When the forms and element-state todo
-  // lands, flip this to false and report `formText` off as the only drop, which is informational.
+  // lands, flip this to false and report only what `formText: false` leaves out.
   'state-dropped': true,
   // The file is written in standards mode, which the report notes.
   'quirks-mode-changed': false,

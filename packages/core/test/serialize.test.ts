@@ -8,6 +8,7 @@ import {
   serializeFrame,
   type TreeElement,
 } from '../src/index.ts'
+import type { LossCode } from '../src/losses.ts'
 import {
   bodyHtml,
   build,
@@ -608,7 +609,7 @@ test('a token prefix or counter that is not letters and digits is refused', () =
 
 // One page for each place the serializer drops something, with the code the drop reports. A code
 // ending in `-by-policy` keeps a file complete, so a drop of page content must never use one.
-const DROP_SITES: { name: string; page: Parameters<typeof serializePage>[0]; code: string }[] = [
+const DROP_SITES: { name: string; page: Parameters<typeof serializePage>[0]; code: LossCode }[] = [
   { name: 'a script', page: [h('script', {}, 'x')], code: 'element-dropped-by-policy' },
   { name: 'a noscript', page: [h('noscript', {}, 'x')], code: 'element-dropped-by-policy' },
   {

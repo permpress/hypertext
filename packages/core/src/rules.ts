@@ -153,13 +153,15 @@ export const ADDRESS_ATTRIBUTES: ReadonlySet<string> = new Set([
   'srcdoc',
 ])
 
-/** E2: "Strip shadowrootmode and related attributes", and event handlers (any name starting with `on`); `attributionsrc` is flagged by the harness scan. */
+/**
+ * Name prefixes that policy removes: event handlers (`on`), E2's "shadowrootmode and related
+ * attributes", and `attributionsrc`.
+ */
 const POLICY_ATTRIBUTE_PREFIXES: readonly string[] = ['on', 'shadowroot', 'attributionsrc']
 
 /**
  * Attributes that policy removes by name, whatever they hold: `ping` and a page's own `srcdoc`
- * (E2: only the frame step may write one). Event handlers and the prefixes of
- * `POLICY_ATTRIBUTE_PREFIXES` are policy drops too.
+ * (E2: only the frame step may write one). The prefixes of `POLICY_ATTRIBUTE_PREFIXES` go too.
  */
 const POLICY_ATTRIBUTES: ReadonlySet<string> = new Set(['ping', 'srcdoc'])
 
