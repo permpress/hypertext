@@ -26,6 +26,8 @@ export interface SavedGetters extends FrameTools {
   ) => Result
   /** A new object with no prototype. */
   readonly plain: () => Record<number, unknown>
+  /** The own data property `name` of `object`, or `undefined`: an inherited one or an accessor is never read. */
+  readonly ownValue: (object: object, name: string) => unknown
   /** Adds `value` at the end of `list` as an own property, which no setter on a prototype can catch. */
   readonly append: (list: unknown[], value: unknown) => void
 
@@ -117,11 +119,14 @@ const NATIVE_MARK = ['[native code]']
  * defeat both tests, so an empty list is no guarantee.
  */
 export function readGetters(scope: typeof globalThis): ReadGetters {
+  // `Object` is read once: on a page's global it is a configurable property, and a getter there
+  // would run in the middle of every later call.
+  const ObjectConstructor = scope.Object
   const apply = scope.Reflect.apply
-  const create = scope.Object.create
-  const defineProperty = scope.Object.defineProperty
-  const getOwnDescriptor = scope.Object.getOwnPropertyDescriptor
-  const hasOwn = scope.Object.prototype.hasOwnProperty
+  const create = ObjectConstructor.create
+  const defineProperty = ObjectConstructor.defineProperty
+  const getOwnDescriptor = ObjectConstructor.getOwnPropertyDescriptor
+  const hasOwn = ObjectConstructor.prototype.hasOwnProperty
   const functionToString = scope.Function.prototype.toString
   const indexOf = scope.String.prototype.indexOf
 
@@ -130,7 +135,7 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
     self: object,
     args: readonly unknown[] = NO_ARGUMENTS,
   ): Result => apply(fn, self as never, args as never)
-  const plain = (): Record<number, unknown> => apply(create, scope.Object, [null])
+  const plain = (): Record<number, unknown> => apply(create, ObjectConstructor, [null])
 
   const descriptor = plain() as unknown as PropertyDescriptor
   descriptor.writable = true
@@ -138,7 +143,12 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
   descriptor.configurable = true
   const append = (list: unknown[], value: unknown): void => {
     descriptor.value = value
-    apply(defineProperty, scope.Object, [list, list.length, descriptor])
+    apply(defineProperty, ObjectConstructor, [list, list.length, descriptor])
+  }
+
+  const ownValue = (object: object, name: string): unknown => {
+    const found = apply(getOwnDescriptor, ObjectConstructor, [object, name])
+    return found !== undefined && apply(hasOwn, found, ['value']) ? found.value : undefined
   }
 
   const looksNative = (fn: unknown): boolean => {
@@ -149,7 +159,7 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
 
   /** The function an own descriptor holds, and the name it must have. */
   const take = (prototype: object, name: string, kind: Kind) => {
-    const found = apply(getOwnDescriptor, scope.Object, [prototype, name])
+    const found = apply(getOwnDescriptor, ObjectConstructor, [prototype, name])
     const field = kind === 'getter' ? 'get' : 'value'
     const owned = found !== undefined && apply(hasOwn, found, [field])
     const fn: unknown = owned ? found[field] : undefined
@@ -160,6 +170,7 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
   saved.call = call
   saved.plain = plain
   saved.append = append
+  saved.ownValue = ownValue
   const suspectNames = plain() as Record<number, string>
   let suspectCount = 0
   const suspect = (reason: string, name: string) => {
@@ -203,9 +214,15 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
     },
     true,
   )
-  // A frame tool the page took away or replaced is not a sign of tampering with the read: the frame
-  // comparison is skipped and reported as unavailable instead.
-  readSources(FRAME_SOURCES, () => {}, false)
+  // A frame tool the page took away only makes the frame comparison unavailable. One it replaced
+  // is a suspect: replacing it switches off the check that finds faked native getters.
+  readSources(
+    FRAME_SOURCES,
+    (source, why) => {
+      if (why !== 'missing') suspect(why, source[2])
+    },
+    false,
+  )
 
   const helpers = [
     apply,

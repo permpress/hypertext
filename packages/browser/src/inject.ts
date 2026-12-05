@@ -21,9 +21,10 @@ export interface Injected {
 function installedFor(): Installed {
   const hook =
     typeof PACKMEIN_HOOK === 'string'
-      ? (globalThis as unknown as Record<string, unknown>)[PACKMEIN_HOOK]
+      ? // `window` cannot be replaced by a page, and `globalThis` can.
+        (window as unknown as Record<string, unknown>)[PACKMEIN_HOOK]
       : undefined
-  return (hook as Installed | undefined) ?? install('late', document)
+  return (hook as Installed | undefined) ?? install('late')
 }
 
 function optionsOf(json: string) {

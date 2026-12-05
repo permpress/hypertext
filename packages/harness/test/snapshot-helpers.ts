@@ -26,7 +26,7 @@ export const walkExpression = (hook: string, options = '{}'): string =>
 
 /** The walk of the copy that the install script made at document start, with no later script in between. */
 export const hookWalkExpression = (hook: string, options = '{}'): string =>
-  `globalThis[${JSON.stringify(hook)}].walk(document, ${options})`
+  `window[${JSON.stringify(hook)}].walk(document, ${options})`
 
 export const runExpression = (hook: string, options = '{}'): string =>
   `(${injectedExpression(hook)}).run(${JSON.stringify(options)})`

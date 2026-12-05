@@ -50,13 +50,22 @@ function refuse(message: string): never {
   throw new PackmeinError('INVALID_INPUT', message)
 }
 
-/** The node limit: a missing one means the default, and any other value that is not a count is refused. */
-function nodeLimitOf(options: WalkOptions): number {
-  const limit: unknown = options.limits?.nodes
+/**
+ * The node limit: a missing one means the default, and a value that is not a count, or is over
+ * what a record can hold, is refused. Only own data properties are read: an option that a page put
+ * on `Object.prototype` is not the host's.
+ */
+function nodeLimitOf(saved: SavedGetters, options: WalkOptions): number {
+  const limits = saved.ownValue(options, 'limits')
+  const limit =
+    typeof limits === 'object' && limits !== null ? saved.ownValue(limits, 'nodes') : undefined
   if (limit === undefined) return RECORD_LIMITS.nodes
   // Operators only: the page may have replaced `Number` and `Math`.
-  if (typeof limit !== 'number' || !(limit >= 0 && limit <= 2 ** 53 && limit % 1 === 0)) {
+  if (typeof limit !== 'number' || !(limit >= 0 && limit % 1 === 0)) {
     refuse('limits.nodes is not a non-negative integer')
+  }
+  if (limit > RECORD_LIMITS.nodes) {
+    refuse(`limits.nodes is over the ${RECORD_LIMITS.nodes} nodes that a capture may hold`)
   }
   return limit
 }
@@ -276,29 +285,48 @@ function recordsOf(saved: SavedGetters, tree: Tree): CaptureRecord[] {
 }
 
 /**
- * One synchronous copy of the page: it never awaits and changes nothing, and it reads only through
- * the functions that `installed` saved, or through the copy of this function that a hook
- * made at document start. A host with an open shadow root is recorded without it and
- * adds the loss `shadow-root-dropped`.
+ * One synchronous copy of the page, read only through the functions that `installed` saved. It
+ * never awaits and changes nothing, except that a late install adds a frame to compare with. A host
+ * with an open shadow root is recorded without it and adds the loss `shadow-root-dropped`.
+ */
+export function walkInstalled(
+  document: Document,
+  installed: Installed,
+  options: WalkOptions = {},
+): WalkResult {
+  const { saved } = installed
+  const tree = readTree(document, saved, nodeLimitOf(saved, options))
+  const judgement = installed.judge === undefined ? undefined : installed.judge(document, tree)
+  const losses: Loss[] = []
+  for (let at = 0; at < installed.losses.length; at++) saved.append(losses, installed.losses[at])
+  if (judgement !== undefined) {
+    for (let at = 0; at < judgement.losses.length; at++) saved.append(losses, judgement.losses[at])
+  }
+  for (let at = 0; at < tree.losses.length; at++) saved.append(losses, tree.losses[at])
+  const flags: ReportFlag[] = []
+  for (let at = 0; at < installed.flags.length; at++) saved.append(flags, installed.flags[at])
+  if (judgement !== undefined) {
+    for (let at = 0; at < judgement.flags.length; at++) saved.append(flags, judgement.flags[at])
+  }
+  return {
+    url: tree.url,
+    records: recordsOf(saved, tree),
+    losses,
+    getters: judgement === undefined ? installed.getters : judgement.getters,
+    flags,
+  }
+}
+
+/**
+ * `walkInstalled`, or the copy of it that a hook made at document start when `installed` came from
+ * a hook: a page that replaced a built-in since cannot change the code that reads it.
  */
 export function walk(
   document: Document,
   installed: Installed,
   options: WalkOptions = {},
 ): WalkResult {
-  if (installed.walk !== undefined) return installed.walk(document, options)
-  const { saved } = installed
-  const tree = readTree(document, saved, nodeLimitOf(options))
-  const losses: Loss[] = []
-  for (let at = 0; at < installed.losses.length; at++) saved.append(losses, installed.losses[at])
-  for (let at = 0; at < tree.losses.length; at++) saved.append(losses, tree.losses[at])
-  const flags: ReportFlag[] = []
-  for (let at = 0; at < installed.flags.length; at++) saved.append(flags, installed.flags[at])
-  return {
-    url: tree.url,
-    records: recordsOf(saved, tree),
-    losses,
-    getters: installed.getters,
-    flags,
-  }
+  return installed.walk === undefined
+    ? walkInstalled(document, installed, options)
+    : installed.walk(document, options)
 }

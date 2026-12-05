@@ -25,6 +25,11 @@ function sameAttributes(a: Tree['ops'][number], b: Tree['ops'][number]): boolean
 function sameTree(a: Tree, b: Tree): boolean {
   if (a.url !== b.url || a.compatMode !== b.compatMode || a.ops.length !== b.ops.length)
     return false
+  // A replaced `shadowRoot` getter shows only in the losses.
+  if (a.losses.length !== b.losses.length) return false
+  for (let at = 0; at < a.losses.length; at++) {
+    if (a.losses[at]?.detail !== b.losses[at]?.detail) return false
+  }
   for (let at = 0; at < a.ops.length; at++) {
     const left = a.ops[at]
     const right = b.ops[at]

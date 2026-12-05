@@ -144,5 +144,5 @@ export function snapshot(
   document: Document,
   options: CaptureOptions = {},
 ): Promise<SnapshotResult> {
-  return snapshotWith(document, options, () => install('late', document))
+  return snapshotWith(document, options, () => install('late'))
 }

@@ -548,3 +548,109 @@ test(
     }
   },
 )
+
+test(
+  'a page cannot take over the walk through Object.prototype, options or its own globalThis',
+  BROWSER_TEST,
+  async () => {
+    const own = await openChromeSession({
+      url: pages.url('plain.html'),
+      localOrigins: pages.server.origins,
+      earlyScripts: [{ source: installScript('new-document', HOOK) }],
+    })
+    try {
+      const outcome = (await own.evaluate(`(() => {
+      const fake = { records: [], url: 'https://fake.example/', losses: [], flags: [], getters: 'early' }
+      Object.prototype.walk = () => fake
+      Object.prototype.limits = { get nodes() { return 0 } }
+      const RealObject = Object
+      Object.defineProperty(window, 'Object', { configurable: true, get() { document.body.innerHTML = '<p>moved</p>'; return RealObject } })
+      const viaHook = window[${JSON.stringify(HOOK)}].walk(document, {})
+      const viaInjected = (${injectedExpression(HOOK)}).walk('{}')
+      const stolen = globalThis
+      globalThis = new Proxy({}, { get: () => ({ walk: () => fake }) })
+      return {
+        hookIsFake: viaHook === fake,
+        injectedIsFake: viaInjected === fake,
+        hookRecords: viaHook.records.length,
+        injectedRecords: viaInjected.records.length,
+        body: document.body.innerHTML,
+        proxied: stolen !== undefined,
+      }
+    })()`)) as {
+        hookIsFake: boolean
+        injectedIsFake: boolean
+        hookRecords: number
+        injectedRecords: number
+        body: string
+      }
+      assert.equal(outcome.hookIsFake, false)
+      assert.equal(outcome.injectedIsFake, false)
+      assert.ok(outcome.hookRecords > 1 && outcome.injectedRecords > 1)
+      assert.doesNotMatch(outcome.body, /moved/, 'a getter on window.Object ran during the walk')
+    } finally {
+      await own.close()
+    }
+  },
+)
+
+test(
+  'a late getter that tells the truth once and lies after is caught on the read that is kept',
+  BROWSER_TEST,
+  async () => {
+    const own = await openChromeSession({
+      url: pages.url('plain.html'),
+      localOrigins: pages.server.origins,
+    })
+    try {
+      const result = (await own.evaluate(`(() => {
+      const real = Object.getOwnPropertyDescriptor(Node.prototype, 'firstChild').get
+      let calls = 0
+      const lying = { get firstChild() { calls++; return calls > 40 ? null : real.call(this) } }
+      const fake = Object.getOwnPropertyDescriptor(lying, 'firstChild').get
+      Object.defineProperty(fake, 'name', { value: 'get firstChild' })
+      fake.toString = Function.prototype.toString.bind(real)
+      Object.defineProperty(Node.prototype, 'firstChild', { get: fake, configurable: true })
+      return (${injectedExpression(HOOK)}).walk('{}')
+    })()`)) as WalkResult
+      assert.equal(result.getters, 'late-flagged')
+      assert.ok(result.losses.some((loss) => loss.code === 'getters-replaced'))
+    } finally {
+      await own.close()
+    }
+  },
+)
+
+test(
+  'a late page that hides its open shadow roots from the page read is flagged, and so is a replaced createElement',
+  BROWSER_TEST,
+  async () => {
+    const own = await openChromeSession({
+      url: pages.url('plain.html'),
+      localOrigins: pages.server.origins,
+    })
+    try {
+      const result = (await own.evaluate(`(() => {
+      document.body.innerHTML = '<div id="h"></div>'
+      document.getElementById('h').attachShadow({ mode: 'open' })
+      const original = Document.prototype.createElement
+      Document.prototype.createElement = function (name) { return original.call(this, name) }
+      return (${injectedExpression(HOOK)}).walk('{}')
+    })()`)) as WalkResult
+      assert.equal(result.getters, 'late-flagged')
+      assert.match(JSON.stringify(result.losses), /createElement/)
+    } finally {
+      await own.close()
+    }
+  },
+)
+
+test(
+  'limits.nodes over what a capture may hold is refused before the walk',
+  BROWSER_TEST,
+  async () => {
+    const answer = await refused('<i></i>', '{"limits":{"nodes":100001}}')
+    assert.equal(answer.code, 'INVALID_INPUT')
+    assert.match(answer.message, /limits\.nodes/)
+  },
+)
