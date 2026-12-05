@@ -14,7 +14,7 @@
 
 ## Goal
 
-Decide, for the bytes handed to it (the skeleton or the whole file, see the decision at the top of [B9c](B9c-spooling-packer.md): recommended the skeleton, awaiting owner), whether a browser reads exactly the tree the serializer intended. The browser parses; core judges. A mismatch, a closed shadow root, a bad encoding or a frame nested too deep fails closed.
+Decide, for the bytes handed to it (the skeleton, by the owner's choice of design A in D20; see the decision at the top of [B9c](B9c-spooling-packer.md)), whether a browser reads exactly the tree the serializer intended. The browser parses; core judges. A mismatch, a closed shadow root, a bad encoding or a frame nested too deep fails closed.
 
 ## Where the verifier lives
 
@@ -118,6 +118,7 @@ export function evaluateInChrome(expressions: readonly string[], options?: InChr
 | `evaluateInChrome` with an expression that throws | The returned promise rejects with the page's message; the browser and profile are gone afterwards |
 | `openChromeSession` on a fixture page that asks for another host | The sinkhole refuses and the open call rejects, as `openLivePage` does |
 | `chromeVerify` used for 50 verdicts in one session | One browser start; each verdict independent |
+| A mismatch inside a `srcdoc` and one inside a `template`, run through `matchTrees` | `path` follows the grammar above, and a test parses it back to the node in the intended tree |
 
 ## Acceptance criteria
 
@@ -143,7 +144,7 @@ make ci
 ## Risks and open questions
 
 - **Why the scan is an allowlist (E8).** The first draft let any `data:` address through a loading attribute. A throwaway serializer that was allowed to write `iframe src="data:text/html;base64,…"` or `object data` with an HTML resource produced files that the verifier released and that made a request and ran script in Chrome, Firefox and WebKit with the policy removed. The exact tree match did not help, because the serializer's own tree held the address. A strict scan stopped all four poisoned cases while accepting the 64 benign ones. This holds whether the bytes are a skeleton or the whole output.
-- **Transfer under B (E8).** If the owner picks B, `verifyBytes` as drafted (one `Runtime.evaluate` carrying the whole text) hung at 100 MiB of output and worked at 96 MiB; a loopback `fetch` by the page, or chunks of 4 to 16 MiB, verified 200 MiB in 3 to 6 seconds. Under A the skeleton is small and the drafted call is fine.
+- **Design B is not built (D20).** Under B, `verifyBytes` with one `Runtime.evaluate` carrying the whole text hung at 100 MiB of output (E8). The skeleton is small, so the drafted call is fine. A streaming verifier would belong to a later decision.
 
 - **Public or private.** The package is private here. Question for the owner: when does `@packmein/browser` become publishable (the walker passes in B10, or the Chrome step)? That later todo adds it to `PUBLISHABLE`, to the `fixed` group of `.changeset/config.json` and to the first-publish guide.
 - **The build-first reorder touches `package.json`'s `check-code`**, which the CI follow-up work may also edit. Rebase before starting.
@@ -153,7 +154,7 @@ make ci
 - **Evaluating `parseTree.toString()`** depends on the runtime keeping function source. Under `node --test` with type stripping and from `dist/` it does; under a bundler's minifier it would not. B10's bundle replaces this route. If a runtime strips the source, the fallback is a one-file string constant in the browser package.
 - **The verifier is one Chrome build against itself.** E2 says so too: agreement of `DOMParser` with a file load compares one build with itself. Record the Chrome version in the pull request. Rerunning on each Chrome upgrade is a proposal in plan 5.7 and no job does it yet.
 - **ISO-2022-JP and the file load.** This todo shows that the tree match catches an extra charset declaration. Whether a file load can still decode differently from `TextDecoder` is checked end to end only in B9e.
-- **Nesting repair needs more from the verifier (E9, recommended, awaiting owner).** A later repair loop, if the owner accepts it (see the [E9 results](../../research/capture-engine/nesting-repair.md)), parses once per step and needs the first difference as a path plus the nodes on both sides. `VerifyResult` already carries `path` and `detail`; keep `path` machine-readable (child indexes), not only text. One parse per step costs about one Chrome parse of the skeleton, at most 9 steps for the recipes on the catalogue (single repairs reached 89); the per-step parse must be inert, with no scripts or loads, because E9's loop ran hostile handlers in its own frame; the cost at large sizes is untested.
+- **Nesting repair needs more from the verifier (D21).** [B9g](B9g-nesting-repair.md) runs a repair loop that parses once per step. It needs the first difference as a machine-readable `path`, so this todo fixes the grammar: `/`-separated steps, each `name[i]` with `i` the index among all children of the parent (text and comments count), plus `/srcdoc` and `/content` steps for frames and `template` contents, and `#text` or `#comment` as the last step. `VerifyResult` already carries `path` and `detail`. One parse per step costs about one Chrome parse of the skeleton; the recipes used at most 9 steps on the catalogue and 30 on random trees (single repairs reached 89). `parseTree` reads through `DOMParser`, whose document runs no script and loads nothing, so the per-step parse is inert, as the loop requires: E9's own loop parsed in a frame with scripting on, and hostile handlers ran there. The cost at large sizes is untested.
 
 ## Definition of done
 

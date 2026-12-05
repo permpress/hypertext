@@ -95,7 +95,7 @@ Group the cases by E2's topics. Counts are minimums; recover the exact list from
 
 | Input | Expected |
 |---|---|
-| The E8 token attacks, if the owner picks A (28: deleted, doubled, moved into `alt`, text, comment, attribute name, element name, `style`, `href`, a bare `src`; swapped; retyped; extended; unknown), and the 13 forged-by-page-text cases | the token attacks `rejected`; of the forged cases the split-prefix ones are `rejected` under a fixed prefix, the rest released and inert |
+| The E8 token attacks (D20, design A; 28: deleted, doubled, moved into `alt`, text, comment, attribute name, element name, `style`, `href`, a bare `src`; swapped; retyped; extended; unknown), and the 13 forged-by-page-text cases | the token attacks `rejected`; of the forged cases the split-prefix ones are `rejected` under a fixed prefix, the rest released and inert |
 | The E8 poisoned-serializer cases (a resource of type `text/html` on `iframe src` and `object data`, `embed src` with `image/svg+xml`, `img src` with `text/html`), with the strict scan | `rejected`; with the lax scan the first two are released and run code, so keep one as the case that proves the scan |
 | SVG and HTML bytes labelled with each allowed media type, on `img`, `video`, `audio`, `source` and `video poster` (E8) | `released`; no request, no script |
 | A case marked `rejected` that Chrome and the serializer agree on | The test fails: a rejected case must be rejected by the verifier, so a serializer fix that removes the nesting changes the case to `released` in the same change |
@@ -129,7 +129,7 @@ make ci
 - **Case recovery.** The spike branch is not merged and may disappear. Copy the case names into the todo's Implementation Record, so the list survives.
 - **Referee limits.** E2 says a random test cannot show that no other bypass exists, and one Chrome build compared with itself proves little about other builds. Firefox and WebKit are not run here.
 - **Style cases are weak.** With all CSS dropped they pass by absence. They become real when the CSS rewriting lands (row 11); this todo's `style` rows then change from "absent" to "neutralized".
-- **Nesting cases may change expectation (E9, recommended, awaiting owner).** The ten invalid-nesting cases are `rejected` while B9a refuses. If the owner accepts repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)), the `p` with a block, table part and same-element cases become `released` with a loss and an exact tree match in the later repair todo, and the rest stay `rejected`, except that `html`, `body` and `head` inside the page need a decision (drop with children, unwrap, or refuse). Keep the cases and their names either way.
+- **Nesting cases change expectation when B9g lands (D21).** The ten invalid-nesting cases are `rejected` while B9a refuses. The owner accepted repair of three classes (see the [E9 results](../../research/capture-engine/nesting-repair.md)). [B9g](B9g-nesting-repair.md) then makes the `p` with a block, `a` in `a`, `form` in `form`, `li` in `li`, `button` in `button` and `h1` in `h2` cases `released` with a `nesting-repaired` loss and an exact tree match. `table` with `div`, `p` in `table` and `body` in `div` stay `rejected`. `tr` in `div` depends on a B9g open question. B9g changes the expectations in its own pull request if this todo is done by then. Keep the cases and their names either way.
 
 ## Definition of done
 
