@@ -202,7 +202,7 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 - [x] Follows the applicable guidelines
 - [x] Both `/code-review` rounds run per `AGENTS.md`; findings and fixes in commit messages
 - [x] `/write-readable-code` run if code changed; findings fixed or explained, listed in commit messages
-- [x] Prose drafted with `/writing` and reviewed with `/writing-review`
+- [ ] Prose drafted with `/writing` and reviewed with `/writing-review` (not run; the Implementation Record and README text are unreviewed)
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
