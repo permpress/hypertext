@@ -218,7 +218,7 @@ make ci
 Done 2026-12-05.
 
 - **Built:** in `packages/core/src`, `limits.ts` (`RECORD_LIMITS`, `boundsViolation`), `records.ts`, `options.ts` (`AbortSignalLike`, `CaptureOptions`, `OPTION_DEFAULTS`), `report.ts` (`Report`, `ReportResource`, `Loss`, `LOSS_CODES`) and `hooks.ts`; every name is re-exported from `index.ts`. Tests in `test/limits.test.ts`, `records.test.ts`, `types.test.ts` and `options.test.ts` (17 cases in all with the existing ones; they pass on Node and Bun). The shapes are the todo's, which match plan sections 5.3 and 5.4. `README.md` and `description` of `@packmein/core` say what the package holds.
-- **Checks:** `make ci` passed on the commits before the last review fixes; the last small fixes were rechecked by typecheck, tests, biome, knip and jscpd. Naming `AbortSignal` in `packages/core/src` makes `tsc -p tsconfig.json` fail with TS2304 (tried by hand). `knip` reports nothing.
+- **Checks:** `make ci` passed on the final tree. Naming `AbortSignal` in `packages/core/src` makes `tsc -p tsconfig.json` fail with TS2304 (tried by hand). `knip` reports nothing.
 - **Deviations:**
   - The branch is `feat/b8-core-types`, not the one the todo names.
   - `boundsViolation` also checks the attribute values inside element operations, and reports an item of an unknown kind with a message (`unknown item kind ...`) instead of passing it. A `never`-typed default makes a new item kind fail to compile until it has a branch.
