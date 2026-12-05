@@ -26,7 +26,7 @@ Extend `serializeFrame` so a host with a shadow root is written as a declarative
 
 **In scope:** `ShadowOp` handling; `childFrame` handling with a depth limit; fragment link rewriting inside frames; the loss for an unreadable frame.
 
-**Out of scope:** capturing frames or opening closed roots (hosts do that: [B10](../ready/B10-page-walker-and-bundle.md) defines the hooks); moving `@font-face` rules out of shadow trees (row 11); slotting and `slot` assignment checks beyond writing the attributes.
+**Out of scope:** capturing frames or opening closed roots (hosts do that: [B10](../done/B10-page-walker-and-bundle.md) defines the hooks); moving `@font-face` rules out of shadow trees (row 11); slotting and `slot` assignment checks beyond writing the attributes.
 
 ## Target files
 

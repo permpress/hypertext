@@ -40,6 +40,10 @@ export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
   'state-dropped': true,
   // The file is written in standards mode, which the report notes.
   'quirks-mode-changed': false,
+  // An open shadow root of the page is not recorded, so what it shows is missing.
+  'shadow-root-dropped': true,
+  // The page replaced a DOM getter before the walker saved it, so the records may be wrong.
+  'getters-replaced': true,
   // A repair keeps every text node in order. A retag that removes an `href` adds `reference-dropped`.
   'nesting-repaired': false,
 }

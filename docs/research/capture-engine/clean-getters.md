@@ -2,7 +2,7 @@
 
 > Decided by the owner on 2026-12-05: see D22 in the [plan](../../plans/packmein-v1.md).
 
-**As of December 2026.** Experiment E10 asked what the in-page walker may trust when a hostile page replaced prototype getters, built-ins or iterators before the bundle ran (the open question in [B10](../../todos/ready/B10-page-walker-and-bundle.md)). Code is in `spikes/clean-getters/` on branch [`spike/e10-clean-getters`](https://github.com/permpress/packmein/tree/spike/e10-clean-getters/spikes/clean-getters) (commit `42a6e43`), which is never merged. Raw results were written to its git-ignored `out/` folder and are not committed.
+**As of December 2026.** Experiment E10 asked what the in-page walker may trust when a hostile page replaced prototype getters, built-ins or iterators before the bundle ran (the open question in [B10](../../todos/done/B10-page-walker-and-bundle.md)). Code is in `spikes/clean-getters/` on branch [`spike/e10-clean-getters`](https://github.com/permpress/packmein/tree/spike/e10-clean-getters/spikes/clean-getters) (commit `42a6e43`), which is never merged. Raw results were written to its git-ignored `out/` folder and are not committed.
 
 ## The verdict is "partly": only getters saved before page code ran, or an isolated world, were fully safe
 

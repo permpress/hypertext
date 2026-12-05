@@ -4,3 +4,7 @@ packages:
 # Exact versions, and nothing younger than seven days (in minutes).
 savePrefix: ""
 minimumReleaseAge: 10080
+# esbuild takes its binary from an optional @esbuild/* package, so its install script is not needed:
+# denying it keeps the install from failing on an unreviewed build script.
+allowBuilds:
+  esbuild: false

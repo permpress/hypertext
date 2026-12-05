@@ -18,7 +18,7 @@ The first end-to-end Chrome capture. The driver registers B10's install script i
 
 ## Context
 
-- [B10](B10-page-walker-and-bundle.md): the walker, `INSTALL_SCRIPT` and `INJECTED_SCRIPT`, the `getters` report field (`isolated` on this route), the frozen hook object under a random property name, and `Injected.walk(optionsJson)` and `run(optionsJson)`. Its end-to-end test already evaluates in an isolated world with `earlyScripts` and `world`, which this todo does with the product client.
+- [B10](../done/B10-page-walker-and-bundle.md): the walker, `INSTALL_SCRIPT` and `INJECTED_SCRIPT`, the `getters` report field (`isolated` on this route), the frozen hook object under a random property name, and `Injected.walk(optionsJson)` and `run(optionsJson)`. Its end-to-end test already evaluates in an isolated world with `earlyScripts` and `world`, which this todo does with the product client.
 - [Clean getters (E10)](../../research/capture-engine/clean-getters.md): "Where CDP drives the page (the Chrome route), run the walk in an isolated world (`Page.createIsolatedWorld`), still with the saved getters." Decision D22.
 - Plan section 5.1: the Node route flow. `packages/core/src/pack.ts`: `pack(items, { verify, sink, route, version, losses, url, finalUrl, options, getters, flags })`.
 - `packages/browser/src/parse-tree.ts`: `parseTree` is "one self-contained function, so Chrome can run its source" (`docs/agents/layout.md`); `verifyWith(parse)` takes a parse function that may run elsewhere. This todo supplies the one that runs in the capture's own Chrome, for skeletons that fit one message; C10 makes it handle large ones.

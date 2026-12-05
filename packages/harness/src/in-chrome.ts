@@ -8,6 +8,13 @@ import { attachNewPage, pageFailure, TIME_LIMIT_MS } from './open-offline.ts'
 import { fallQuiet, unlessAborted } from './quiet.ts'
 import { type Sinkhole, startSinkhole } from './sinkhole.ts'
 
+/** A script that Chrome runs at the start of every document, before the page's own scripts. */
+interface EarlyScript {
+  source: string
+  /** Runs the script in an isolated world of this name, out of the page's reach; the page's own world if left out. */
+  worldName?: string
+}
+
 export interface InChromeOptions {
   /** The page to open before the first evaluation; an empty page if left out. */
   url?: string
@@ -15,8 +22,23 @@ export interface InChromeOptions {
   localOrigins?: readonly string[]
   /** The folder that holds the browser's temporary profile. */
   tempRoot?: string
+  /** Scripts registered before the page opens, so that `url` runs them at its document start. */
+  earlyScripts?: readonly EarlyScript[]
+  /**
+   * The isolated world that `evaluate` runs in, named as an early script's `worldName`. The page's
+   * own world if left out. `evaluateIsolated` always has its own world.
+   */
+  world?: string
   /** How long the whole session may last, from the browser's start to its end; `TIME_LIMIT_MS` if left out. */
   timeLimitMs?: number
+}
+
+/** One element of the tree that Chrome reports without running the page: text is a string. */
+export type TrueNode = string | TrueElement
+export interface TrueElement {
+  name: string
+  attributes: [name: string, value: string][]
+  children: TrueNode[]
 }
 
 export interface ChromeSession {
@@ -28,10 +50,43 @@ export interface ChromeSession {
    */
   evaluateIsolated(expression: string): Promise<unknown>
   /**
+   * The light tree of the page as Chrome's DevTools Protocol reports it, which runs no page script
+   * and so shows what a page that replaced DOM functions cannot change. It holds elements and text
+   * only, with no comment, doctype, shadow root, template content or frame.
+   */
+  readTrueTree(): Promise<TrueElement>
+  /**
    * Ends the session and removes the browser and its profile. Rejects when the page asked for
    * anything beyond the local origins, or when the session failed earlier.
    */
   close(): Promise<void>
+}
+
+/** The part of a DevTools Protocol node that `readTrueTree` uses. */
+interface CdpNode {
+  nodeType: number
+  localName?: string
+  nodeValue?: string
+  attributes?: string[]
+  children?: CdpNode[]
+}
+
+const ELEMENT_NODE = 1
+const TEXT_NODE = 3
+
+function trueNodeOf(node: CdpNode): TrueNode[] {
+  if (node.nodeType === TEXT_NODE) return [node.nodeValue ?? '']
+  if (node.nodeType !== ELEMENT_NODE) return []
+  const flat = node.attributes ?? []
+  const attributes: [string, string][] = []
+  for (let at = 0; at < flat.length; at += 2) attributes.push([flat[at] ?? '', flat[at + 1] ?? ''])
+  return [
+    {
+      name: node.localName ?? '',
+      attributes,
+      children: (node.children ?? []).flatMap(trueNodeOf),
+    },
+  ]
 }
 
 interface Evaluated {
@@ -103,6 +158,55 @@ async function evaluateIn(
 }
 
 /**
+ * Registers the early scripts, which must happen before the page opens, and follows the context
+ * that the named world gets in the main frame: a new document gets a new one, so the number is
+ * read again at each evaluation.
+ */
+async function prepareEarlyScripts(
+  devTools: DevTools,
+  sessionId: string,
+  lost: AbortSignal,
+  { earlyScripts = [], world }: Pick<InChromeOptions, 'earlyScripts' | 'world'>,
+): Promise<() => number> {
+  let contextId: number | undefined
+  if (world !== undefined) {
+    const { frameTree } = await unlessAborted(
+      lost,
+      devTools.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree', {}, sessionId),
+    )
+    devTools.listen((event) => {
+      if (event.sessionId !== sessionId) return
+      const params = event.params as {
+        context?: { id: number; name: string; auxData?: { frameId?: string } }
+        executionContextId?: number
+      }
+      if (event.method === 'Runtime.executionContextCreated') {
+        const { context } = params
+        if (context?.name === world && context.auxData?.frameId === frameTree.frame.id) {
+          contextId = context.id
+        }
+      } else if (event.method === 'Runtime.executionContextDestroyed') {
+        if (params.executionContextId === contextId) contextId = undefined
+      } else if (event.method === 'Runtime.executionContextsCleared') {
+        contextId = undefined
+      }
+    })
+    await unlessAborted(lost, devTools.send('Runtime.enable', {}, sessionId))
+  }
+  for (const { source, worldName } of earlyScripts) {
+    const parameters = worldName === undefined ? { source } : { source, worldName }
+    await unlessAborted(
+      lost,
+      devTools.send('Page.addScriptToEvaluateOnNewDocument', parameters, sessionId),
+    )
+  }
+  return () => {
+    if (contextId === undefined) throw new Error(`the world "${world}" has no context in the page`)
+    return contextId
+  }
+}
+
+/**
  * One sealed Chrome, one page, many evaluations; the caller closes it. The time limit covers the
  * whole session, and a page that crashes or goes away fails each evaluation that waits.
  */
@@ -123,6 +227,7 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
       if (failure) pageLost.abort(new Error(failure))
     })
     await unlessAborted(lost, devTools.send('Page.enable', {}, sessionId))
+    const worldContext = await prepareEarlyScripts(devTools, sessionId, lost, options)
     if (url !== 'about:blank') await navigate(devTools, sessionId, sinkhole, url, lost)
     const refusedAtOpen = refusedConnections(sinkhole)
     if (refusedAtOpen) throw refusedAtOpen
@@ -157,8 +262,22 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
       return value
     }
     ready.resolve({
-      evaluate: (expression) => evaluating(expression),
+      evaluate: (expression) =>
+        evaluating(expression, options.world === undefined ? undefined : worldContext()),
       evaluateIsolated: (expression) => evaluating(expression, executionContextId),
+      readTrueTree: async () => {
+        const { root } = await unlessAborted(
+          lost,
+          devTools.send<{ root: CdpNode }>(
+            'DOM.getDocument',
+            { depth: -1, pierce: true },
+            sessionId,
+          ),
+        )
+        const [html] = (root.children ?? []).flatMap(trueNodeOf)
+        if (typeof html !== 'object') throw new Error('the page has no root element')
+        return html
+      },
       close: async () => {
         closing.resolve()
         await ended

@@ -16,6 +16,10 @@
     "packages/*": {
       "entry": ["test/**/*.test.ts"],
       "project": ["**/*.{js,mjs,cjs,ts}", "!dist/**"]
+    },
+    "packages/browser": {
+      "entry": ["test/**/*.test.ts", "src/install-entry.ts", "src/inject.ts"],
+      "project": ["**/*.{js,mjs,cjs,ts}", "!dist/**"]
     }
   }
 }

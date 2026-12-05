@@ -15,12 +15,16 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "smoke": "node -e \"import('@packmein/browser').then((m) => { if (typeof m.parseTree !== 'function' || typeof m.verifyBytes !== 'function') throw new Error('missing export') })\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "bundle": "node scripts/bundle.mjs"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
     "@packmein/core": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

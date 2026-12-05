@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  GETTERS_SOURCES,
+  type GettersSource,
+  LOSS_CODES,
+  LOSS_DROPS_CONTENT,
+  pack,
+  REPORT_FLAGS,
+  type Report,
+  type ReportFlag,
+} from '../src/index.ts'
+import { dropsContent } from '../src/losses.ts'
+import { collectingSink, pageItems, pageOf, setupFor } from './pack-helpers.ts'
+
+test('the getters values run from the safest read to the weakest', () => {
+  assert.deepEqual([...GETTERS_SOURCES], ['early', 'isolated', 'late-unflagged', 'late-flagged'])
+})
+
+test('frame-unavailable is the one report flag', () => {
+  assert.deepEqual([...REPORT_FLAGS], ['frame-unavailable'])
+})
+
+test('getters-replaced and shadow-root-dropped are loss codes that drop content', () => {
+  for (const code of ['getters-replaced', 'shadow-root-dropped'] as const) {
+    assert.ok(LOSS_CODES.includes(code), code)
+    assert.equal(LOSS_DROPS_CONTENT[code], true, code)
+    assert.equal(dropsContent({ code, detail: '' }), true, code)
+  }
+})
+
+test('a report may leave getters and flags out, and the types refuse other values', () => {
+  const getters: GettersSource = 'late-unflagged'
+  const flags: readonly ReportFlag[] = ['frame-unavailable']
+  const bare: Report = {
+    status: 'complete',
+    route: 'static',
+    stopReason: 'finished',
+    capturedAt: '2026-12-05T00:00:00.000Z',
+    version: '0.0.0',
+    resources: [],
+    losses: [],
+  }
+  const read: Report = { ...bare, getters, flags }
+  // @ts-expect-error 'late' alone does not say whether anything was seen
+  const unknownSource: GettersSource = 'late'
+  void [read, unknownSource]
+  assert.equal('getters' in bare, false)
+})
+
+test('pack copies getters and flags into the report, and leaves them out when not given', async () => {
+  const items = pageItems(pageOf())
+  const bare = await pack(items, setupFor(collectingSink().sink))
+  assert.equal('getters' in bare, false)
+  assert.equal('flags' in bare, false)
+
+  const flags: ReportFlag[] = ['frame-unavailable']
+  const report = await pack(
+    items,
+    setupFor(collectingSink().sink, { getters: 'late-unflagged', flags }),
+  )
+  assert.equal(report.getters, 'late-unflagged')
+  assert.deepEqual(report.flags, ['frame-unavailable'])
+  flags.length = 0
+  assert.deepEqual(report.flags, ['frame-unavailable'], 'the report holds its own copy')
+  assert.equal(report.status, 'complete', 'a flag alone changes nothing about the status')
+})
+
+test('a late-flagged capture is partial through the loss getters-replaced', async () => {
+  const report = await pack(
+    pageItems(pageOf()),
+    setupFor(collectingSink().sink, {
+      getters: 'late-flagged',
+      losses: [{ code: 'getters-replaced', detail: 'nonnative:firstChild' }],
+    }),
+  )
+  assert.equal(report.status, 'partial')
+  assert.equal(report.getters, 'late-flagged')
+})

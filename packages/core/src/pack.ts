@@ -5,7 +5,14 @@ import { dropsContent } from './losses.ts'
 import type { AbortSignalLike, CaptureOptions } from './options.ts'
 import type { CaptureItem, ResourceHandle, ResourceRecord } from './records.ts'
 import { repairLosses, settleNesting } from './repair.ts'
-import type { Loss, Report, ReportResource, ResourceOutcome } from './report.ts'
+import type {
+  GettersSource,
+  Loss,
+  Report,
+  ReportFlag,
+  ReportResource,
+  ResourceOutcome,
+} from './report.ts'
 import {
   chooseTokenPrefix,
   createTokenCounter,
@@ -30,6 +37,10 @@ export interface PackOptions {
   version: string
   /** Losses found before packing, such as by the walker; added to the report. */
   losses?: readonly Loss[]
+  /** How the walker read the page's getters; copied into `Report.getters`. */
+  getters?: GettersSource
+  /** Copied into `Report.flags`. */
+  flags?: readonly ReportFlag[]
   url?: string
   finalUrl?: string
   /** Only `limits` and `signal` are read. */
@@ -184,6 +195,8 @@ function buildReport(
   }
   if (setup.url !== undefined) report.url = setup.url
   if (setup.finalUrl !== undefined) report.finalUrl = setup.finalUrl
+  if (setup.getters !== undefined) report.getters = setup.getters
+  if (setup.flags !== undefined) report.flags = [...setup.flags]
   return report
 }
 

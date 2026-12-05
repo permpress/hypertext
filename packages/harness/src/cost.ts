@@ -24,13 +24,15 @@ export interface OutputSize {
 /**
  * The text with each `data:` address cut down to its scheme: one inside quotes or their entities,
  * which may run over lines and hold the other kind of quote, one inside `url(` and `)`, and else one up to a space.
+ * A `data:` that ends at a semicolon, a space or the end of the text is the keyword of a content
+ * security policy, which has no data, so it stays in the markup.
  */
 function withoutDataAddresses(text: string): string {
   return text
     .replace(/(&quot;|&#39;)data:[\s\S]*?\1/gi, '$1data:$1')
     .replace(/(["'])data:(?:(?!\1)[\s\S])*\1/gi, '$1data:$1')
     .replace(/url\(\s*data:[^)]*\)/gi, 'url(data:)')
-    .replace(/(?<![\w-])data:[^\s"'()<>]*/gi, 'data:')
+    .replace(/(?<![\w-])data:(?![;\s]|$)[^\s"'()<>]*/gi, 'data:')
 }
 
 /** The size of the saved file at `path`, with the bytes that its embedded resources take left out. */

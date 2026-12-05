@@ -16,6 +16,8 @@
 
 `pnpm --filter @packmein/core build` emits a package's JavaScript and type declarations. `node --test` and `bun test` resolve `@packmein/*` imports to `dist/`, so on a fresh clone run `pnpm -r run build` before `make test` (`make ci` already builds in `check-code`).
 
+`pnpm --filter @packmein/browser bundle` rebuilds `packages/browser/src/generated/injected.ts`, the two scripts that a host injects into a page. Run it after any change under `packages/browser/src` that the scripts include (all but `snapshot`-only helpers), and commit the result: `test/bundle.test.ts` fails on a stale file. esbuild's install script is denied in `pnpm-workspace.yaml` (`allowBuilds`), because pnpm 12 fails the install on an unreviewed build script and esbuild runs from its `@esbuild/*` binary without it.
+
 ## Browser tests need an installed Google Chrome
 
 The offline and live-page tests start the Google Chrome found at its usual macOS or Linux path, headless, with a temporary profile that is removed afterwards. They never download a browser and never use your profile. Without Chrome they fail instead of skipping.
@@ -25,6 +27,10 @@ The offline and live-page tests start the Google Chrome found at its usual macOS
 ## Node runs the browser tests, and Bun runs one of them
 
 Node runs the test files in parallel, so several browsers run at once. Bun skips the tests that start Chrome, except one in `chrome.test.ts`, which checks that the browser starts, answers through its pipes and is cleaned up. As of December 2026, with every test on both runtimes, the package tests took about as long on Bun as on Node: six minutes or more each on macOS. A new test that starts Chrome takes the `BROWSER_TEST` options from `offline-helpers.ts`.
+
+## The page walker's hostile pages take about four minutes
+
+`packages/harness/test/snapshot-hostile.test.ts` opens about 30 attack pages in Chrome, several times each, four browsers at a time, and `snapshot-walk.test.ts` and `snapshot-text.test.ts` add a few minutes more. Run one alone with `node --test packages/harness/test/snapshot-walk.test.ts` after `pnpm -r run build`, and rebuild `@packmein/browser` first when you changed the scripts, because the harness reads them from `dist/`.
 
 ## The hostile cases are the slowest test file
 
