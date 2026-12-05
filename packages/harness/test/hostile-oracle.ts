@@ -1,7 +1,7 @@
 // What a released file must never hold, judged on the tree that the verifier's browser read from its
 // bytes. The packer's own scan and this check are written apart, so one cannot hide a gap in the other.
 import type { TreeDocument, TreeElement, TreeNode } from '@packmein/core'
-import { POLICY as POLICY_TAG } from './offline-helpers.ts'
+import { POLICY as POLICY_META_TAG } from './offline-helpers.ts'
 
 /** Elements that run code, load something or restyle the page. */
 const ACTIVE_ELEMENTS = new Set([
@@ -38,9 +38,9 @@ const BINARY_DATA = /^data:(?:image\/(?!svg)|audio\/|video\/|font\/)/i
 const LINK_SCHEMES = /^(?:https?|mailto|tel):/i
 /** A fragment link inside a frame: the serializer writes it against the frame's own address, `about:srcdoc`. */
 const FRAME_FRAGMENT = /^about:srcdoc#/i
-const POLICY = 'content-security-policy'
+const POLICY_HEADER = 'content-security-policy'
 /** The policy text that the packer writes into every document. */
-export const POLICY_CONTENT = /content="([^"]*)"/.exec(POLICY_TAG)?.[1]
+export const POLICY_CONTENT = /content="([^"]*)"/.exec(POLICY_META_TAG)?.[1]
 /** The other `meta` that the packer writes: it stops a browser from looking up names early. */
 const NO_PREFETCH = 'x-dns-prefetch-control'
 
@@ -70,7 +70,8 @@ const attributeOf = (element: TreeElement, name: string): string | undefined =>
 function metaFault(element: TreeElement): string | undefined {
   const equivalent = attributeOf(element, 'http-equiv')?.toLowerCase()
   if (equivalent === undefined) return undefined
-  if (equivalent === POLICY && attributeOf(element, 'content') === POLICY_CONTENT) return undefined
+  if (equivalent === POLICY_HEADER && attributeOf(element, 'content') === POLICY_CONTENT)
+    return undefined
   if (equivalent === NO_PREFETCH && attributeOf(element, 'content') === 'off') return undefined
   return `meta http-equiv=${equivalent} that the packer did not write`
 }
@@ -86,17 +87,19 @@ function frameFaults(element: TreeElement): string[] {
   return faults
 }
 
+const asList = (fault: string | undefined): string[] => (fault === undefined ? [] : [fault])
+
 function elementFaults(element: TreeElement, where: string): string[] {
   const faults: string[] = []
   const name = element.name.toLowerCase()
   if (element.namespace !== 'html') faults.push(`${element.namespace} element ${name}`)
   if (ACTIVE_ELEMENTS.has(name)) faults.push(`element ${name}`)
-  if (name === 'meta') faults.push(metaFault(element) ?? '')
+  if (name === 'meta') faults.push(...asList(metaFault(element)))
   if (name === 'iframe') faults.push(...frameFaults(element))
   for (const [key, value] of element.attributes) {
-    faults.push(attributeFault(key, value) ?? '')
+    faults.push(...asList(attributeFault(key, value)))
   }
-  return faults.filter(Boolean).map((fault) => `${where}: ${fault}`)
+  return faults.map((fault) => `${where}: ${fault}`)
 }
 
 function nodeFaults(nodes: readonly TreeNode[], where: string): string[] {
@@ -108,7 +111,7 @@ function hasPolicy(root: TreeElement): boolean {
   const metas = (head?.children ?? []).filter(isElement).filter((child) => child.name === 'meta')
   return metas.some(
     (meta) =>
-      attributeOf(meta, 'http-equiv')?.toLowerCase() === POLICY &&
+      attributeOf(meta, 'http-equiv')?.toLowerCase() === POLICY_HEADER &&
       attributeOf(meta, 'content') === POLICY_CONTENT,
   )
 }

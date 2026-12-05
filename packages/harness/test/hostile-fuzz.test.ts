@@ -35,19 +35,24 @@ const DEFAULT_LOADS = 16
 const LOADS_PER_PARITY = 4
 /** Each file load starts a Chrome of its own, so more at once only slows a loaded machine. */
 const FILE_LOADS_AT_ONCE = 2
-/** A failure is shrunk with this many runs of the packer; a file load costs far more than a run. */
-const SHRINK_TRIES = 300
+/** A failure found on opening a file is shrunk with this many tries; each costs three browser starts. */
 const SHRINK_TRIES_FOR_LOADS = 20
 
 const SEEDS = countOf('HOSTILE_SEEDS', process.env.HOSTILE_SEEDS, DEFAULT_SEEDS, 1)
 const LOADS = countOf('HOSTILE_LOADS', process.env.HOSTILE_LOADS, DEFAULT_LOADS, 0)
-const ONLY = process.env.HOSTILE_ONLY ? countOf('HOSTILE_ONLY', process.env.HOSTILE_ONLY, 1, 1) : 0
-const SEED_LIST = ONLY ? [ONLY] : Array.from({ length: SEEDS }, (_, index) => index + 1)
+const ONLY = process.env.HOSTILE_ONLY
+  ? countOf('HOSTILE_ONLY', process.env.HOSTILE_ONLY, 1, 1)
+  : undefined
+const IS_REPLAY = ONLY !== undefined
+const SEED_LIST = IS_REPLAY ? [ONLY] : Array.from({ length: SEEDS }, (_, index) => index + 1)
 
-/** A run takes about 3 ms a seed; the rest is browser start-up and the file loads. */
-/** Each opened file costs three browser starts, so the limit grows with the files too. */
+/** The browser's start and the checks that are not the run itself. */
+const BASE_LIMIT_MS = 10 * 60_000
+/** A seed takes about 3 ms; this leaves room for a loaded machine. */
+const MS_PER_SEED = 50
+/** Each opened file costs three browser starts. */
 const MS_PER_LOAD = 30_000
-const RUN_LIMIT_MS = 10 * 60_000 + SEED_LIST.length * 50 + LOADS * MS_PER_LOAD
+const RUN_LIMIT_MS = BASE_LIMIT_MS + SEED_LIST.length * MS_PER_SEED + LOADS * MS_PER_LOAD
 const LONG_BROWSER_TEST = { ...BROWSER_TEST, timeout: RUN_LIMIT_MS }
 
 const pages = scratchPages()
@@ -395,6 +400,16 @@ test(
   },
 )
 
+/** A source that gives each nonce once, then the last again. */
+function nonceSourceOf(...nonces: string[]): () => string {
+  let drawn = 0
+  return () => {
+    const nonce = nonces[Math.min(drawn, nonces.length - 1)] ?? ''
+    drawn += 1
+    return nonce
+  }
+}
+
 test(
   'text that holds the token prefix makes the packer draw again, and is released',
   LONG_BROWSER_TEST,
@@ -412,12 +427,6 @@ test(
     assert.ok(textOf(outcome.bytes).includes(`pm${first}00000000`), 'the page text was changed')
   },
 )
-
-/** A source that gives each nonce once, then the last again. */
-function nonceSourceOf(...nonces: string[]): () => string {
-  let next = 0
-  return () => nonces[Math.min(next++, nonces.length - 1)] as string
-}
 
 test('a seed gives the same bytes or the same refusal twice', LONG_BROWSER_TEST, async () => {
   let released = 0
@@ -557,15 +566,16 @@ test(
 
 /** Chooses which released files are opened offline: the first of each parity, then those with frames or shadow roots. */
 class LoadSample {
-  private readonly perParity = [0, 0]
+  private readonly perParity = { even: 0, odd: 0 }
   private chosen = 0
 
-  offer(seed: number, html: string): boolean {
+  /** Says whether to open this released file, and counts it if so. */
+  claim(seed: number, html: string): boolean {
     if (LOADS === 0 || this.chosen >= LOADS) return false
-    const parity = seed % 2
-    const isNeeded = (this.perParity[parity] ?? 0) < LOADS_PER_PARITY
-    if (isNeeded) this.perParity[parity] = (this.perParity[parity] ?? 0) + 1
-    if (!isNeeded && !/srcdoc=|shadowrootmode/.test(html)) return false
+    const parity = seed % 2 === 0 ? 'even' : 'odd'
+    const fillsQuota = this.perParity[parity] < LOADS_PER_PARITY
+    if (!fillsQuota && !/srcdoc=|shadowrootmode/.test(html)) return false
+    if (fillsQuota) this.perParity[parity] += 1
     this.chosen += 1
     return true
   }
@@ -579,15 +589,16 @@ interface Failure {
 }
 
 /** A candidate that makes the run throw is not the failure being shrunk; the shrinker moves on. */
-const survives =
-  (stillFails: (page: Piece) => Promise<boolean>) =>
-  async (page: Piece): Promise<boolean> => {
-    try {
-      return await stillFails(page)
-    } catch {
-      return false
-    }
+async function failsWithoutThrowing(
+  stillFails: (page: Piece) => Promise<boolean>,
+  page: Piece,
+): Promise<boolean> {
+  try {
+    return await stillFails(page)
+  } catch {
+    return false
   }
+}
 
 /** The text of a fault without its place, so that a shrunk page is held to the same fault. */
 const kindOf = (fault: string): string => fault.replace(/^[^:]*: /, '')
@@ -596,7 +607,7 @@ const kindOf = (fault: string): string => fault.replace(/^[^:]*: /, '')
  * The static scan reads `fill`, `filter` and the like as CSS on any element, so it flags a value such
  * as `url(` kept on an HTML element, where Chrome ignores the attribute. The oracle already faults
  * every foreign element, so no SVG element is left for such an attribute to act on. Excused here
- * instead of fixed: the B9f Implementation Record lists it as an owner question.
+ * instead of fixed: the Implementation Record in docs/todos/done/B9f-hostile-generated-trees.md lists it as an owner question.
  */
 const STYLED_ATTRIBUTE =
   /<\S+ (?:fill|stroke|filter|mask|clip-path|cursor|marker(?:-start|-mid|-end)?|color-profile)>$/
@@ -679,7 +690,7 @@ async function fuzzSeeds(seeds: number[], tamper?: Tamper) {
       console.log(`FAILED seed ${seed}: ${run.faults.join('; ')} (replay: HOSTILE_ONLY=${seed})`)
       const shrunk =
         failures.length < SHRUNK_FAILURES
-          ? await shrink(page, survives(stillFails), SHRINK_TRIES)
+          ? await shrink(page, (candidate) => failsWithoutThrowing(stillFails, candidate))
           : undefined
       failures.push({ seed, faults: run.faults, shrunk })
       if (failures.length >= MOST_FAILURES) break
@@ -694,7 +705,7 @@ async function fuzzSeeds(seeds: number[], tamper?: Tamper) {
     if (html.includes('srcdoc=')) tally.withFrame += 1
     if (html.includes('shadowrootmode')) tally.withShadowRoot += 1
     if (/ (?:src|poster)="data:image\//.test(html)) tally.withImage += 1
-    if (sample.offer(seed, html)) sampled.push([seed, html, page])
+    if (sample.claim(seed, html)) sampled.push([seed, html, page])
   }
   return { tally, failures, sampled }
 }
@@ -718,7 +729,11 @@ async function loadSampled(sampled: [number, string, Piece][]): Promise<Failure[
       }
       const shrunk =
         failures.length < SHRUNK_FAILURES
-          ? await shrink(page, survives(stillFails), SHRINK_TRIES_FOR_LOADS)
+          ? await shrink(
+              page,
+              (candidate) => failsWithoutThrowing(stillFails, candidate),
+              SHRINK_TRIES_FOR_LOADS,
+            )
           : undefined
       failures.push({ seed, faults: [fault], shrunk })
     }
@@ -757,7 +772,7 @@ test(
     )
     const failed = [...failures, ...loadFailures]
     assert.equal(failed.length, 0, describe(failed))
-    if (!ONLY && SEED_LIST.length >= 100) {
+    if (!IS_REPLAY && SEED_LIST.length >= 100) {
       // E2 released about 79%; this serializer drops more, so only a run that is mostly one verdict is wrong.
       assert.ok(
         tally.evenReleased > tally.evenSeeds / 4 && tally.oddReleased > tally.oddSeeds / 4,
