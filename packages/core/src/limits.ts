@@ -39,7 +39,7 @@ export const DEFAULT_RESOURCE_BYTES = 25 * 1_048_576
  */
 export const DEFAULT_TOTAL_BYTES = 200 * 1_048_576
 
-/** The deepest frame whose own document is written, when the options set no `limits.frameDepth`. A proposal; the plan names no default. */
+/** The deepest frame whose own document is written, when the options set no `limits.frameDepth`. From D25. */
 export const DEFAULT_FRAME_DEPTH = 8
 /** The most `limits.frameDepth` may ask for, so that nesting cannot grow the call stack without bound. */
 export const MAX_FRAME_DEPTH = 64

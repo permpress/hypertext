@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   classifyDifference,
   type RepairClass,
+  repairLosses,
   repairOnce,
   type TreeDocument,
   type TreeElement,
@@ -337,13 +338,29 @@ test('a retag to span drops href, which a span may not hold, and keeps every oth
     ],
   )
   const doc = page(el('a', [inner]))
-  const { doc: after } = repaired(doc, `${BODY}/a[0]/a[0]`, 1)
+  const { doc: after, step } = repaired(doc, `${BODY}/a[0]/a[0]`, 1)
   const span = (bodyOf(after)[0] as TreeElement).children[0] as TreeElement
   assert.equal(span.name, 'span')
   assert.deepEqual(span.attributes, [
     ['title', 't'],
     ['class', 'c'],
   ])
+  assert.equal(step.droppedHref, true)
+  assert.deepEqual(
+    repairLosses([step]).map((loss) => loss.code),
+    ['nesting-repaired', 'reference-dropped'],
+  )
+})
+
+test('a retag of a node with no href reports no dropped address', () => {
+  const doc = page(el('form', [el('form', ['y'])]))
+  const { step } = repaired(doc, `${BODY}/form[0]/form[0]`, 1)
+  assert.equal(step.kind, 'retag')
+  assert.equal(step.droppedHref, undefined)
+  assert.deepEqual(
+    repairLosses([step]).map((loss) => loss.code),
+    ['nesting-repaired'],
+  )
 })
 
 test('a form in a td cannot be split there, so it is retagged at the first try', () => {

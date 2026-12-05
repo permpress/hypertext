@@ -149,12 +149,12 @@ test('limits.resourceBytes makes a larger resource oversized, with no bytes in t
 })
 
 test('limits.totalBytes does not count a loaded resource that no attribute uses', async () => {
-  const page = pageOf(h('img', { src: { resource: 'a' } }), h('img', { src: { resource: 'c' } }))
+  const page = pageOf(h('img', { src: { resource: 'a' } }), h('img', { src: { resource: 'b' } }))
   const items = [
     ...pageItems(page),
     ...resourceItems('a', sampleBytes(60)),
-    ...resourceItems('unused', sampleBytes(500)),
-    ...resourceItems('c', sampleBytes(30)),
+    ...resourceItems('unused', sampleBytes(30)),
+    ...resourceItems('b', sampleBytes(30)),
   ]
   const { spool, counts } = countingSpool()
   const report = await pack(
@@ -165,7 +165,7 @@ test('limits.totalBytes does not count a loaded resource that no attribute uses'
     report.resources.map((resource) => [resource.url.slice(-1), resource.outcome]),
     [
       ['a', 'embedded'],
-      ['c', 'embedded'],
+      ['b', 'embedded'],
     ],
   )
   assert.equal(report.status, 'complete')

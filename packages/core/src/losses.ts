@@ -4,37 +4,34 @@ export type LossCode = (typeof LOSS_CODES)[number]
 
 /**
  * Whether a loss means the file lacks something the page showed. Such a loss makes a report
- * `partial`; the others only inform, and the report can stay `complete`. The record is typed on
- * `LOSS_CODES`, so a code added without a line here fails to compile.
- *
- * | Code | Drops content | Why |
- * |---|---|---|
- * | `frame-unreadable` | yes | the frame's document is replaced by an empty one |
- * | `resource-unreadable` | yes | a resource that failed, was blocked or was oversized is missing |
- * | `element-dropped` | yes | an element and what it holds are gone |
- * | `attribute-dropped` | yes | an attribute is gone |
- * | `reference-dropped` | yes | an address the file does not keep, so an image or link is gone |
- * | `media-type-refused` | yes | a resource of a type its slot does not take is missing |
- * | `foreign-content-dropped` | yes | SVG and MathML are not written |
- * | `invalid-nesting-dropped` | yes | a node that HTML cannot hold is gone |
- * | `style-dropped` | no | CSS is dropped by design until the styles step (D24) |
- * | `state-dropped` | no | live state is not saved, as the options say (`formText` off) |
- * | `quirks-mode-changed` | no | the file is written in standards mode, which the report notes |
- * | `nesting-repaired` | no | a repair keeps every text node, in order, and the structure the parser reads |
+ * `partial`; an informational one is listed and leaves the report `complete`. The record is typed
+ * on `LOSS_CODES`, so a code added without a line here fails to compile.
  */
 export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
+  // The frame's document is replaced by an empty one.
   'frame-unreadable': true,
+  // A resource that failed, was blocked or was oversized is missing.
   'resource-unreadable': true,
+  // An element and what it holds are gone. Scripts and other policy drops use this code too.
   'element-dropped': true,
+  // An attribute is gone. Event handlers and root attributes use this code too.
   'attribute-dropped': true,
+  // An address the file does not keep, so an image or a link is gone.
   'reference-dropped': true,
-  'style-dropped': false,
-  'state-dropped': false,
-  'foreign-content-dropped': true,
+  // A resource of a type its slot does not take is missing.
   'media-type-refused': true,
+  // SVG and MathML are not written.
+  'foreign-content-dropped': true,
+  // A node that HTML cannot hold is gone.
   'invalid-nesting-dropped': true,
-  'nesting-repaired': false,
+  // CSS is dropped by design until the styles step (D24).
+  'style-dropped': false,
+  // The serializer writes no element state yet, whatever `formText` says. This also covers a canvas image.
+  'state-dropped': false,
+  // The file is written in standards mode, which the report notes.
   'quirks-mode-changed': false,
+  // A repair keeps every text node in order. A retag that removes an `href` adds `reference-dropped`.
+  'nesting-repaired': false,
 }
 
 function isKnownCode(code: string): code is LossCode {

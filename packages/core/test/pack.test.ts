@@ -376,12 +376,11 @@ test('text between tokens is written in pieces that stay within one chunk', asyn
   assert.equal(text(out.bytes()).split(bigText).length, 3)
 })
 
-const POLICY_ONLY_LOSSES = LOSS_CODES.filter((code) => !LOSS_DROPS_CONTENT[code])
+const INFORMATIONAL_LOSSES = LOSS_CODES.filter((code) => !LOSS_DROPS_CONTENT[code])
 const CONTENT_LOSSES = LOSS_CODES.filter((code) => LOSS_DROPS_CONTENT[code])
 
-test('the table of losses that drop content names every loss code, and only those', () => {
-  assert.deepEqual(Object.keys(LOSS_DROPS_CONTENT).sort(), [...LOSS_CODES].sort())
-  assert.deepEqual(POLICY_ONLY_LOSSES.slice().sort(), [
+test('adding a code that keeps a report complete needs this list updated', () => {
+  assert.deepEqual(INFORMATIONAL_LOSSES.slice().sort(), [
     'nesting-repaired',
     'quirks-mode-changed',
     'state-dropped',
@@ -389,8 +388,8 @@ test('the table of losses that drop content names every loss code, and only thos
   ])
 })
 
-for (const code of POLICY_ONLY_LOSSES) {
-  test(`a report whose only loss is ${code} is complete and lists the loss`, async () => {
+for (const code of INFORMATIONAL_LOSSES) {
+  test(`a report whose only loss is the informational ${code} is complete and lists the loss`, async () => {
     const losses = [{ code, detail: 'by option or policy' }]
     const report = await pack(pageItems(pageOf('x')), setupFor(collectingSink().sink, { losses }))
     assert.equal(report.status, 'complete')
@@ -408,7 +407,7 @@ for (const code of CONTENT_LOSSES) {
   })
 }
 
-test('a loss code outside the table is assumed to drop content, even beside policy-only losses', async () => {
+test('a loss code outside the table is assumed to drop content, even beside informational losses', async () => {
   const report = await pack(
     pageItems(pageOf('x')),
     setupFor(collectingSink().sink, {
@@ -421,7 +420,7 @@ test('a loss code outside the table is assumed to drop content, even beside poli
   assert.equal(report.status, 'partial')
 })
 
-test('policy-only losses from the serializer keep a page complete, and a dropped element makes it partial', async () => {
+test('informational losses from the serializer keep a page complete', async () => {
   const styled = await pack(
     pageItems(pageOf(h('style', {}, 'p {}'), h('p', { style: 'color: red' }, 'x'))),
     setupFor(collectingSink().sink),
@@ -431,8 +430,11 @@ test('policy-only losses from the serializer keep a page complete, and a dropped
     styled.losses.map((loss) => loss.code),
     ['style-dropped'],
   )
-  const dropped = await pack(pageItems(pageOf(h('script', {}))), setupFor(collectingSink().sink))
-  assert.equal(dropped.status, 'partial')
+})
+
+test('a dropped element makes a page partial', async () => {
+  const report = await pack(pageItems(pageOf(h('script', {}))), setupFor(collectingSink().sink))
+  assert.equal(report.status, 'partial')
 })
 
 test('a spool that returns other bytes than it was given fails closed', async () => {

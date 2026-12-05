@@ -29,6 +29,7 @@ export interface PackLimits {
   /** Bounds the raw bytes of everything the file embeds, not the spool. */
   totalBytes: number
   nodes: number
+  /** Left undefined here; `pack` applies `DEFAULT_FRAME_DEPTH`. */
   frameDepth: number | undefined
 }
 
@@ -229,7 +230,7 @@ function createReader(environment: ReaderEnvironment) {
     entry.nextIndex += 1
     entry.bytes += chunk.data.length
     entry.sealed = chunk.last
-    // An earlier chunk made it oversized: its bytes are still counted, but nothing is kept.
+    // An earlier chunk made it oversized: later chunks are still counted in `entry.bytes`, but not written.
     if (entry.record.status !== 'loaded') return
     if (entry.bytes > limits.resourceBytes) {
       await markOversized(entry)

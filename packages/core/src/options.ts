@@ -29,8 +29,9 @@ export interface CaptureOptions {
 }
 
 /**
- * Only the defaults that plan section 5.3 states. `scroll` depends on the route; `timeouts` and
- * `limits` have no stated values yet.
+ * Only the defaults that plan section 5.3 states. `scroll` depends on the route and `timeouts`
+ * has no stated value yet. The defaults of `limits` are `DEFAULT_RESOURCE_BYTES`,
+ * `DEFAULT_TOTAL_BYTES` and `DEFAULT_FRAME_DEPTH` in `limits.ts`, and `RECORD_LIMITS.nodes`.
  */
 export const OPTION_DEFAULTS: Readonly<
   Pick<
