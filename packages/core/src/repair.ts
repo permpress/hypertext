@@ -42,7 +42,11 @@ type Failure = Extract<VerifyResult, { ok: false }>
 
 type Slot = 'children' | 'content' | 'srcdoc'
 
-/** The node at `index` of `slot` of `element` is the next on the way down; a `srcdoc` hop leads to the frame's root. */
+/**
+ * One step down the tree. `element` is the parent that holds the next node, and `index` is that
+ * node's place in the parent's `slot`; a `srcdoc` hop leads to the frame's root. In a list of hops
+ * the last one therefore names the parent of the node the list ends at, not the node itself.
+ */
 interface Hop {
   element: TreeElement
   slot: Slot
@@ -138,12 +142,13 @@ function classOf(
   above: Ancestors,
 ): Pick<Defect, 'repairClass' | 'kinds'> | null {
   const parentName = above.at(-1)?.name
-  const isTablePart =
-    (node.name === 'tr' && parentName === 'table') ||
-    ((node.name === 'td' || node.name === 'th') &&
-      TABLE_STRUCTURE.has(parentName ?? '') &&
-      parentName !== 'tr')
-  if (isTablePart && above.some((ancestor) => ancestor.name === 'table')) {
+  const isRowOutsideBody = node.name === 'tr' && parentName === 'table'
+  const isCellOutsideRow =
+    (node.name === 'td' || node.name === 'th') &&
+    TABLE_STRUCTURE.has(parentName ?? '') &&
+    parentName !== 'tr'
+  const isInsideTable = above.some((ancestor) => ancestor.name === 'table')
+  if ((isRowOutsideBody || isCellOutsideRow) && isInsideTable) {
     return { repairClass: 'table-part', kinds: ['wrap'] }
   }
   if (CLOSES_P.has(node.name) && isOpenAbove(above, P_ELEMENTS, BUTTON_SCOPE_LIMITS)) {
@@ -159,6 +164,8 @@ function classOf(
  * The first defect at the node `hops` ends at or below it, in document order. A parser that moves
  * a node can leave the difference at an element above the defect (`a>div>a` differs at the `div`).
  */
+// `hops` and `above` are scratch stacks: they are balanced on a miss and left as they are on a hit,
+// where the caller drops them.
 function firstDefect(hops: Hop[], above: TreeElement[]): Defect | null {
   const node = elementAt(hops) as TreeElement
   const found = classOf(node, above)
@@ -176,7 +183,7 @@ function firstDefect(hops: Hop[], above: TreeElement[]): Defect | null {
 }
 
 /** The node of the path; for text the parser merged, the element after it; for `#missing`, the last child. */
-function startOf(hops: readonly Hop[]): Hop[] | null {
+function nodeToInspect(hops: readonly Hop[]): Hop[] | null {
   const hop = hops.at(-1) as Hop
   const nodes = nodesOf(hop)
   const node = nodes[hop.index]
@@ -189,7 +196,7 @@ function startOf(hops: readonly Hop[]): Hop[] | null {
 function findDefect(doc: TreeDocument, path: string): Defect | null {
   const hops = locate(doc, path)
   if (!hops || hops.some((hop) => hop.slot === 'content')) return null
-  const start = startOf(hops)
+  const start = nodeToInspect(hops)
   return start && firstDefect(start, ancestorsOf(start))
 }
 
@@ -399,8 +406,12 @@ function checkedMaxSteps(maxSteps: number | undefined): number {
   return maxSteps
 }
 
-/** What the verifier said about one skeleton. Anything but `ok: true` is a refusal, and a verifier that throws is refused too. */
-async function judge(
+/**
+ * Checks the skeleton, then returns what the verifier said about it. Anything but `ok: true` is a
+ * refusal, and a verifier that throws is refused too (`UNSAFE_OUTPUT`). The failure is a copy of
+ * the three fields read once, so a verifier cannot smuggle others through.
+ */
+async function verdictOn(
   html: string,
   tree: TreeDocument,
   verify: Verifier,
@@ -458,10 +469,11 @@ export async function settleNesting(
   const maxSteps = checkedMaxSteps(options.maxSteps)
   const steps: RepairStep[] = []
   let { html, tree } = first
+  // Unlike `steps.length`, this counts the repairs that were undone.
   let repairsMade = 0
   let last: LastRepair | undefined
   for (;;) {
-    const verdict = await judge(html, tree, verify, options)
+    const verdict = await verdictOn(html, tree, verify, options)
     if (verdict.ok) return { ok: true, html, tree, steps }
     if (verdict.reason !== 'mismatch' || repairsMade >= maxSteps) {
       return { ok: false, failure: verdict, steps }
@@ -480,7 +492,17 @@ export async function settleNesting(
   }
 }
 
-/** One `nesting-repaired` loss per frame that was repaired, in the order the frames first appear. */
+const MAX_FRAME_PATH_SHOWN = 120
+
+function frameLabel(frame: string): string {
+  return frame === '' ? 'top document' : `frame ${frame.slice(0, MAX_FRAME_PATH_SHOWN)}`
+}
+
+/**
+ * One `nesting-repaired` loss per frame that was repaired, in the order the frames first appear.
+ * A loss log merges equal names into counts and shortens long ones, which keeps a long list of
+ * repairs to one line.
+ */
 export function repairLosses(steps: readonly RepairStep[]): Loss[] {
   const logs = new Map<string, ReturnType<typeof createLossLog>>()
   for (const step of steps) {
@@ -491,11 +513,9 @@ export function repairLosses(steps: readonly RepairStep[]): Loss[] {
   }
   return [...logs].map(([frame, log]) => ({
     code: 'nesting-repaired',
-    detail: `${frame === '' ? 'top document' : `frame ${frame.slice(0, MAX_FRAME_PATH_SHOWN)}`}: ${log.losses()[0]?.detail}`,
+    detail: `${frameLabel(frame)}: ${log.losses()[0]?.detail}`,
   }))
 }
-
-const MAX_FRAME_PATH_SHOWN = 120
 
 /** The path of the iframe whose document the step is in; empty for the top document. */
 function frameOf(path: string): string {

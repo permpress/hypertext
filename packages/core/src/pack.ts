@@ -217,7 +217,11 @@ async function packThroughSpool(
   checkEmbeddedBytes(capture, skeleton, limits)
   const { uses } = skeleton.serialized
   const tokenPrefix = skeleton.tokenPrefix
-  checkTokens(skeleton.serialized.html, tokenPrefix, uses)
+  // A repair writes the skeleton again, so every version is checked; the sites come from the last.
+  const checkSkeleton = (html: string) => {
+    checkTokens(html, tokenPrefix, uses)
+  }
+  checkSkeleton(skeleton.serialized.html)
   await discardUnused(capture, skeleton, spool, abort)
   const settled = await settleNesting(
     skeleton.serialized,
@@ -225,7 +229,7 @@ async function packThroughSpool(
       abort.check()
       return abort.race(setup.verify(bytes, tree))
     },
-    { checkSkeleton: (html) => void checkTokens(html, tokenPrefix, uses) },
+    { checkSkeleton },
   )
   if (!settled.ok) throw new PackmeinError('UNSAFE_OUTPUT', refusalMessage(settled.failure))
   abort.check()
