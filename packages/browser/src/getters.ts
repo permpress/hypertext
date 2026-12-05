@@ -1,7 +1,7 @@
 // The DOM functions the walker reads a page with, saved once, so that code which runs later cannot
 // replace them. Nothing here runs on import: `Node` and the rest do not exist in Node or Bun.
 //
-// The call and storage rules come from experiment E10. A saved function is called only through the
+// The call and storage rules keep a hostile page from changing a read. A saved function is called only through the
 // saved `Reflect.apply`, never `.call`, and the walker keeps its state in null-prototype objects,
 // because a setter on `Object.prototype` or `Array.prototype` swallows `list.push(x)` and
 // `list[0] = x`. No code in the read path uses `for...of`, spread, `Map`, `JSON` or recursion.
@@ -171,13 +171,9 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
   saved.plain = plain
   saved.append = append
   saved.ownValue = ownValue
-  const suspectNames = plain() as Record<number, string>
-  let suspectCount = 0
-  const suspect = (reason: string, name: string) => {
-    suspectNames[suspectCount++] = `${reason}:${name}`
-  }
-  const missingNames = plain() as Record<number, string>
-  let missingCount = 0
+  const suspects: string[] = []
+  const missing: string[] = []
+  const suspect = (reason: string, name: string) => append(suspects, `${reason}:${name}`)
 
   const readSources = (
     sources: readonly Source[],
@@ -209,7 +205,7 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
   readSources(
     WALK_SOURCES,
     (source, why) => {
-      if (why === 'missing') missingNames[missingCount++] = source[2]
+      if (why === 'missing') append(missing, source[2])
       else suspect(why, source[2])
     },
     true,
@@ -237,21 +233,16 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
     if (!looksNative(helpers[at])) suspect('nonnative', HELPER_NAMES[at] as string)
   }
 
-  const suspects: string[] = []
-  for (let at = 0; at < suspectCount; at++) append(suspects, suspectNames[at])
-  const missing: string[] = []
-  for (let at = 0; at < missingCount; at++) append(missing, missingNames[at])
-
   return { saved: saved as unknown as SavedGetters, suspects, missing }
 }
 
-let saved: ReadGetters | undefined
+let firstRead: ReadGetters | undefined
 
 /**
  * `readGetters` for the page's own globals, once: a second call returns the first read, so a page
  * that replaces a getter between two captures cannot change what is read.
  */
 export function saveGetters(): ReadGetters {
-  saved ??= readGetters(globalThis)
-  return saved
+  firstRead ??= readGetters(globalThis)
+  return firstRead
 }

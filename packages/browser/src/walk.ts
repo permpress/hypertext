@@ -60,7 +60,8 @@ function nodeLimitOf(saved: SavedGetters, options: WalkOptions): number {
   const limit =
     typeof limits === 'object' && limits !== null ? saved.ownValue(limits, 'nodes') : undefined
   if (limit === undefined) return RECORD_LIMITS.nodes
-  // Operators only: the page may have replaced `Number` and `Math`.
+  // Operators only, as the page may have replaced `Number` and `Math`. Written as a negation so
+  // that NaN, which fails every comparison, is refused.
   if (typeof limit !== 'number' || !(limit >= 0 && limit % 1 === 0)) {
     refuse('limits.nodes is not a non-negative integer')
   }
@@ -147,7 +148,7 @@ function readAttributes(
     const attributeName = call(saved.attrName, attr)
     const attributeNamespace = call(saved.attrNamespaceURI, attr)
     const isPlain = attributeNamespace === null
-    // Typed and default text of a field is a secret until the forms step reads it by its rules.
+    // Typed and default text of a field is a secret until form text is read reads it by its rules.
     if (isInput && isPlain && attributeName === 'value') continue
     let value = call(saved.attrValue, attr)
     if (value.length > RECORD_LIMITS.attributeLength) {
@@ -191,7 +192,7 @@ function readElement(
  * and changes nothing, so the tree it returns is one instant of the page. Throws `INVALID_INPUT`
  * for a document that is not HTML and for anything over a limit.
  *
- * The text of a `textarea` is not read: typed and default text are secrets until the forms step.
+ * The text of a `textarea` is not read: typed and default text are secrets until form text is read.
  * Comments, processing instructions and CDATA are skipped, and so is a `template`'s content,
  * which is not part of the light tree.
  */
@@ -284,6 +285,10 @@ function recordsOf(saved: SavedGetters, tree: Tree): CaptureRecord[] {
   return records
 }
 
+function appendAll<Item>(saved: SavedGetters, target: Item[], items: readonly Item[]): void {
+  for (let at = 0; at < items.length; at++) saved.append(target, items[at])
+}
+
 /**
  * One synchronous copy of the page, read only through the functions that `installed` saved. It
  * never awaits and changes nothing, except that a late install adds a frame to compare with. A host
@@ -297,17 +302,15 @@ export function walkInstalled(
   const { saved } = installed
   const tree = readTree(document, saved, nodeLimitOf(saved, options))
   const judgement = installed.judge === undefined ? undefined : installed.judge(document, tree)
+  // Loops, not spread: the page may have replaced the array iterator. Losses read: the install's,
+  // the late judgement's, then the tree's.
   const losses: Loss[] = []
-  for (let at = 0; at < installed.losses.length; at++) saved.append(losses, installed.losses[at])
-  if (judgement !== undefined) {
-    for (let at = 0; at < judgement.losses.length; at++) saved.append(losses, judgement.losses[at])
-  }
-  for (let at = 0; at < tree.losses.length; at++) saved.append(losses, tree.losses[at])
+  appendAll(saved, losses, installed.losses)
+  if (judgement !== undefined) appendAll(saved, losses, judgement.losses)
+  appendAll(saved, losses, tree.losses)
   const flags: ReportFlag[] = []
-  for (let at = 0; at < installed.flags.length; at++) saved.append(flags, installed.flags[at])
-  if (judgement !== undefined) {
-    for (let at = 0; at < judgement.flags.length; at++) saved.append(flags, judgement.flags[at])
-  }
+  appendAll(saved, flags, installed.flags)
+  if (judgement !== undefined) appendAll(saved, flags, judgement.flags)
   return {
     url: tree.url,
     records: recordsOf(saved, tree),

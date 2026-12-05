@@ -49,9 +49,12 @@ const DIFFERS_NOTE =
   'The page read through its own getters differs from a read through a fresh frame, so a getter may have been replaced.'
 
 function replacementLoss(saved: SavedGetters, suspects: readonly string[], differs: boolean): Loss {
-  const frameName = differs ? `${suspects.length > 0 ? ', ' : ''}differs-from-frame` : ''
+  const reasons: string[] = []
+  for (let at = 0; at < suspects.length; at++) saved.append(reasons, suspects[at])
+  if (differs) saved.append(reasons, 'differs-from-frame')
+  // Suspects name what a page replaced; a difference alone means a getter may be faked well.
   const note = suspects.length > 0 ? REPLACED_NOTE : DIFFERS_NOTE
-  return { code: 'getters-replaced', detail: `${listed(suspects)}${frameName}. ${note}` }
+  return { code: 'getters-replaced', detail: `${listed(reasons)}. ${note}` }
 }
 
 /**
@@ -84,8 +87,8 @@ function listed(names: readonly string[]): string {
 }
 
 /**
- * The late checks of E10's option (c): the look of each saved function, then, once the page is
- * read, a read through a fresh frame's getters that must give the same tree.
+ * The late checks: the look of each saved function, then, once the page is read, a read through
+ * a fresh frame's own getters that must give the same tree.
  */
 function late(saved: SavedGetters, suspects: readonly string[]): Installed {
   const judge = (document: Document, read: Tree): Judgement => {
