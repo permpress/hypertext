@@ -10,7 +10,7 @@
 | Branch | `test/b9f-hostile-generated-trees` |
 | PR title | `test(harness): run seeded random trees through the packer and a browser verifier` |
 | Size | M (planned 250 to 350 lines) |
-| PR | — |
+| PR | see the pull request |
 
 ## Goal
 
