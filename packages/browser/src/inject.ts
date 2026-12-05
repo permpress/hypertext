@@ -2,9 +2,9 @@
 // a function whose parameter is named PACKMEIN_HOOK, the property that INSTALL_SCRIPT defined. With
 // no hook, the getters are saved now and the capture is late.
 import { base64Chunks, PackmeinError } from '@packmein/core'
-import { install, type Installed } from './install.ts'
+import { type Installed, install } from './install.ts'
 import { type SnapshotResult, snapshotWith } from './snapshot.ts'
-import { walk, type WalkResult } from './walk.ts'
+import { type WalkResult, walk } from './walk.ts'
 
 declare const PACKMEIN_HOOK: string | undefined
 
@@ -43,7 +43,9 @@ async function base64Of(bytes: Uint8Array): Promise<string[]> {
   const chunks: string[] = []
   for (let start = 0; start < bytes.length; start += CHUNK_RAW_BYTES) {
     let text = ''
-    for await (const piece of base64Chunks(singly(bytes.subarray(start, start + CHUNK_RAW_BYTES)))) {
+    for await (const piece of base64Chunks(
+      singly(bytes.subarray(start, start + CHUNK_RAW_BYTES)),
+    )) {
       text += decoder.decode(piece)
     }
     chunks.push(text)

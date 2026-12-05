@@ -82,41 +82,45 @@ async function readLiveMeasures(url: string, origins: readonly string[]) {
   return { text, resources, boxes, pixels, state }
 }
 
-test('the file that the bundle makes of the text fixture scores like the hand-written one', SLOW_BROWSER_TEST, async () => {
-  const server = await startFixtureServer()
-  try {
-    const url = `${server.origins[0]}/text/page.html`
-    const hook = randomHookName()
-    const [result] = (await evaluateInChrome([runExpression(hook)], {
-      url,
-      localOrigins: server.origins,
-      earlyScripts: [{ source: installScript('isolated-world', hook), worldName: WORLD }],
-      world: WORLD,
-    })) as [RunResult]
+test(
+  'the file that the bundle makes of the text fixture scores like the hand-written one',
+  SLOW_BROWSER_TEST,
+  async () => {
+    const server = await startFixtureServer()
+    try {
+      const url = `${server.origins[0]}/text/page.html`
+      const hook = randomHookName()
+      const [result] = (await evaluateInChrome([runExpression(hook)], {
+        url,
+        localOrigins: server.origins,
+        earlyScripts: [{ source: installScript('isolated-world', hook), worldName: WORLD }],
+        world: WORLD,
+      })) as [RunResult]
 
-    const path = join(folder, 'text.html')
-    await writeFile(path, bytesOf(result))
-    assert.deepEqual(await checkOffline(path), [])
+      const path = join(folder, 'text.html')
+      await writeFile(path, bytesOf(result))
+      assert.deepEqual(await checkOffline(path), [])
 
-    const live = await readLiveMeasures(url, server.origins)
-    const made = await scoresOf(path, live)
-    const handWritten = await scoresOf(join(FIXTURES_ROOT, 'text', 'saved.html'), live)
-    assert.deepEqual(failedScores(made.text, FIXTURE_THRESHOLDS), [])
-    assert.deepEqual(failedScores(made.resources, FIXTURE_RESOURCE_THRESHOLDS), [])
-    assert.deepEqual(failedScores(made.boxes, FIXTURE_BOX_THRESHOLDS), [])
-    assert.deepEqual(failedScores(made.pixels, FIXTURE_PIXEL_THRESHOLDS), [])
-    assert.deepEqual(failedScores(made.state, FIXTURE_STATE_THRESHOLDS), [])
-    assert.deepEqual(failedScores(made.size, FIXTURE_SIZE_THRESHOLDS), [])
-    assert.deepEqual(made, handWritten)
+      const live = await readLiveMeasures(url, server.origins)
+      const made = await scoresOf(path, live)
+      const handWritten = await scoresOf(join(FIXTURES_ROOT, 'text', 'saved.html'), live)
+      assert.deepEqual(failedScores(made.text, FIXTURE_THRESHOLDS), [])
+      assert.deepEqual(failedScores(made.resources, FIXTURE_RESOURCE_THRESHOLDS), [])
+      assert.deepEqual(failedScores(made.boxes, FIXTURE_BOX_THRESHOLDS), [])
+      assert.deepEqual(failedScores(made.pixels, FIXTURE_PIXEL_THRESHOLDS), [])
+      assert.deepEqual(failedScores(made.state, FIXTURE_STATE_THRESHOLDS), [])
+      assert.deepEqual(failedScores(made.size, FIXTURE_SIZE_THRESHOLDS), [])
+      assert.deepEqual(made, handWritten)
 
-    const expected = (await loadManifest('text')).routes.page
-    assert.equal(result.report.status, 'complete')
-    assert.equal(result.report.route, 'page')
-    assert.deepEqual(result.report.resources, expected.resources)
-    assert.deepEqual(result.report.losses, expected.losses)
-    assert.equal(result.report.getters, 'isolated')
-    assert.equal('flags' in result.report, false)
-  } finally {
-    await server.close()
-  }
-})
+      const expected = (await loadManifest('text')).routes.page
+      assert.equal(result.report.status, 'complete')
+      assert.equal(result.report.route, 'page')
+      assert.deepEqual(result.report.resources, expected.resources)
+      assert.deepEqual(result.report.losses, expected.losses)
+      assert.equal(result.report.getters, 'isolated')
+      assert.equal('flags' in result.report, false)
+    } finally {
+      await server.close()
+    }
+  },
+)

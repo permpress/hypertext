@@ -19,7 +19,11 @@ export interface FrameTools {
 
 export interface SavedGetters extends FrameTools {
   /** `Reflect.apply(fn, self, args)`, with the saved `Reflect.apply`. Without `args`, none are passed. */
-  readonly call: <Result>(fn: SavedFunction<Result>, self: object, args?: readonly unknown[]) => Result
+  readonly call: <Result>(
+    fn: SavedFunction<Result>,
+    self: object,
+    args?: readonly unknown[],
+  ) => Result
   /** A new object with no prototype. */
   readonly plain: () => Record<number, unknown>
   /** Adds `value` at the end of `list` as an own property, which no setter on a prototype can catch. */
@@ -167,6 +171,7 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
   const readSources = (
     sources: readonly Source[],
     onProblem: (source: Source, why: string) => void,
+    keepsSuspect: boolean,
   ) => {
     for (let at = 0; at < sources.length; at++) {
       const source = sources[at] as Source
@@ -177,21 +182,40 @@ export function readGetters(scope: typeof globalThis): ReadGetters {
         owner === undefined
           ? { fn: undefined, expectedName: '' }
           : take(owner.prototype, source[2], source[3])
-      if (typeof fn !== 'function') onProblem(source, 'missing')
-      else if (!looksNative(fn)) onProblem(source, 'nonnative')
-      else if ((fn as { name: unknown }).name !== expectedName) onProblem(source, 'name')
-      else saved[source[0]] = fn
+      const why =
+        typeof fn !== 'function'
+          ? 'missing'
+          : !looksNative(fn)
+            ? 'nonnative'
+            : (fn as { name: unknown }).name !== expectedName
+              ? 'name'
+              : undefined
+      if (why !== undefined) onProblem(source, why)
+      // A late read keeps what the page left, flagged; a tool that would run page code is not kept.
+      if (typeof fn === 'function' && (why === undefined || keepsSuspect)) saved[source[0]] = fn
     }
   }
-  readSources(WALK_SOURCES, (source, why) => {
-    if (why === 'missing') missingNames[missingCount++] = source[2]
-    else suspect(why, source[2])
-  })
+  readSources(
+    WALK_SOURCES,
+    (source, why) => {
+      if (why === 'missing') missingNames[missingCount++] = source[2]
+      else suspect(why, source[2])
+    },
+    true,
+  )
   // A frame tool the page took away or replaced is not a sign of tampering with the read: the frame
   // comparison is skipped and reported as unavailable instead.
-  readSources(FRAME_SOURCES, () => {})
+  readSources(FRAME_SOURCES, () => {}, false)
 
-  const helpers = [apply, create, defineProperty, getOwnDescriptor, hasOwn, functionToString, indexOf]
+  const helpers = [
+    apply,
+    create,
+    defineProperty,
+    getOwnDescriptor,
+    hasOwn,
+    functionToString,
+    indexOf,
+  ]
   for (let at = 0; at < helpers.length; at++) {
     if (!looksNative(helpers[at])) suspect('nonnative', HELPER_NAMES[at] as string)
   }

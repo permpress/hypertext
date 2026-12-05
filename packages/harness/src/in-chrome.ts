@@ -268,7 +268,11 @@ export async function openChromeSession(options: InChromeOptions = {}): Promise<
       readTrueTree: async () => {
         const { root } = await unlessAborted(
           lost,
-          devTools.send<{ root: CdpNode }>('DOM.getDocument', { depth: -1, pierce: true }, sessionId),
+          devTools.send<{ root: CdpNode }>(
+            'DOM.getDocument',
+            { depth: -1, pierce: true },
+            sessionId,
+          ),
         )
         const [html] = (root.children ?? []).flatMap(trueNodeOf)
         if (typeof html !== 'object') throw new Error('the page has no root element')

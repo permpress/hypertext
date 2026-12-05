@@ -1,9 +1,13 @@
 // What the tests of the page route share: how a host wraps the two scripts, and how records are
 // read back as a tree to compare with the tree that Chrome reports.
 import { randomUUID } from 'node:crypto'
-import { INJECTED_SCRIPT, INSTALL_SCRIPT, type InstallMode, type WalkResult } from '@packmein/browser'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { INJECTED_SCRIPT, INSTALL_SCRIPT, type InstallMode } from '@packmein/browser'
 import type { CaptureRecord, NodeOp, Report } from '@packmein/core'
 import type { TrueElement, TrueNode } from '../src/in-chrome.ts'
+import { type FixtureServer, startFixtureServer } from '../src/server.ts'
 
 /** A name that a page cannot know before it runs. */
 export const randomHookName = (): string => `pm_${randomUUID().replaceAll('-', '')}`
@@ -16,8 +20,13 @@ export const installScript = (mode: InstallMode, hook: string): string =>
 export const injectedExpression = (hook: string): string =>
   `((PACKMEIN_HOOK) => (${INJECTED_SCRIPT}))(${JSON.stringify(hook)})`
 
+/** The walk, returned by value: a page that replaced `JSON` cannot touch it. */
 export const walkExpression = (hook: string, options = '{}'): string =>
-  `JSON.stringify((${injectedExpression(hook)}).walk(${JSON.stringify(options)}))`
+  `(${injectedExpression(hook)}).walk(${JSON.stringify(options)})`
+
+/** The walk of the copy that the install script made at document start, with no later script in between. */
+export const hookWalkExpression = (hook: string, options = '{}'): string =>
+  `globalThis[${JSON.stringify(hook)}].walk(document, ${options})`
 
 export const runExpression = (hook: string, options = '{}'): string =>
   `(${injectedExpression(hook)}).run(${JSON.stringify(options)})`
@@ -28,8 +37,6 @@ export interface RunResult {
 }
 
 export const bytesOf = ({ chunks }: RunResult): Buffer => Buffer.from(chunks.join(''), 'base64')
-
-export const parseWalk = (json: unknown): WalkResult => JSON.parse(String(json)) as WalkResult
 
 const isOp = (record: CaptureRecord): record is Extract<CaptureRecord, { kind: 'nodes' }> =>
   record.kind === 'nodes'
@@ -57,3 +64,51 @@ export function treeOfRecords(records: readonly CaptureRecord[]): TrueElement {
   if (root === undefined) throw new Error('the records hold no element')
   return root
 }
+
+export interface ServedPages {
+  server: FixtureServer
+  /** The address of one page, on the first origin. */
+  url(name: string): string
+  close(): Promise<void>
+}
+
+/** Serves each page of `pages` (by file name) under `/pages/` on the fixture server's two origins. */
+export async function servePages(pages: Record<string, string | Buffer>): Promise<ServedPages> {
+  const root = await mkdtemp(join(tmpdir(), 'pm-pages-'))
+  await mkdir(join(root, 'pages'))
+  for (const [name, content] of Object.entries(pages))
+    await writeFile(join(root, 'pages', name), content)
+  const server = await startFixtureServer(root)
+  return {
+    server,
+    url: (name) => `${server.origins[0]}/pages/${name}`,
+    async close() {
+      await server.close()
+      await rm(root, { recursive: true, force: true })
+    },
+  }
+}
+
+/** Runs `work` on each item, `width` at a time, and returns the answers in order. */
+export async function inPool<Item, Answer>(
+  items: readonly Item[],
+  width: number,
+  work: (item: Item) => Promise<Answer>,
+): Promise<Answer[]> {
+  const answers: Answer[] = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    for (let at = next++; at < items.length; at = next++)
+      answers[at] = await work(items[at] as Item)
+  }
+  await Promise.all(Array.from({ length: width }, worker))
+  return answers
+}
+
+export type Attempt<Value> =
+  | { ok: true; value: Value }
+  | { ok: false; code: string | undefined; message: string }
+
+/** An expression that settles to an `Attempt`, so that a refusal's code reaches the test. */
+export const attempting = (expression: string): string =>
+  `(async () => { try { return { ok: true, value: await (${expression}) } } catch (error) { return { ok: false, code: error && error.code, message: String(error && error.message) } } })()`

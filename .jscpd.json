@@ -3,6 +3,13 @@
   "minLines": 10,
   "minTokens": 50,
   "gitignore": true,
-  "ignore": ["./docs/**", "**/*.lock", "**/pnpm-lock.yaml", "**/*.min.js", "**/.worktrees/**"],
+  "ignore": [
+    "./docs/**",
+    "**/*.lock",
+    "**/pnpm-lock.yaml",
+    "**/*.min.js",
+    "**/.worktrees/**",
+    "**/src/generated/**"
+  ],
   "reporters": ["console"]
 }

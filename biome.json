@@ -10,7 +10,8 @@
       "scripts/test/release.test.mjs",
       "scripts/license-exceptions.json",
       "!**/dist",
-      "!packages/harness/files"
+      "!packages/harness/files",
+      "!packages/browser/src/generated"
     ]
   },
   "formatter": {

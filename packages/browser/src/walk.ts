@@ -81,6 +81,7 @@ function createNameCounts(saved: SavedGetters) {
     },
     detail(): string {
       let text = ''
+      // biome-ignore lint/complexity/useMathMinMax: the page may have replaced `Math`
       const listed = names.length < MAX_NAMES_LISTED ? names.length : MAX_NAMES_LISTED
       for (let at = 0; at < listed; at++) {
         const name = names[at] as string
@@ -145,7 +146,8 @@ function readAttributes(
         `attribute "${attributeName.length > MAX_NAME_LENGTH ? '(long name)' : attributeName}" of element ${id} holds ${value.length} code units, over attributeLength (${RECORD_LIMITS.attributeLength})`,
       )
     }
-    if (isLink && isPlain && attributeName === 'href') value = linkValue(saved, element, name, value)
+    if (isLink && isPlain && attributeName === 'href')
+      value = linkValue(saved, element, name, value)
     // A literal, not an assignment: a setter on `Object.prototype` cannot catch a literal.
     saved.append(
       attributes,
@@ -265,6 +267,7 @@ function recordsOf(saved: SavedGetters, tree: Tree): CaptureRecord[] {
   for (let start = 0; start < tree.ops.length; start += RECORD_LIMITS.opsPerBatch) {
     const batch: NodeOp[] = []
     const batchEnd = start + RECORD_LIMITS.opsPerBatch
+    // biome-ignore lint/complexity/useMathMinMax: the page may have replaced `Math`
     const end = batchEnd < tree.ops.length ? batchEnd : tree.ops.length
     for (let at = start; at < end; at++) saved.append(batch, tree.ops[at])
     saved.append(records, { kind: 'nodes', frame: 0, ops: batch })
@@ -274,7 +277,8 @@ function recordsOf(saved: SavedGetters, tree: Tree): CaptureRecord[] {
 
 /**
  * One synchronous copy of the page: it never awaits and changes nothing, and it reads only through
- * the functions that `installed` saved. A host with an open shadow root is recorded without it and
+ * the functions that `installed` saved, or through the copy of this function that a hook
+ * made at document start. A host with an open shadow root is recorded without it and
  * adds the loss `shadow-root-dropped`.
  */
 export function walk(
@@ -282,6 +286,7 @@ export function walk(
   installed: Installed,
   options: WalkOptions = {},
 ): WalkResult {
+  if (installed.walk !== undefined) return installed.walk(document, options)
   const { saved } = installed
   const tree = readTree(document, saved, nodeLimitOf(options))
   const losses: Loss[] = []

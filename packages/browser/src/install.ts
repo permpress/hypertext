@@ -7,7 +7,7 @@ import {
 } from '@packmein/core'
 import { compareWithFrame, type FrameVerdict } from './frame-check.ts'
 import { type SavedGetters, saveGetters } from './getters.ts'
-import { readTree } from './walk.ts'
+import { readTree, type WalkOptions, type WalkResult } from './walk.ts'
 
 /**
  * Where the install script runs. `new-document` is the page's own world at document start,
@@ -22,6 +22,12 @@ export interface Installed {
   readonly flags: readonly ReportFlag[]
   /** Holds `getters-replaced` when a late check found a replacement. */
   readonly losses: readonly Loss[]
+  /**
+   * `walk` as it was at document start, with these getters. A hook that the install script
+   * defined carries it, so that a page that replaces a built-in later cannot change the code that
+   * reads the page; the copy that a later script brings in its own bundle cannot promise that.
+   */
+  readonly walk?: (document: Document, options?: WalkOptions) => WalkResult
 }
 
 const REPLACED_NOTE =
@@ -65,7 +71,13 @@ function late(document: Document, saved: SavedGetters, suspects: readonly string
     const detail = `${listed(suspects)}${frameName}. ${suspects.length > 0 ? REPLACED_NOTE : DIFFERS_NOTE}`
     saved.append(losses, { code: 'getters-replaced', detail })
   }
-  return { mode: 'late', saved, getters: flagged ? 'late-flagged' : 'late-unflagged', flags, losses }
+  return {
+    mode: 'late',
+    saved,
+    getters: flagged ? 'late-flagged' : 'late-unflagged',
+    flags,
+    losses,
+  }
 }
 
 /**

@@ -1,11 +1,5 @@
-import {
-  type CaptureOptions,
-  PackmeinError,
-  pack,
-  type Report,
-  type Sink,
-} from '@packmein/core'
-import { install, type Installed } from './install.ts'
+import { type CaptureOptions, PackmeinError, pack, type Report, type Sink } from '@packmein/core'
+import { type Installed, install } from './install.ts'
 import { verifyBytes } from './verify.ts'
 import { VERSION } from './version.ts'
 import { walk } from './walk.ts'
@@ -146,6 +140,9 @@ export async function snapshotWith(
  * Rejects with `UNSUPPORTED_OPTION` for an option a page cannot honor, `ABORTED` for an aborted
  * signal, and `INVALID_INPUT` for a document that is not HTML or breaks a limit.
  */
-export function snapshot(document: Document, options: CaptureOptions = {}): Promise<SnapshotResult> {
+export function snapshot(
+  document: Document,
+  options: CaptureOptions = {},
+): Promise<SnapshotResult> {
   return snapshotWith(document, options, () => install('late', document))
 }
