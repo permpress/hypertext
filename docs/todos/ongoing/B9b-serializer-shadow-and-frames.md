@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `B9b` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7 and 9.2 (row 9) |
 | Depends on | B9a |
 | ADRs | [0004](../../decisions/0004-split-packages-under-packmein-scope.md) |
 | Branch | `feat/b9b-shadow-and-frames` |
 | PR title | `feat(core): serialize open shadow roots and sandboxed srcdoc frames` |
 | Size | M (planned 250 to 350 lines, tests included) |
-| PR | — |
+| PR | PRNUM |
 
 ## Goal
 
@@ -116,3 +116,43 @@ The plan, section 9.2.
 - [ ] Prose drafted with `/writing` and reviewed with `/writing-review`
 - [ ] `make check` and `make test` green
 - [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-05)
+
+### What was built
+
+- `serializeFrame` now writes shadow roots and frames. A host that a parser accepts (the listed built-in elements and valid custom element names) gets `<template shadowrootmode="open">` as its first child, whatever the page's mode was. A host that cannot take a root loses it, with `element-dropped`. An `iframe` with a readable `childFrame` becomes `<iframe ... sandbox="" srcdoc="...">` holding the child's own document, and the tree carries the child's `TreeDocument` in `srcdoc`. Fragment links in frames become `about:srcdoc#id`.
+- `DEFAULT_FRAME_DEPTH` (8) and `MAX_FRAME_DEPTH` (64) are exported from `limits.ts`. `SerializeContext` gained `frames` and `frameDepth`, and the new `FrameInput` type holds a frame's records.
+- Code moved to keep each module under 800 lines: `source.ts` (copying and checking operations, building the source tree) and `text.ts` (escaping). `rules.ts` gained `IFRAME_ATTRIBUTES`, `SHADOW_HOST_ELEMENTS` and `canHostShadowRoot`; `iframe` left `EMBEDDING_ELEMENTS`.
+- Tests: 45 new cases in `serialize-shadow.test.ts`, `serialize-frames.test.ts` and `rules.test.ts`, and the random test now generates shadow roots. The old B9a tests that expected shadow roots and iframes to be dropped were removed. No browser check ran; [B9d](B9d-browser-verifier.md) and [B9e](B9e-hostile-cases.md) prove that Chrome reads the nested output as these trees.
+
+### Deviations from the todo
+
+- A frame's `ignored` records (its stylesheets and form state) travel in an optional `FrameInput.ignored`, so a child frame reports `style-dropped` and `state-dropped` like the top frame.
+- A frame is written once. A second `iframe` that names the same frame, or a frame that names itself or an ancestor, is written as an unreadable frame with the reason `frame already written`. This ends cycles and stops one frame from being copied many times.
+- `frameDepth` must be an integer from 0 to 64, or `serializeFrame` throws `INVALID_INPUT`. The 64 is our own number, set so that nesting cannot grow the call stack without bound; the todo names none.
+- Limits hold across all frames of one call, not per frame: one 512-level element nesting limit (the writer recurses, and a chain of frames each 500 deep overflowed the stack in a test), one 100,000-operation limit, and one output limit that counts every nested copy of a document (`maxSkeletonLength`, now required to be an integer from 1 to 2^27). The plan has one set of limits for every route; these use the existing numbers.
+- A second shadow root on one host, a malformed child frame, and a child frame whose records throw when read all throw `INVALID_INPUT`, as a malformed top frame does. Only a missing entry, a root that is not `html`, a missing `childFrame`, the depth limit and a reused frame give an unreadable frame.
+- An `iframe` loses its element children with `invalid-nesting-dropped` and its text silently, because no browser shows that text. A shadow root on an `iframe` is dropped with `element-dropped`.
+- The `frames` map entries are `{ frame, ops, ignored? }`, and `frameDepth` is required in `SerializeContext`; the caller passes `DEFAULT_FRAME_DEPTH` when the options set none.
+- No changeset: the owner decided so, and the published surface of `@packmein/core` grows.
+
+### How each open question was treated
+
+- Closed roots written open: no loss is reported, as the todo says. A closed root is indistinguishable from an open one in the saved file; the owner may still want a loss.
+- Default depth of 8: kept as a proposal.
+- Cross-origin frames: only the unreadable path is tested; the host supplies the child records.
+- Tokens inside nested `srcdoc`, nesting repair (D21): unchanged, as the todo says. Nesting inside a shadow root is written as recorded, and a parser reads a `template` in its own insertion mode, so B9g must not assume that body rules apply there.
+- B9a's flagged items: shadow content now has a kind and a depth, and `iframe` is written. `frame` and `frameset` stay dropped. Not handled and still open: the serializer accepts any lowercase alphanumeric token prefix (B9c must use `chooseTokenPrefix`), and a `meta` with `charset` drops its other attributes with no loss.
+
+### Reviews
+
+- First Opus review, run twice because the first run was cut short by a stuck agent: confirmed a call-stack overflow across frames, a memory bound that grew with frame depth, a getter read twice on a child frame, a loop over a huge `ignored` array, an unchecked `maxSkeletonLength` and a missing loss for a root on an `iframe`. All were fixed with tests. Its claim that escaping grows fivefold per level was wrong (growth is linear; eight nested empty frames write about 8 KB), and a test now holds that.
+- Readability review: READABILITY
+- Second Opus review: SECOND
+
+### Still open
+
+- The packer (B9c), the browser verifier (B9d), the hostile cases (B9e, B9f) and the nesting repair (B9g). The verifier must read real shadow roots: `DOMParser` ignores `shadowrootmode`, so it cannot see a host that `canHostShadowRoot` accepted wrongly.
+- Moving `@font-face` out of shadow trees belongs to the style work of row 11.
+- `packages/harness` does not use the serializer yet.
