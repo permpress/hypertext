@@ -1,0 +1,335 @@
+import type { AbortGuard } from './abort.ts'
+import { PackmeinError } from './errors.ts'
+import { copyItem } from './items.ts'
+import { MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
+import type { CaptureOptions } from './options.ts'
+import type {
+  Attribute,
+  CaptureItem,
+  FrameId,
+  FrameRecord,
+  NodeOp,
+  ResourceChunk,
+  ResourceHandle,
+  ResourceRecord,
+  StateRecord,
+  StylesheetRecord,
+} from './records.ts'
+import { isRecordObject } from './source.ts'
+import type { Spool } from './spool.ts'
+
+/** The limits of one call. `undefined` means the limit has no default and nothing is checked. */
+export interface PackLimits {
+  resourceBytes: number | undefined
+  totalBytes: number | undefined
+  nodes: number
+  frameDepth: number | undefined
+}
+
+function refuse(message: string): never {
+  throw new PackmeinError('INVALID_INPUT', message)
+}
+
+function limitOf(value: unknown, name: string): number | undefined {
+  if (value === undefined) return undefined
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
+  return refuse(`limits.${name} is not a non-negative integer`)
+}
+
+/** Reads each option once: the options may come from a page, so a getter that throws is a refusal. */
+export function readLimits(options: CaptureOptions | undefined): PackLimits {
+  try {
+    const raw: unknown = options?.limits
+    if (raw !== undefined && !isRecordObject(raw)) refuse('limits is not an object')
+    const { resourceBytes, totalBytes, nodes, frameDepth } = raw ?? {}
+    const depth = limitOf(frameDepth, 'frameDepth')
+    if (depth !== undefined && depth > MAX_FRAME_DEPTH) {
+      refuse(`limits.frameDepth is over ${MAX_FRAME_DEPTH}`)
+    }
+    return {
+      resourceBytes: limitOf(resourceBytes, 'resourceBytes'),
+      totalBytes: limitOf(totalBytes, 'totalBytes'),
+      // The serializer's own budget is RECORD_LIMITS.nodes, so a larger value cannot raise the limit.
+      nodes: Math.min(limitOf(nodes, 'nodes') ?? RECORD_LIMITS.nodes, RECORD_LIMITS.nodes),
+      frameDepth: depth,
+    }
+  } catch (cause) {
+    if (cause instanceof PackmeinError) throw cause
+    throw new PackmeinError('INVALID_INPUT', 'the options cannot be read', { cause })
+  }
+}
+
+/** What a stream says about one frame; assignable to the serializer's `FrameInput`. */
+interface FrameState {
+  frame: FrameRecord
+  ops: NodeOp[]
+  ignored: (StylesheetRecord | StateRecord)[]
+}
+
+interface ResourceEntry {
+  /** A copy; `status` changes when a limit or a wrong size makes the resource unusable. */
+  record: ResourceRecord
+  /** Raw bytes counted from the chunks, whether they were kept or not. */
+  bytes: number
+  /** Fixed when the header arrives; `record.status` changes later. */
+  expectsChunks: boolean
+  nextIndex: number
+  sealed: boolean
+}
+
+export interface Capture {
+  frames: Map<FrameId, FrameState>
+  resources: Map<ResourceHandle, ResourceEntry>
+}
+
+interface ReaderEnvironment {
+  spool: Spool
+  limits: PackLimits
+  abort: AbortGuard
+}
+
+/** The most UTF-16 code units of page text, names, values and addresses the reader holds, as many as the serializer writes. */
+const MAX_HELD_UNITS = 2 ** 27
+
+function attributeUnits(attributes: readonly Attribute[]): number {
+  let units = 0
+  for (const attribute of attributes) {
+    units += attribute.name.length
+    units +=
+      typeof attribute.value === 'string' ? attribute.value.length : attribute.value.resource.length
+  }
+  return units
+}
+
+function opUnits(op: NodeOp): number {
+  if (op.op === 'text') return op.text.length
+  return op.op === 'element' ? op.name.length + attributeUnits(op.attributes) : 0
+}
+
+function resourceUnits(record: ResourceRecord): number {
+  const texts = [record.handle, record.url, record.mediaType, record.sha256, record.via]
+  return texts.reduce((units, text) => units + (text?.length ?? 0), 0)
+}
+
+function stateUnits(item: StateRecord): number {
+  const { state } = item
+  if (state.type === 'value') return state.value.length
+  return state.type === 'canvas' ? state.image.length : 0
+}
+
+/** What an item adds to the text the reader holds. Stylesheets hold none. */
+function heldUnits(item: CaptureItem): number {
+  switch (item.kind) {
+    case 'frame':
+      return item.url.length
+    case 'resource':
+      return resourceUnits(item)
+    case 'nodes':
+      return item.ops.reduce((units, op) => units + opUnits(op), 0)
+    case 'state':
+      return stateUnits(item)
+    default:
+      return 0
+  }
+}
+
+const TOP_FRAME: FrameId = 0
+
+/**
+ * Checks the order and the limits of a stream while it is read, and sends the bytes of resources
+ * straight to the spool. The reader keeps counts, never the bytes.
+ */
+function createReader(environment: ReaderEnvironment) {
+  const { spool, limits, abort } = environment
+  const capture: Capture = { frames: new Map(), resources: new Map() }
+  let nodeCount = 0
+  /** Operations of every kind and unwritten records: the serializer's budget, applied before the bytes are spooled. */
+  let operationCount = 0
+  let heldUnitCount = 0
+  /** Frames, resources and chunks: a ceiling, so that none can pile up. */
+  let framesResourcesChunksCount = 0
+  /** Bytes in the spool now: every loaded resource counts, used or not, because whether a page uses it is known only after the stream ends. */
+  let keptBytes = 0
+
+  function countFramesResourcesChunks(count: number): void {
+    framesResourcesChunksCount += count
+    if (framesResourcesChunksCount > RECORD_LIMITS.nodes) {
+      refuse(`more than ${RECORD_LIMITS.nodes} frames, resources and chunks`)
+    }
+  }
+
+  function chargeSerializerBudget(count: number): void {
+    operationCount += count
+    if (operationCount > RECORD_LIMITS.nodes) {
+      refuse(`more than ${RECORD_LIMITS.nodes} operations and unwritten records`)
+    }
+  }
+
+  function chargeUnits(item: CaptureItem): void {
+    heldUnitCount += heldUnits(item)
+    if (heldUnitCount > MAX_HELD_UNITS) {
+      refuse(`the stream holds more than ${MAX_HELD_UNITS} code units of text`)
+    }
+  }
+
+  function frameOf(id: FrameId): FrameState {
+    return capture.frames.get(id) ?? refuse(`a record names frame ${id}, which has no frame record`)
+  }
+
+  function acceptFrame(record: FrameRecord): void {
+    if (capture.frames.has(record.frame)) refuse(`frame ${record.frame} has two frame records`)
+    countFramesResourcesChunks(1)
+    capture.frames.set(record.frame, { frame: record, ops: [], ignored: [] })
+  }
+
+  function acceptNodes(frame: FrameState, ops: NodeOp[]): void {
+    for (const op of ops) {
+      if (op.op !== 'shadow') nodeCount += 1
+    }
+    chargeSerializerBudget(ops.length)
+    if (nodeCount > limits.nodes) {
+      refuse(`more than ${limits.nodes} element and text operations (limits.nodes)`)
+    }
+    for (const op of ops) frame.ops.push(op)
+  }
+
+  function acceptResource(record: ResourceRecord): void {
+    if (capture.resources.has(record.handle)) refuse(`resource "${record.handle}" has two records`)
+    countFramesResourcesChunks(1)
+    const expectsChunks = record.status === 'loaded'
+    capture.resources.set(record.handle, {
+      record,
+      bytes: 0,
+      expectsChunks,
+      nextIndex: 0,
+      sealed: !expectsChunks,
+    })
+  }
+
+  function exceedsLimits(entry: ResourceEntry, chunkLength: number): boolean {
+    const { resourceBytes, totalBytes } = limits
+    const tooBig = resourceBytes !== undefined && entry.bytes > resourceBytes
+    const tooMuch = totalBytes !== undefined && keptBytes + chunkLength > totalBytes
+    return tooBig || tooMuch
+  }
+
+  async function markOversized(entry: ResourceEntry, chunkLength: number): Promise<void> {
+    // `entry.bytes` includes this chunk, which was never added to `keptBytes`.
+    const earlierChunkBytes = entry.bytes - chunkLength
+    keptBytes -= earlierChunkBytes
+    entry.record.status = 'oversized'
+    await abort.race(spool.discard(entry.record.handle))
+  }
+
+  async function acceptChunk(chunk: ResourceChunk): Promise<void> {
+    const entry = capture.resources.get(chunk.handle)
+    if (!entry) refuse(`chunk ${chunk.index} comes before the record of resource "${chunk.handle}"`)
+    if (!entry.expectsChunks) refuse(`resource "${chunk.handle}" is not loaded and has no chunks`)
+    if (entry.sealed)
+      refuse(`chunk ${chunk.index} of resource "${chunk.handle}" follows its last chunk`)
+    if (chunk.index !== entry.nextIndex) {
+      refuse(`resource "${chunk.handle}" has chunk ${chunk.index}, expected ${entry.nextIndex}`)
+    }
+    // An empty chunk costs a spool entry, so chunks count against the ceiling for frames and resources.
+    countFramesResourcesChunks(1)
+    entry.nextIndex += 1
+    entry.bytes += chunk.data.length
+    entry.sealed = chunk.last
+    // An earlier chunk made it oversized: its bytes are still counted, but nothing is kept.
+    if (entry.record.status !== 'loaded') return
+    if (exceedsLimits(entry, chunk.data.length)) {
+      await markOversized(entry, chunk.data.length)
+      return
+    }
+    keptBytes += chunk.data.length
+    await abort.race(spool.write(chunk.handle, chunk.index, chunk.data))
+  }
+
+  async function accept(item: CaptureItem): Promise<void> {
+    chargeUnits(item)
+    switch (item.kind) {
+      case 'frame':
+        return acceptFrame(item)
+      case 'nodes':
+        return acceptNodes(frameOf(item.frame), item.ops)
+      case 'stylesheet':
+      case 'state':
+        chargeSerializerBudget(1)
+        frameOf(item.frame).ignored.push(item)
+        return
+      case 'resource':
+        return acceptResource(item)
+      case 'chunk':
+        return acceptChunk(item)
+    }
+  }
+
+  /** A loaded resource whose chunk bytes differ from its header is as unusable as one that failed. */
+  async function failOnWrongSize(entry: ResourceEntry): Promise<void> {
+    const { record } = entry
+    if (record.status !== 'loaded' || record.bytes === undefined || record.bytes === entry.bytes)
+      return
+    record.status = 'failed'
+    await abort.race(spool.discard(record.handle))
+  }
+
+  async function finish(): Promise<Capture> {
+    if (!capture.frames.has(TOP_FRAME))
+      refuse('the stream has no frame record for the top frame, 0')
+    for (const entry of capture.resources.values()) {
+      if (!entry.sealed) refuse(`the stream ends inside resource "${entry.record.handle}"`)
+      await failOnWrongSize(entry)
+    }
+    return capture
+  }
+
+  return { accept, finish }
+}
+
+type ItemIterator = AsyncIterator<CaptureItem> | Iterator<CaptureItem>
+
+function iteratorOf(items: unknown): ItemIterator {
+  try {
+    const asyncFactory = (items as AsyncIterable<CaptureItem>)[Symbol.asyncIterator]
+    return typeof asyncFactory === 'function'
+      ? asyncFactory.call(items)
+      : (items as Iterable<CaptureItem>)[Symbol.iterator]()
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the items are not a stream', { cause })
+  }
+}
+
+/** Not awaited: an iterator that is stuck would keep a close waiting just as long. */
+function closeWithoutWaiting(iterator: ItemIterator): void {
+  try {
+    Promise.resolve(iterator.return?.()).catch(() => {})
+  } catch {
+    // A failed close changes nothing: the read is already ending with its own error.
+  }
+}
+
+/**
+ * Reads a whole stream into a `Capture`, with resource bytes in the spool. Each wait for the
+ * next item gives way to an abort, and the iterator is closed when the read ends early.
+ */
+export async function readCapture(
+  items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
+  environment: ReaderEnvironment,
+): Promise<Capture> {
+  const { abort } = environment
+  const reader = createReader(environment)
+  const iterator = iteratorOf(items)
+  try {
+    for (;;) {
+      const step = await abort.race(Promise.resolve(iterator.next()))
+      if (!isRecordObject(step)) refuse('the stream gave a step that is not an object')
+      if (step.done) break
+      await reader.accept(copyItem(step.value))
+    }
+  } catch (error) {
+    closeWithoutWaiting(iterator)
+    throw error
+  }
+  abort.check()
+  return reader.finish()
+}

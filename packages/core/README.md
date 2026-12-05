@@ -1,6 +1,6 @@
 # @packmein/core
 
-`@packmein/core` holds the types, error codes and first engine step that packmein builds on: capture records, options, the report, hooks, size limits and a serializer for one frame. Installing it will not let you save a web page, and no other packmein package can do that yet.
+`@packmein/core` holds the types, error codes and first engine steps that packmein builds on: capture records, options, the report, hooks, size limits, a serializer for one frame and a packer. Installing it will not let you save a web page, and no other packmein package can do that yet.
 
 [packmein](https://github.com/permpress/packmein) is meant to save a web page, as rendered, into a single HTML file you can read offline. As of December 2026, its engine is at an early start, and anything here may change.
 
@@ -34,6 +34,25 @@ console.log(ERROR_CODES.includes(code)) // true
 ## The serializer turns one frame of records into a document skeleton
 
 `serializeFrame(frame, ops, context)` writes the HTML of one frame and the tree a correct parser must read from it. It drops scripts, event handlers, remote addresses, styles and form state, and reports each loss. A resource it keeps becomes a `data:` address that holds a random token, which a later step replaces with the resource's base64. A host with a shadow root gets an open declarative `template`, even when the page's root was closed. An `iframe` whose child frame is in `context.frames` becomes a sandboxed `srcdoc` frame that holds the child's own document, down to `context.frameDepth` levels. Any other `iframe` gets an empty document and a `frame-unreadable` loss, and a fragment link inside a frame becomes `about:srcdoc#id`. Nesting that HTML cannot express is written as recorded, so a verifier rejects it. `chooseTokenPrefix` draws the random prefix of the tokens, and `createTokenCounter` numbers them.
+
+## The packer writes output only after a verifier has approved its skeleton
+
+`pack(items, setup)` takes a stream of capture items and writes a file to `setup.sink`. It sends the bytes of each resource to a spool (`memorySpool()` unless `setup.spool` says otherwise) and keeps only counts. It then serializes the top frame as a skeleton in which each resource is a random token inside a `data:` address. The packer checks that every token appears once, directly after `data:<media type>;base64,` and before a double quote or `&`, and that the token prefix appears nowhere else. Your `setup.verify` function judges the skeleton, and a refusal, an error or a malformed answer rejects the call with `UNSAFE_OUTPUT` before the sink gets a byte. Only then does the packer write the skeleton to the sink in pieces of at most 350 KB, with each token replaced by the base64 of its resource.
+
+```ts
+import { memorySpool, pack } from '@packmein/core'
+
+const report = await pack(items, {
+  verify,
+  sink,
+  route: 'page',
+  version: '0.1.0',
+  spool: memorySpool(),
+})
+console.log(report.status, report.resources.length)
+```
+
+A call rejects with `INVALID_INPUT` for a stream that breaks the order, a limit or a record shape, and with `ABORTED` once `options.signal` has aborted. The `spool` always gets its `release()`. If the sink fails or the call aborts after writing began, the sink holds an incomplete file, and the caller discards it. Resources over `options.limits.resourceBytes` or `totalBytes` are left out as `oversized`; neither limit has a default, so without them a page can ask for any amount of spool. The report is `partial` when it records any loss or lists a resource that is not embedded. The packer takes no verifier of its own: a browser verifier comes in a later package, and a spool on disk or in object storage is the host's to write.
 
 ## Only Node and Bun have been tested
 

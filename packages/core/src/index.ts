@@ -1,4 +1,4 @@
-export { encodeUtf8 } from './bytes.ts'
+export { base64Chunks, encodeUtf8 } from './bytes.ts'
 export { ERROR_CODES, type ErrorCode, PackmeinError } from './errors.ts'
 export type { CaptureFrame, CaptureHooks, FetchResource, ResourceRequest } from './hooks.ts'
 export { boundsViolation, DEFAULT_FRAME_DEPTH, MAX_FRAME_DEPTH, RECORD_LIMITS } from './limits.ts'
@@ -7,6 +7,7 @@ export {
   type CaptureOptions,
   OPTION_DEFAULTS,
 } from './options.ts'
+export { type PackOptions, pack } from './pack.ts'
 export type {
   Attribute,
   AttributeValue,
@@ -44,6 +45,7 @@ export {
   type SerializedFrame,
   serializeFrame,
 } from './serialize.ts'
+export { memorySpool, type Sink, type Spool } from './spool.ts'
 export type {
   TreeComment,
   TreeDocument,

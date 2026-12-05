@@ -16,7 +16,7 @@
 
 ## Goal
 
-Answer the first open question of [B9c](../ready/B9c-spooling-packer.md): does the packer verify a skeleton, with short tokens in place of base64 data (design A), or the whole bytes with a size cap (design B)?
+Answer the first open question of [B9c](../done/B9c-spooling-packer.md): does the packer verify a skeleton, with short tokens in place of base64 data (design A), or the whole bytes with a size cap (design B)?
 
 ## Context
 

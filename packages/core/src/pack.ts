@@ -1,0 +1,300 @@
+import { type AbortGuard, createAbortGuard } from './abort.ts'
+import { encodeUtf8 } from './bytes.ts'
+import { PackmeinError } from './errors.ts'
+import { DEFAULT_FRAME_DEPTH } from './limits.ts'
+import type { AbortSignalLike, CaptureOptions } from './options.ts'
+import type { CaptureItem, ResourceHandle, ResourceRecord } from './records.ts'
+import type { Loss, Report, ReportResource, ResourceOutcome } from './report.ts'
+import {
+  chooseTokenPrefix,
+  createTokenCounter,
+  type SerializedFrame,
+  serializeFrame,
+} from './serialize.ts'
+import { checkTokens, writeSkeleton } from './skeleton.ts'
+import { memorySpool, type Sink, type Spool } from './spool.ts'
+import { type Capture, type PackLimits, readCapture, readLimits } from './stream.ts'
+import type { Verifier } from './tree.ts'
+
+export interface PackOptions {
+  verify: Verifier
+  /** Gets output only after verification passed. If it fails, discard what it holds. */
+  sink: Sink
+  /** `memorySpool()` if left out. */
+  spool?: Spool
+  /** For `Report.route`, such as `'page'`. */
+  route: string
+  /** For `Report.version`: the caller's package version. */
+  version: string
+  /** Losses found before packing, such as by the walker; added to the report. */
+  losses?: readonly Loss[]
+  url?: string
+  finalUrl?: string
+  /** Only `limits` and `signal` are read. */
+  options?: CaptureOptions
+  /** For tests. */
+  now?: () => Date
+  /** For tests: where the token nonce comes from, as in `chooseTokenPrefix`. */
+  randomHex?: (bytes: number) => string
+}
+
+function signalOf(options: CaptureOptions | undefined): AbortSignalLike | undefined {
+  try {
+    return options?.signal
+  } catch (cause) {
+    throw new PackmeinError('INVALID_INPUT', 'the options cannot be read', { cause })
+  }
+}
+
+/** Every string that can reach the skeleton, for the token prefix to avoid. */
+function* capturedStrings(capture: Capture): Iterable<string> {
+  for (const { frame, ops } of capture.frames.values()) {
+    yield frame.url
+    for (const op of ops) {
+      if (op.op === 'text') yield op.text
+      if (op.op !== 'element') continue
+      yield op.name
+      for (const attribute of op.attributes) {
+        yield attribute.name
+        if (typeof attribute.value === 'string') yield attribute.value
+      }
+    }
+  }
+  for (const { record } of capture.resources.values()) {
+    yield record.url
+    if (record.mediaType !== undefined) yield record.mediaType
+  }
+}
+
+/** The resource records, noting which ones the serializer looked up: those are the resources some attribute used. */
+/**
+ * The serializer looks a resource up only when an attribute reaches it, so the lookups say which
+ * resources were used. `serialized.uses` lists the embedded ones only, and the report also needs
+ * the blocked and failed ones.
+ */
+class UsageTrackingResources extends Map<ResourceHandle, ResourceRecord> {
+  readonly usedHandles = new Set<ResourceHandle>()
+
+  override get(handle: ResourceHandle): ResourceRecord | undefined {
+    this.usedHandles.add(handle)
+    return super.get(handle)
+  }
+}
+
+interface Skeleton {
+  serialized: SerializedFrame
+  tokenPrefix: string
+  /** Handles that some attribute used, whether or not they were embedded. */
+  usedHandles: ReadonlySet<ResourceHandle>
+}
+
+function serializeTop(
+  capture: Capture,
+  limits: PackLimits,
+  randomHex?: PackOptions['randomHex'],
+): Skeleton {
+  const tokenPrefix = chooseTokenPrefix(capturedStrings(capture), randomHex)
+  const resources = new UsageTrackingResources()
+  for (const [handle, entry] of capture.resources) resources.set(handle, entry.record)
+  const top = capture.frames.get(0)
+  if (!top) throw new PackmeinError('INVALID_INPUT', 'the stream has no top frame')
+  const serialized = serializeFrame(
+    top.frame,
+    top.ops,
+    {
+      resources,
+      tokenPrefix,
+      nextToken: createTokenCounter(),
+      frames: capture.frames,
+      frameDepth: limits.frameDepth ?? DEFAULT_FRAME_DEPTH,
+    },
+    top.ignored,
+  )
+  return { serialized, tokenPrefix, usedHandles: resources.usedHandles }
+}
+
+const MAX_REASON_LENGTH = 300
+
+/** A verifier or a caller may hand over a value that cannot become a string, such as an object with no prototype. */
+function shown(value: unknown): string {
+  try {
+    return String(value).slice(0, MAX_REASON_LENGTH)
+  } catch {
+    return '(unprintable)'
+  }
+}
+
+/** Why the verifier refused, or `undefined` when it accepted. Anything but `ok: true` is a refusal. */
+async function refusalOf(
+  verify: Verifier,
+  skeleton: SerializedFrame,
+  abort: AbortGuard,
+): Promise<string | undefined> {
+  try {
+    const result = await abort.race(verify(encodeUtf8(skeleton.html), skeleton.tree))
+    if (result.ok === true) return undefined
+    return `${shown(result.reason)} at ${shown(result.path)}: ${shown(result.detail)}`
+  } catch (cause) {
+    if (cause instanceof PackmeinError && cause.code === 'ABORTED') throw cause
+    throw new PackmeinError('UNSAFE_OUTPUT', `the verifier failed: ${shown(cause)}`, { cause })
+  }
+}
+
+async function verifySkeleton(
+  verify: Verifier,
+  skeleton: SerializedFrame,
+  abort: AbortGuard,
+): Promise<void> {
+  const refusal = await refusalOf(verify, skeleton, abort)
+  if (refusal !== undefined) throw new PackmeinError('UNSAFE_OUTPUT', `output refused: ${refusal}`)
+}
+
+function reportedResources(capture: Capture, skeleton: Skeleton): ReportResource[] {
+  const embedded = new Set(skeleton.serialized.uses.map((use) => use.handle))
+  const listed: ReportResource[] = []
+  for (const handle of skeleton.usedHandles) {
+    const entry = capture.resources.get(handle)
+    if (!entry) continue
+    const { record } = entry
+    const outcome: ResourceOutcome | undefined = embedded.has(handle)
+      ? 'embedded'
+      : record.status === 'loaded'
+        ? undefined
+        : record.status
+    if (outcome === undefined) continue
+    const resource: ReportResource = { url: record.url, outcome }
+    if (record.bytes !== undefined) resource.bytes = record.bytes
+    if (record.sha256 !== undefined) resource.sha256 = record.sha256
+    if (record.via !== undefined) resource.via = record.via
+    listed.push(resource)
+  }
+  return listed
+}
+
+function copiedLosses(losses: readonly Loss[] | undefined): Loss[] {
+  if (losses !== undefined && !Array.isArray(losses)) {
+    throw new PackmeinError('INVALID_INPUT', 'losses is not a list')
+  }
+  return (losses ?? []).map(({ code, detail }) => ({ code: shown(code), detail: shown(detail) }))
+}
+
+async function discardUnused(
+  capture: Capture,
+  skeleton: Skeleton,
+  spool: Spool,
+  abort: AbortGuard,
+): Promise<void> {
+  const embedded = new Set(skeleton.serialized.uses.map((use) => use.handle))
+  for (const [handle, entry] of capture.resources) {
+    abort.check()
+    if (entry.record.status === 'loaded' && !embedded.has(handle))
+      await abort.race(spool.discard(handle))
+  }
+}
+
+function buildReport(setup: PackOptions, capture: Capture, skeleton: Skeleton): Report {
+  const resources = reportedResources(capture, skeleton)
+  const losses = [...copiedLosses(setup.losses), ...skeleton.serialized.losses]
+  const isComplete =
+    losses.length === 0 && resources.every((resource) => resource.outcome === 'embedded')
+  const report: Report = {
+    status: isComplete ? 'complete' : 'partial',
+    route: setup.route,
+    stopReason: 'finished',
+    capturedAt: (setup.now ?? (() => new Date()))().toISOString(),
+    version: setup.version,
+    resources,
+    losses,
+  }
+  if (setup.url !== undefined) report.url = setup.url
+  if (setup.finalUrl !== undefined) report.finalUrl = setup.finalUrl
+  return report
+}
+
+/**
+ * `limits.totalBytes` also bounds what is written: a resource used twice is written twice, so
+ * the raw bytes of all embeds may not add up to more than it.
+ */
+function checkEmbeddedBytes(capture: Capture, skeleton: Skeleton, limits: PackLimits): void {
+  if (limits.totalBytes === undefined) return
+  let embedded = 0
+  for (const use of skeleton.serialized.uses) {
+    embedded += capture.resources.get(use.handle)?.bytes ?? 0
+  }
+  if (embedded > limits.totalBytes) {
+    throw new PackmeinError(
+      'INVALID_INPUT',
+      `the embedded resources add up to ${embedded} bytes, over limits.totalBytes (${limits.totalBytes})`,
+    )
+  }
+}
+
+async function packThroughSpool(
+  items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
+  setup: PackOptions,
+  spool: Spool,
+  abort: AbortGuard,
+): Promise<Report> {
+  const limits = readLimits(setup.options)
+  abort.check()
+  const capture = await readCapture(items, { spool, limits, abort })
+  const skeleton = serializeTop(capture, limits, setup.randomHex)
+  checkEmbeddedBytes(capture, skeleton, limits)
+  const { html, uses } = skeleton.serialized
+  const sites = checkTokens(html, skeleton.tokenPrefix, uses)
+  await discardUnused(capture, skeleton, spool, abort)
+  await verifySkeleton(setup.verify, skeleton.serialized, abort)
+  abort.check()
+  const bytesOf = (handle: ResourceHandle) => capture.resources.get(handle)?.bytes ?? 0
+  await writeSkeleton({ sink: setup.sink, spool, bytesOf, abort }, html, sites)
+  return buildReport(setup, capture, skeleton)
+}
+
+/**
+ * The guard listens to the signal for the length of the run. The packer races the stream, the
+ * verifier, the sink and the spool's writes and discards against it.
+ */
+async function packWithAbortGuard(
+  items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
+  setup: PackOptions,
+  spool: Spool,
+): Promise<Report> {
+  const abort = createAbortGuard(signalOf(setup.options))
+  try {
+    return await packThroughSpool(items, setup, spool, abort)
+  } finally {
+    abort.dispose()
+  }
+}
+
+/** After a failure the release error would hide the failure, so it is dropped. */
+async function releaseAfterFailure(spool: Spool): Promise<void> {
+  try {
+    await spool.release()
+  } catch {
+    // The run already failed; its error is the one the caller needs.
+  }
+}
+
+/**
+ * Turns a stream of capture items into output bytes and a report. It keeps resource bytes in a
+ * spool, serializes the top frame as a skeleton whose binary data are tokens, checks the tokens,
+ * has the verifier judge the skeleton, and only then writes it to the sink with each token
+ * replaced by base64. Any failure, including an abort or a sink error, rejects: if the sink was
+ * already written, what it holds is incomplete and the caller discards it.
+ */
+export async function pack(
+  items: AsyncIterable<CaptureItem> | Iterable<CaptureItem>,
+  setup: PackOptions,
+): Promise<Report> {
+  const spool = setup.spool ?? memorySpool()
+  let report: Report
+  try {
+    report = await packWithAbortGuard(items, setup, spool)
+  } catch (error) {
+    await releaseAfterFailure(spool)
+    throw error
+  }
+  await spool.release()
+  return report
+}
