@@ -1,0 +1,120 @@
+/** The top frame is 0. */
+export type FrameId = number
+/** Per frame: 0 is the document, and the other nodes count up in document order. */
+export type NodeId = number
+/** Chosen by the route; unique in one capture. */
+export type ResourceHandle = string
+
+export type AttributeValue = string | { resource: ResourceHandle }
+
+export interface Attribute {
+  name: string
+  namespace?: string
+  value: AttributeValue
+}
+
+export interface ElementOp {
+  op: 'element'
+  id: NodeId
+  parent: NodeId
+  namespace: 'html' | 'svg' | 'math'
+  name: string
+  attributes: Attribute[]
+  /** An iframe's content, captured as another frame. */
+  childFrame?: FrameId
+}
+
+export interface TextOp {
+  op: 'text'
+  id: NodeId
+  parent: NodeId
+  text: string
+}
+
+export interface ShadowOp {
+  op: 'shadow'
+  id: NodeId
+  host: NodeId
+  mode: 'open' | 'closed'
+}
+
+export type NodeOp = ElementOp | TextOp | ShadowOp
+
+export interface FrameRecord {
+  kind: 'frame'
+  frame: FrameId
+  url: string
+  compatMode: 'standards' | 'quirks'
+}
+
+/** Parents come before children. The first `element` of a frame has `parent: 0`. */
+export interface NodesRecord {
+  kind: 'nodes'
+  frame: FrameId
+  ops: NodeOp[]
+}
+
+export type CssSegment = string | { resource: ResourceHandle }
+
+export interface StylesheetRecord {
+  kind: 'stylesheet'
+  frame: FrameId
+  /** The document (0) or a shadow root. */
+  scope: NodeId
+  /** The `style` or `link` element; absent for an adopted sheet. */
+  owner?: NodeId
+  media?: string
+  segments: CssSegment[]
+}
+
+export type ElementState =
+  | { type: 'checked'; checked: boolean }
+  | { type: 'value'; value: string }
+  | { type: 'selected'; selected: boolean }
+  | { type: 'open'; open: boolean }
+  | { type: 'canvas'; image: ResourceHandle }
+
+export interface StateRecord {
+  kind: 'state'
+  frame: FrameId
+  node: NodeId
+  state: ElementState
+}
+
+/** The header of a resource; its bytes follow as chunks. */
+export interface ResourceRecord {
+  kind: 'resource'
+  handle: ResourceHandle
+  url: string
+  status: 'loaded' | 'failed' | 'blocked' | 'oversized'
+  mediaType?: string
+  bytes?: number
+  sha256?: string
+  via?: string
+}
+
+/** A record holds no binary and no `undefined`, so it survives a JSON round trip. */
+export type CaptureRecord =
+  | FrameRecord
+  | NodesRecord
+  | StylesheetRecord
+  | StateRecord
+  | ResourceRecord
+
+/** The only item that holds bytes. */
+export interface ResourceChunk {
+  kind: 'chunk'
+  handle: ResourceHandle
+  /** From 0, ascending. */
+  index: number
+  /** At most `RECORD_LIMITS.chunkBytes` long. */
+  data: Uint8Array
+  /** Exactly one chunk of a resource has `last: true`. */
+  last: boolean
+}
+
+/**
+ * A route emits items in this order: a `frame` record before the `nodes` of its frame, and a
+ * `resource` record before its chunks. The packer enforces the order, not this module.
+ */
+export type CaptureItem = CaptureRecord | ResourceChunk
