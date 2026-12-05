@@ -22,7 +22,7 @@ Make the Chrome route capture every child frame, including frames of other origi
 
 - Plan section 5.1: "attach to every frame ... resolve closed shadow roots, copy state". Hooks the host supplies: "open a closed shadow root, capture a child frame". `packages/core/src/hooks.ts`: `CaptureFrame` yields items for one frame. `packages/core/src/records.ts`: `ElementOp.childFrame?: FrameId` ties an `iframe` element to a frame record.
 - `packages/harness/fixtures/frames/fixture.json`: the page route expects `frame-unreadable`; the `chrome` route expects all three texts and no loss. The page is on the first origin, the middle frame on the second, and the inner frame on the first again.
-- [Clean getters (E10)](../../research/capture-engine/clean-getters.md) and [B10](B10-page-walker-and-bundle.md): the shadow todo "adds a page-world hook for closed shadow roots, which must run before page code". [E2](../../research/capture-engine/hostile-round-trip.md): "the serializer cannot see a closed shadow root from page script".
+- [Clean getters (E10)](../../research/capture-engine/clean-getters.md) and [B10](../done/B10-page-walker-and-bundle.md): the shadow todo "adds a page-world hook for closed shadow roots, which must run before page code". [E2](../../research/capture-engine/hostile-round-trip.md): "the serializer cannot see a closed shadow root from page script".
 - [E3](../../research/capture-engine/byte-retrieval.md): an isolated-world script read all seven local frames, including `srcdoc`, sandboxed and two nested, with scripts on or off.
 - C1b: frames in other processes are targets with sessions; frames that share a process are not, and are read through their parent session.
 
