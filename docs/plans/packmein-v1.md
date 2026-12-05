@@ -90,7 +90,7 @@ Our reading of D22 to D25, which the owner may correct: D22 to D25 answer four q
 
 - **D22:** the hook saves the getters before page scripts run and exposes one frozen object. On the Chrome route the walk also runs in an isolated world with the saved getters. For late injection the owner accepted the limit, and the report says so with the loss `getters-replaced`, a report field `getters` (`early`, `isolated`, `late-unflagged` or `late-flagged`) and a `frame-unavailable` flag. The pristine frame is not a source of truth. B10 carries the changes. Whether a `late-unflagged` capture may be `complete` is not decided; B10 lists it.
 - **D23:** B8's types ship with no changeset, and the B9 pull requests and B10 add none. The owner names the point at which core's new surface ships; no todo adds the changeset on its own.
-- **D24:** from B9 to B10, every `style` element and attribute is dropped and reported as the loss `style-dropped`. A styles todo, the first of row 11 onward in section 9.2, replaces the drop with CSS rewriting.
+- **D24:** from B9 to B10, every `style` element and attribute is dropped and reported as the loss `style-dropped`. The styles todos of row 11 onward in section 9.2 (B11a to B11e) replace the drop with CSS rewriting.
 - **D25:** the defaults are 100,000 nodes, 1 MiB per text node or stylesheet (E4's Workers numbers) and frame depth 8, on every route. The Chrome step overrides them per route once measured. The defaults for `resourceBytes` and `totalBytes` are not decided (decided later: see D29).
 
 Our reading of D26 to D31, which the owner may correct: D26 to D29 answer four questions asked on 2026-12-05, and D30 and D31 four more asked on 2026-12-06, after B9c, B9d, B9e and B9g.
@@ -352,7 +352,7 @@ Until legal advice exists, real-page runs load public pages live, keep only addr
 |---|---|---|---|---|
 | Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
 | Harness | Stack setup, fixtures, offline checks | E1 (done) | Section 7.1 holds | 9 |
-| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
+| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 planned; about 30 with the todos of row 11 onward |
 | Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; stated page sizes verified in Chrome; 60% of real pages pass | 6 to 9 |
 | Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
 | Without a browser | Static and supplied HTML | In-page core; E7; Chrome step for comparison | Safety and private-network tests; losses against browser capture reported | 4 to 6 |
@@ -381,6 +381,8 @@ Experiment code lives on `spike/` branches, is never merged, and records results
 | E8 | Can the packer verify a skeleton with tokens in place of base64 data, and can whole bytes be verified in Chrome? | Nothing the skeleton verifier releases runs code or makes a request once tokens are replaced and the policy removed; the replacer catches lost, repeated, moved and forged tokens; a 200 MiB output verified in Chrome with memory and time recorded | The owner chooses whole-bytes verification with a cap | In-page core |
 | E10 | What may the in-page walker trust when a hostile page changed DOM getters before it ran? | The walker reads the true tree for each attack, or fails loudly or flags the tampering; cost on 10,000 nodes recorded | Accept and report the limit | In-page route |
 | E9 | Is repairing nesting that HTML cannot express safe and worth it? | Repaired trees re-parse to exactly themselves; no repair changes where code or remote references end up; visible text survives for the classes repaired | Refuse such pages (B9a as drafted) | Repair in the in-page core |
+| E11 | Where should the walker read a page's CSS from? | One source, the `url()` resolution rule and the cost recorded | The walker reads the CSSOM text as proposed in B11d | B11d, the walker's style reading |
+| E12 | What can a page read from a canvas or a video frame? | Readable kinds, blank detection and cost recorded | Canvas capture waits for the Chrome step's hook | Row 11, canvas |
 
 E5 and E6 use the owner's Cloudflare account. Proposed limit: one temporary Worker, about 30 browser sessions, under 2 browser hours and at most $10 extra. Estimated extra cost on the paid plan is nothing. **The owner approved this on 2026-12-03:** "yes, run them".
 
@@ -414,7 +416,7 @@ Still **proposed**, from E3 and E4, for the Chrome step's own todos to settle:
 
 ### 9.2 The first todos
 
-Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes the walker's shape. The harness step closes with row 7.
+Rows 1 to 10, E7 and the rows 11 onward for the in-page core have todo files, written against the walker shape that B10 plans; revise them if B10 changes it. The harness step closes with row 7.
 
 | Order | Pull request | Proof |
 |---|---|---|
@@ -429,7 +431,13 @@ Rows 1 to 10 and E7 have todo files. Rows 11 onward get theirs after B10 fixes t
 | 8 | [B8](../todos/done/B8-record-and-report-types.md): record, report and option types in `core` | Typecheck |
 | 9 | Serializer and browser verifier, in seven pull requests: [B9a](../todos/done/B9a-serializer-documents.md) documents, [B9b](../todos/done/B9b-serializer-shadow-and-frames.md) shadow roots and frames, [B9c](../todos/done/B9c-spooling-packer.md) spooling packer, [B9d](../todos/done/B9d-browser-verifier.md) browser verifier, [B9e](../todos/done/B9e-hostile-cases.md) and [B9f](../todos/ready/B9f-hostile-generated-trees.md) hostile cases, and [B9g](../todos/done/B9g-nesting-repair.md) the nesting repair loop (D21), which needs B9c and B9d | Hostile cases from E2 |
 | 10 | [B10](../todos/ready/B10-page-walker-and-bundle.md): page walker and injected bundle | First fixture passes |
-| 11 onward | Styles, resources, shadow trees, forms and canvas, frames: one each | A fixture per feature |
+| 11 onward, research | [E11](../todos/ready/E11-css-source-in-a-page.md) CSS source in a page; [E12](../todos/ready/E12-canvas-and-video-frames-in-a-page.md) canvas and video frames in a page | Results pages |
+| 11 onward, styles | [B11a](../todos/ready/B11a-css-reference-rewriter.md) rewriter, [B11c](../todos/ready/B11c-verifier-checks-css.md) verifier check, [B11b](../todos/ready/B11b-serializer-writes-stylesheets.md) `style` elements, [B11e](../todos/ready/B11e-inline-style-attributes.md) `style` attributes, [B11d](../todos/ready/B11d-walker-reads-stylesheets.md) walker | `stylesheet` fixture scores 1 |
+| 11 onward, resources | [B12a](../todos/ready/B12a-media-type-and-hash-in-packer.md) type and hash in the packer, [B12b](../todos/ready/B12b-page-fetch-and-images.md) fetch and images, [B12c](../todos/ready/B12c-srcset-and-picture.md) `srcset`, [B12d](../todos/ready/B12d-fonts.md) fonts, [B12e](../todos/ready/B12e-media-option.md) media | `image`, `srcset`, `font` and `media` fixtures |
+| 11 onward, shadow trees and frames | [B13](../todos/ready/B13-shadow-trees.md), [B14](../todos/ready/B14-frames.md) | `shadow-plain`, `frames-same-origin` |
+| 11 onward, forms and canvas | [B15a](../todos/ready/B15a-secret-fields-in-markup.md) secrets in markup, [B15b](../todos/ready/B15b-write-form-state.md) writes form state, [B15c](../todos/ready/B15c-walk-form-state.md) reads it, [B16](../todos/ready/B16-canvas-to-image.md) canvas | `forms` and `state` fixtures; planted secrets absent |
+| 11 onward, addresses | [B17](../todos/ready/B17-source-address-cleaning.md): credentials and token parameters | Planted tokens absent |
+| 11 onward, on hold | [B18](../todos/ready/B18-svg-and-mathml.md): SVG and MathML, needs an owner decision | None yet |
 
 [E7](../todos/done/E7-browserless-verification.md) is done and blocks only the step without a browser, which still needs real-page loss measures.
 
@@ -437,7 +445,7 @@ The owner settled the two choices that row 9 waited on. D20: the packer verifies
 
 The owner settled four more choices on 2026-12-05. D22: B10 builds the early hook, the frozen object and the isolated-world walk, and adds the `getters` report field, the `frame-unavailable` flag and the loss `getters-replaced`. D23: B8's types get no changeset until B9 onward gives them a use. D24: B9 to B10 drop all CSS and report `style-dropped`. D25: one set of limits applies on every route for now, with frame depth 8.
 
-The first todo of row 11 onward is the styles todo, a CSS-rewriting step with a name and file still to be written after B10. It replaces the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
+The styles todos of row 11 onward, B11a to B11e, replace the drop of D24, turn the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisit retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
 Two harness todos for real pages are on hold until the Chrome and command line step has a route that captures a real page. Its todos exist (section 9.4). H1 waits for C11b and C8c, and H2 for H1: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 
