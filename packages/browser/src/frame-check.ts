@@ -22,7 +22,7 @@ function sameAttributes(a: Tree['ops'][number], b: Tree['ops'][number]): boolean
 }
 
 /** Whether two reads found the same tree, compared one operation at a time. */
-export function sameTree(a: Tree, b: Tree): boolean {
+function sameTree(a: Tree, b: Tree): boolean {
   if (a.url !== b.url || a.compatMode !== b.compatMode || a.ops.length !== b.ops.length)
     return false
   for (let at = 0; at < a.ops.length; at++) {

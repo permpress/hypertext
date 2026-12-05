@@ -7,10 +7,10 @@
 // `list[0] = x`. No code in the read path uses `for...of`, spread, `Map`, `JSON` or recursion.
 
 /** A saved native function: the walker never calls it directly, only through `SavedGetters.call`. */
-export type SavedFunction<Result = unknown> = (this: never, ...args: never[]) => Result
+type SavedFunction<Result = unknown> = (this: never, ...args: never[]) => Result
 
 /** The functions that frame tools need; each is missing when the page took it away or replaced it. */
-export interface FrameTools {
+interface FrameTools {
   readonly createElement: SavedFunction<Element> | undefined
   readonly appendChild: SavedFunction | undefined
   readonly remove: SavedFunction | undefined

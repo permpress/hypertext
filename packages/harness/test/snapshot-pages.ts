@@ -4,7 +4,7 @@
 // storage rules hold. Tags are written without whitespace between them, so that Chrome's tree and
 // the walker's agree.
 
-export const BASE_BODY =
+const BASE_BODY =
   '<div id="victim" class="a b" data-x="1&amp;2">hello <b>bold</b> &lt;world&gt;<!-- gone --></div>' +
   '<p id="p2" title="t">one<i>two</i>three</p>' +
   '<ul id="list"><li>a</li><li class="x">b<span>c</span></li><li>d</li></ul>' +

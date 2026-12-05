@@ -9,7 +9,7 @@ import { fallQuiet, unlessAborted } from './quiet.ts'
 import { type Sinkhole, startSinkhole } from './sinkhole.ts'
 
 /** A script that Chrome runs at the start of every document, before the page's own scripts. */
-export interface EarlyScript {
+interface EarlyScript {
   source: string
   /** Runs the script in an isolated world of this name, out of the page's reach; the page's own world if left out. */
   worldName?: string
