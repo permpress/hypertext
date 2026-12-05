@@ -64,14 +64,14 @@ As of December 2026, in our view:
 | D17 | "Cookies off" means no cookie is sent or stored, in a browser packmein starts; elsewhere it is unsupported | "recommendations are good" |
 | D18 | Binary data travels in bounded chunks outside records; Workers size limits stay provisional | "recommendations are good" |
 | D19 | CI performs releases. Our reading, which the owner may correct: no per-release approval, so staged publishing is dropped | "the pipeline will perform releases" |
-| D20 | Verify a skeleton with tokens (design A) with E8's hardening | On 2026-12-05 the owner chose design A for E8: "go with A for E8". The four hardening changes are part of the choice (see section 5.2) |
+| D20 | Verify a skeleton with tokens (design A) with E8's hardening | On 2026-12-05 the owner chose design A for E8: "go with A for E8" |
 | D21 | Repair three nesting classes; refuse the rest | On 2026-12-04 the owner answered "yes" to "Do you accept repairing those three classes and refusing the rest?" |
 
 D15 to D18 answer four questions asked after the experiments; section 9.3 records each. D20 and D21 answer the questions that E8 and E9 left open; sections 5.2, 5.7 and 9.1 carry the details.
 
-Our reading of D20: design B (verify the whole bytes) is not built, and the mix of A and B is not chosen. A later owner decision could add a whole-bytes check as a second line.
+Our reading of D20: the choice includes E8's four hardening changes (section 5.2). Design B (verify the whole bytes) is not built, and the mix of A and B is not chosen. A later owner decision could add a whole-bytes check as a second line.
 
-Our reading of D21: the three classes are a `p` closed by a block (split), table parts (wrap), and an element inside itself, such as `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option` and `rt` (split, or retag the node to `span`). The exact tree match is the only gate. The loss codes are `nesting-repaired` and the existing `invalid-nesting-dropped`.
+Our reading of D21: the three classes are a `p` closed by a block (split), table parts (wrap), and an element inside itself or closing its own kind, such as `a`, `form`, `button`, headings, `li`, `dd`, `dt`, `option` and `rt` (split, or retag the node to `span`). The exact tree match is the only gate. The loss codes are `nesting-repaired` and the existing `invalid-nesting-dropped`.
 
 Our reading of D7: until legal advice exists, we store no copies of real pages in a shared place and build no sharing of captures between users.
 
@@ -108,7 +108,7 @@ The packer writes to a spool, verifies the bytes it will write, and fails closed
 
 How very large output is verified in a browser: [E8](../research/capture-engine/skeleton-verification.md) verified whole outputs of up to 500 MiB in a Chrome driven from Node, by a page that fetches the bytes from a loopback server; one message of 100 MiB or more hung the driver, and a text over 512 MiB cannot be decoded. The in-page route, Workers and Browser Run are untested, and the Chrome and Workers steps must show them.
 
-**Decided by the owner (D20, design A, from E8):** the packer verifies a skeleton in which each binary resource is a token inside a `data:` address, and then writes the same skeleton with the tokens replaced by base64. Four hardening changes are part of the decision: a random nonce as the token prefix, an anchored check of each token's position and count, an allowlist scan of loading addresses in the verifier, and E8's attacks added to the hostile cases. The packer does not verify the final bytes themselves; the safety argument rests on base64 changing no parse inside an attribute value, and on that scan. Design B, verify the whole bytes with a cap, is not built. See [B9c](../todos/ready/B9c-spooling-packer.md).
+**Decided by the owner (D20, design A, from E8):** the packer verifies a skeleton in which each binary resource is a token inside a `data:` address, and then writes the same skeleton with the tokens replaced by base64. The decision includes four hardening changes: a random nonce as the token prefix, an anchored check of each token's position and count, an allowlist scan of loading addresses in the verifier, and E8's attacks added to the hostile cases. The packer does not verify the final bytes. The safety argument rests on base64 changing no parse inside an attribute value, and on that scan. Design B, verify the whole bytes with a cap, is not built. See [B9c](../todos/ready/B9c-spooling-packer.md).
 
 Proposed, from E2: verify the encoded UTF-8 bytes, require an exact tree match including each `srcdoc`, and reject closed shadow roots, which `parseHTMLUnsafe` can hide. Under D20, "the encoded bytes" means the skeleton; the tokens are then replaced by base64.
 
@@ -196,7 +196,7 @@ These apply to the core (D16). The result pages for [E1](../research/capture-eng
 - Move every `@font-face` out of shadow trees, and rewrite fragment links inside frames to `about:srcdoc#id`.
 - Follow E2's serializer table, which includes dropping `noscript` and never writing a closed declarative shadow root. One exception: fragment links inside frames become `about:srcdoc#id`.
 - Where a page holds nesting that HTML cannot express, repair the node and report a loss, then verify again, for three classes only (D21). Repair was untested before E9.
-  - E9 result, accepted by the owner (D21): [repair was tested](../research/capture-engine/nesting-repair.md). It is safe when an exact tree match follows each repair, and it keeps the page for three classes: a `p` closed by a block, table parts, and an element inside itself or `li`, `dd`, `dt`, `option`, `rt`. The rest stay refused. The repair loop is todo [B9g](../todos/ready/B9g-nesting-repair.md); until it is done, every such page is refused.
+  - E9 result, accepted by the owner (D21): [repair was tested](../research/capture-engine/nesting-repair.md). It is safe when an exact tree match follows each repair, and it keeps the page for three classes: a `p` closed by a block, table parts, and an element inside itself or `li`, `dd`, `dt`, `option`, `rt` closing each other. The rest stay refused. The repair loop is todo [B9g](../todos/ready/B9g-nesting-repair.md); until it is done, every such page is refused.
 - Proposed: rerun the comparison between parsers on each Chrome or `parse5` upgrade.
 
 The combined rules have not been tested together in one file.
