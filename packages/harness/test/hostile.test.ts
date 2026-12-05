@@ -28,9 +28,12 @@ import { OTHERS, STYLES } from './hostile-cases-style.ts'
 import { type Outcome, readTree, runPack, type Skeleton, skeletonOf } from './hostile-run.ts'
 import {
   E4_SKELETONS,
+  framedTokenPage,
   POISONED,
+  SRCDOC_ATTACKS,
   type Tamper,
   TOKEN_ATTACKS,
+  TOKEN_ATTACKS_AFTER_REVIEW,
   tampered,
   tokenPage,
 } from './hostile-tamper.ts'
@@ -63,6 +66,10 @@ const MINIMUM_PER_TOPIC: Record<string, number> = {
   'E4 bypass inputs as page content': 2,
 }
 
+const CHARSET_TAG = '<meta charset="utf-8">'
+/** A browser looks for the charset in the first 1,024 bytes. */
+const CHARSET_SNIFF_BYTES = 1024
+/** Each file load starts a Chrome of its own, so more at once only slows a loaded machine. */
 const FILE_LOADS_AT_ONCE = 2
 /** The session stays open for the whole file, so the browser's default limit of a minute is too short. */
 const SESSION_LIMIT_MS = 30 * 60_000
@@ -130,7 +137,7 @@ function judgeRejection(hostile: HostileCase, outcome: Outcome): void {
   if (hostile.reason && last && !last.ok) assert.equal(last.reason, hostile.reason, name)
 }
 
-function judgeRelease(hostile: HostileCase, outcome: Outcome): string {
+function assertReleased(hostile: HostileCase, outcome: Outcome): string {
   const { name } = hostile
   assert.equal(outcome.error, undefined, `${name}: ${outcome.error?.message}`)
   assert.ok(outcome.bytes && outcome.report, `${name}: nothing was released`)
@@ -151,12 +158,15 @@ function judgeRelease(hostile: HostileCase, outcome: Outcome): string {
     assert.ok(codes.includes(code), `${name}: the loss ${code} is not in ${JSON.stringify(codes)}`)
   }
   // The charset declaration must stay inside the first 1,024 bytes, where a browser looks for it.
-  assert.ok(html.indexOf('<meta charset="utf-8">') < 1024 - 22, `${name}: the charset is not first`)
+  assert.ok(
+    html.indexOf(CHARSET_TAG) + CHARSET_TAG.length <= CHARSET_SNIFF_BYTES,
+    `${name}: the charset tag is not within the first ${CHARSET_SNIFF_BYTES} bytes`,
+  )
   if (hostile.by === 'serializer') {
     assert.ok(hostile.losses?.length, `${name}: a serializer case names the loss it expects`)
   } else {
     assert.deepEqual(
-      codes.sort(),
+      [...codes].sort(),
       [...(hostile.losses ?? [])].sort(),
       `${name}: labelled as kept as text, but the serializer reported losses`,
     )
@@ -204,7 +214,7 @@ for (const [topic, cases] of topics) {
     for (const hostile of cases) {
       const outcome = await runPack(session, hostile.items(), hostile.options)
       if (hostile.expect === 'rejected') judgeRejection(hostile, outcome)
-      else released.push([hostile, judgeRelease(hostile, outcome)])
+      else released.push([hostile, assertReleased(hostile, outcome)])
     }
     await inBatches(released, ([hostile, html]) => referee(hostile, html))
   })
@@ -222,8 +232,8 @@ async function refused(
   raw: Raw,
 ): Promise<Extract<Awaited<ReturnType<ReturnType<typeof chromeVerify>>>, { ok: false }>> {
   const verdict = await chromeVerify(session)(raw.bytes, raw.tree)
-  assert.equal(verdict.ok, false, 'the verifier released bytes it should refuse')
-  return verdict as never
+  if (verdict.ok) assert.fail('the verifier released bytes it should refuse')
+  return verdict
 }
 
 function assertReason(name: string, reason: VerifyFailure, allowed: VerifyFailure[]): void {
@@ -308,6 +318,18 @@ test('E8 token attacks are refused by the tree match or the scan', LONG_BROWSER_
   assert.equal(TOKEN_ATTACKS.length, 28)
   await runTampers(TOKEN_ATTACKS, await skeletonOf(tokenPage()))
 })
+
+test('E8 attacks added after its review are refused', LONG_BROWSER_TEST, async () => {
+  await runTampers(TOKEN_ATTACKS_AFTER_REVIEW, await skeletonOf(tokenPage()))
+})
+
+test(
+  'E8 srcdoc tampering is refused, inside the frame and at its depth',
+  LONG_BROWSER_TEST,
+  async () => {
+    await runTampers(SRCDOC_ATTACKS, await skeletonOf(framedTokenPage()))
+  },
+)
 
 test(
   'E4 skeletons with a real handler after a 300-letter run are refused',

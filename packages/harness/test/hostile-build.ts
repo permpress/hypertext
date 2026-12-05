@@ -124,7 +124,11 @@ function framesOf(top: Piece): Map<Piece, number> {
  */
 export function records(top: Piece, ...resources: CaptureItem[]): CaptureItem[] {
   const numbers = framesOf(top)
-  const frameIdOf = (page: Piece): number => numbers.get(page) ?? -1
+  const frameIdOf = (page: Piece): number => {
+    const frame = numbers.get(page)
+    if (frame === undefined) throw new Error('a frame of the page was not numbered')
+    return frame
+  }
   const items: CaptureItem[] = []
   for (const [page, frame] of numbers) {
     items.push({ kind: 'frame', frame, url: 'https://example.test/', compatMode: 'standards' })

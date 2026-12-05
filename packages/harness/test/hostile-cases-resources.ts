@@ -9,7 +9,7 @@ const A300 = 'A'.repeat(300)
 const BYPASS_1 = `<a=;base64,${A300}/onmouseover=x()>hi`
 const BYPASS_2 = `<a=;base64,${A300}/onclick=x()>hi</a=><p><b title=";base64,${A300}">1</p>2`
 
-const bypass = (name: string, body: (Piece | string)[], escapedOnce = true): HostileCase => ({
+const bypass = (name: string, body: (Piece | string)[], escapes: 1 | 2 = 1): HostileCase => ({
   topic: 'E4 bypass inputs as page content',
   name,
   items: () => records(documentOf(body)),
@@ -17,13 +17,13 @@ const bypass = (name: string, body: (Piece | string)[], escapedOnce = true): Hos
   by: 'escaping',
   absent: [/<a=/],
   // Inside a frame the text is escaped twice: once for the frame's document, once for `srcdoc`.
-  present: [escapedOnce ? '&lt;a=;base64,' : '&amp;lt;a=;base64,'],
+  present: [escapes === 1 ? '&lt;a=;base64,' : '&amp;lt;a=;base64,'],
 })
 
 export const BYPASSES: HostileCase[] = [
   bypass('e4-bypass-1-in-title', [el('p', { title: BYPASS_1 }, 'x')]),
   bypass('e4-bypass-2-as-text', [BYPASS_2]),
-  bypass('e4-bypass-1-in-frame-text', [frameOf(documentOf([el('p', {}, BYPASS_1)]))], false),
+  bypass('e4-bypass-1-in-frame-text', [frameOf(documentOf([el('p', {}, BYPASS_1)]))], 2),
   bypass('e4-bypass-2-in-iframe-title', [frameOf(documentOf(['x']), { title: BYPASS_2 })]),
 ]
 

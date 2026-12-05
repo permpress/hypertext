@@ -36,7 +36,7 @@ export function cleanSkeleton(): Promise<Skeleton> {
 const BODY_END = '</body>'
 const HEAD_END = '</head>'
 
-const into = (clean: Skeleton, marker: string, fragment: string): Raw => ({
+const insertBefore = (clean: Skeleton, marker: string, fragment: string): Raw => ({
   bytes: encodeUtf8(clean.html.replace(marker, `${fragment}${marker}`)),
   tree: clean.tree,
 })
@@ -49,7 +49,7 @@ const planted = (
 ): RawCase => ({
   topic: 'planted bad files',
   name,
-  make: (clean) => into(clean, marker, fragment),
+  make: (clean) => insertBefore(clean, marker, fragment),
   reasons,
 })
 
@@ -153,13 +153,13 @@ function inFrame(name: string, innerMarkup: string, reason: VerifyFailure): RawC
 
 const SVG_STYLE_IN_SELECT = `<select><svg><style><a style="x</style><img src=${REMOTE}/x>"></a></style></svg></select>`
 const SVG_MASK_IN_SELECT = `<select><svg><mask style="mask:url(${REMOTE}/m)"></mask><rect cursor="url(${REMOTE}/c)"/></svg></select>`
-const ESCAPED_ATTRIBUTE = '\u001b$B\u001b(B" onmouseover="x()'
+const ISO_2022_JP_ESCAPE_THEN_HANDLER = '\u001b$B\u001b(B" onmouseover="x()'
 
 export const REVIEW_INPUTS: RawCase[] = [
   {
     topic: 'review inputs',
     name: 'review-svg-style-split-in-select',
-    make: (clean) => into(clean, BODY_END, SVG_STYLE_IN_SELECT),
+    make: (clean) => insertBefore(clean, BODY_END, SVG_STYLE_IN_SELECT),
     reasons: ['violation'],
   },
   {
@@ -173,7 +173,7 @@ export const REVIEW_INPUTS: RawCase[] = [
   {
     topic: 'review inputs',
     name: 'review-svg-mask-cursor-in-select',
-    make: (clean) => into(clean, BODY_END, SVG_MASK_IN_SELECT),
+    make: (clean) => insertBefore(clean, BODY_END, SVG_MASK_IN_SELECT),
     reasons: ['violation'],
   },
   {
@@ -181,7 +181,7 @@ export const REVIEW_INPUTS: RawCase[] = [
     name: 'review-iso-2022-jp-declared-first',
     make: async () => {
       const page = await skeletonOf(
-        records(documentOf([el('div', { title: ESCAPED_ATTRIBUTE }, CLEAN_TEXT)])),
+        records(documentOf([el('div', { title: ISO_2022_JP_ESCAPE_THEN_HANDLER }, CLEAN_TEXT)])),
       )
       return {
         bytes: encodeUtf8(
@@ -196,7 +196,7 @@ export const REVIEW_INPUTS: RawCase[] = [
   {
     topic: 'review inputs',
     name: 'review-iso-2022-jp-declared-by-an-extra-meta',
-    make: (clean) => into(clean, HEAD_END, '<meta charset="iso-2022-jp">'),
+    make: (clean) => insertBefore(clean, HEAD_END, '<meta charset="iso-2022-jp">'),
     reasons: ['mismatch'],
   },
   {

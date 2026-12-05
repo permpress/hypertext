@@ -56,8 +56,14 @@ const dataOf = (use: Use) => `data:${use.mediaType};base64,${use.token}`
 const intoBody = (html: string, fragment: string) => html.replace('</body>', `${fragment}</body>`)
 /** Takes the token out and leaves a valid address, so that only the moved token is wrong. */
 const without = (html: string, use: Use) => html.replace(use.token, 'AAAA')
-const first = (uses: Use[]): Use => uses[0] ?? { token: '', mediaType: '' }
-const second = (uses: Use[]): Use => uses[1] ?? { token: '', mediaType: '' }
+function useAt(uses: Use[], index: number): Use {
+  const use = uses[index]
+  if (!use)
+    throw new Error(`attack setup: the skeleton has ${uses.length} tokens, not ${index + 1}`)
+  return use
+}
+const first = (uses: Use[]): Use => useAt(uses, 0)
+const second = (uses: Use[]): Use => useAt(uses, 1)
 
 /** E8's 28 token attacks. Every one changes what a parser reads or what the scan sees. */
 type Edit = Tamper['edit']
@@ -283,7 +289,7 @@ const SRCDOC_EDITS: [string, Edit, VerifyFailure[]][] = [
         INNER_END,
         `&lt;iframe sandbox=&quot;&quot; srcdoc=&quot;&amp;lt;img src=x onerror=1&amp;gt;&quot;&gt;&lt;/iframe&gt;${INNER_END}`,
       ),
-    ['depth'],
+    ['mismatch', 'violation'],
   ],
   [
     'handler inside the inner document, raw',
@@ -296,7 +302,7 @@ const SRCDOC_EDITS: [string, Edit, VerifyFailure[]][] = [
       h
         .replace(`base64,${first(u).token}`, 'base64,AAAA')
         .replace(INNER_END, `&lt;a=;base64,${first(u).token}/onclick=x()&gt;hi${INNER_END}`),
-    ['mismatch'],
+    ['violation'],
   ],
   [
     'quote closed inside the nested escape',
@@ -314,7 +320,7 @@ export const SRCDOC_ATTACKS: Tamper[] = SRCDOC_EDITS.map(([name, edit, reasons])
   name,
   edit,
   reasons,
-  scanAlone: false,
+  scanAlone: reasons.includes('violation'),
 }))
 
 export function tampered(skeleton: Skeleton, attack: Tamper): Raw {
