@@ -14,7 +14,7 @@
 
 ## Goal
 
-Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hidden inputs, payment fields, one-time codes and request-forgery tokens are removed. Typed text, including text-area content, is saved only with `formText`." The serializer applies it to the records it is given, so no route can leak a secret by forgetting to. [B15b](B15b-form-state.md) applies the same rule to live state.
+Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hidden inputs, payment fields, one-time codes and request-forgery tokens are removed. Typed text, including text-area content, is saved only with `formText`." The serializer applies it to the records it is given, so no route can leak a secret by forgetting to. [B15b](B15b-write-form-state.md) and [B15c](B15c-walk-form-state.md) apply the same rule to state.
 
 ## Context
 
@@ -22,32 +22,32 @@ Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hi
 - [B10](B10-page-walker-and-bundle.md) (proposal): the walker never records the `value` attribute of an `input` or the text of a `textarea`, and "does not yet know password, hidden, payment and one-time-code fields". The serializer today keeps a `value` attribute it is given and writes `textarea` children.
 - Harness [B4c](../done/B4c-browser-scripts-secrets.md) plants secrets in files and checks they are gone. `packages/harness/src/state.ts` `namesSecret` already reads `cc-*` and `one-time-code` tokens of `autocomplete` (case-insensitive, space separated, as in `section-pay billing cc-number`).
 - [B7](../done/B7-state-and-cost-measures.md): the state measure leaves out password, hidden and file values.
-- D27: removing state follows policy, so the loss is informational. The code `state-dropped` is the only one that fits until the owner's policy codes land (see the open questions).
+- Pending owner answer (2026-12-05): `state-dropped` counts as content, so the file is `partial`, until state is written. This todo notes `state-dropped` for each removal and leaves its classification alone, so a page with a password or a prefilled field is `partial` until B16 flips the code. That is the owner's rule, not a defect.
 
 ## Scope
 
 **In scope:** rules in `rules.ts` and their use in `serialize.ts`; input types, `autocomplete` tokens and `meta` names; planted secrets in the harness; tests.
 
-**Out of scope:** live state ([B15b](B15b-form-state.md)); real-page secret scanning (the plan says tests prove planted secrets only); `data-*` attributes with tokens (not in the plan).
+**Out of scope:** state ([B15b](B15b-write-form-state.md) writes it, [B15c](B15c-walk-form-state.md) reads it); real-page secret scanning (the plan says tests prove planted secrets only); `data-*` attributes with tokens (not in the plan).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `packages/core/src/rules.ts` | `SECRET_INPUT_TYPES`, `SECRET_AUTOCOMPLETE`, `FORGERY_TOKEN_NAMES`, `TYPED_TEXT_INPUT_TYPES`; functions `isSecretField(element: { type, autocomplete, name })` and `isTypedText(type)` |
+| `packages/core/src/rules.ts` | (tests import the lists, so knip sees them) `SECRET_INPUT_TYPES`, `SECRET_AUTOCOMPLETE`, `FORGERY_TOKEN_NAMES`, `TYPED_TEXT_INPUT_TYPES`; functions `isSecretField(element: { type, autocomplete, name })` and `isTypedText(type)` |
 | `packages/core/src/serialize.ts`, `pack.ts` | apply the rules to `input`, `textarea` and `meta`; `SerializeContext` gains `formText: boolean`, which `pack` passes from the options |
-| `packages/core/src/index.ts` | export `isSecretField` and `isTypedText`, which [B15b](B15b-form-state.md) uses in the walker (core is the one home of the lists) |
+| `packages/core/src/index.ts` | export `isSecretField` and `isTypedText`, which [B15c](B15c-walk-form-state.md) uses in the walker (core is the one home of the lists) |
 | `packages/core/test/serialize-secrets.test.ts` | (new) |
 | `packages/harness/files/faulty/planted.json`, `packages/harness/test/hostile-cases*.ts` | planted secrets in markup, expected absent |
 | `docs/agents/layout.md`, `packages/core/README.md` | say what is removed |
 
 ## What it does (proposals; the lists need an owner check)
 
-- **Never kept.** The `value` of `input` types `password`, `hidden` and `file`, and of any input whose `autocomplete` has a token `one-time-code` or one starting `cc-`. A `hidden` input is removed whole, since it shows nothing. Each removal notes `state-dropped` with the element name.
-- **Typed text.** The `value` attribute of text-like inputs (`text`, `search`, `email`, `url`, `tel`, `number`, the date and time types, `range`, `color`, and no type) and the children of `textarea` are removed unless `formText` is true. These removals follow an option, so they are informational.
+- **Never kept.** The `value` of `input` types `password`, `hidden` and `file`, and of any input whose `autocomplete` has a token `one-time-code` or one starting `cc-`. A `hidden` input is removed whole, since it shows nothing. Each removal notes `state-dropped` with the element name; the loss table is not changed here.
+- **Typed text.** The `value` attribute of text-like inputs (`text`, `search`, `email`, `url`, `tel`, `number`, the date and time types, `range`, `color`, and no type) and the children of `textarea` are removed unless `formText` is true. These removals follow an option.
 - **Kept.** `value` of `checkbox`, `radio`, `button`, `submit`, `reset` and `image` (labels the page shows, not typed text); `option` and `button` `value`.
 - **Forgery tokens.** A `meta` whose `name` is `csrf-token`, `csrf-param`, `xsrf-token`, `_csrf` or `authenticity_token` is removed. An `input` named `csrf_token`, `_csrf`, `_token`, `authenticity_token`, `__RequestVerificationToken`, `csrfmiddlewaretoken` or `xsrf_token` (case-insensitive) loses its value whatever its type. The list is ours, from common web frameworks.
-- **Text areas with a secret `autocomplete`:** the children go.
+- **Text areas and selects with a secret `autocomplete`:** a `textarea`'s children go, and a `select`'s options lose `selected`.
 
 ## Steps
 
@@ -72,7 +72,9 @@ Make plan section 5.6's secret rule true for markup: "passwords, file inputs, hi
 | `<textarea autocomplete="cc-number">` with `formText: true` | Empty |
 | `<meta name="csrf-token" content="t0k">` | Removed |
 | `<input type=checkbox value="yes">` | `value` kept |
-| `<input type=TEXT>` and `<input type=" password">` | Judged as the browser reads them: lowercase, trimmed |
+| `<input type=TEXT>` | Judged as the browser reads it: lowercase |
+| `<input type=" password">` | Not a valid type, so the browser shows a text field; treated as a password anyway (fail closed): the type is trimmed and lowercased before the check |
+| `<select autocomplete="cc-exp-month">` | No `selected` attributes on its options |
 | `<input autocomplete="off" type=password>` | Still no `value` |
 | A secret in a frame or a shadow root | Removed the same way |
 

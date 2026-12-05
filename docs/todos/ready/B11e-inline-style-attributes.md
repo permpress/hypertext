@@ -53,7 +53,7 @@ Stop dropping the `style` attribute. An element's inline declarations pass throu
 | Input | Expected |
 |---|---|
 | `style="color:red"` as a string | Written as is; no loss |
-| `style="background:url(x.png)"` as a string | `url("data:,")`; `reference-dropped` |
+| `style="background:url(x.png)"` as a string | `url("data:image/png;base64,")`; `reference-dropped` |
 | `{ css: ['background:', {resource:'h', context:'image'}] }` with a PNG | `style="background:url(&quot;data:image/png;base64,TOKEN&quot;)"`; one token |
 | A `{ css }` value on `class` or on a foreign element | `INVALID_INPUT` for the first; the second is dropped with the foreign element |
 | `style="x&quot;onload=1"` and a value with `"` and `<` | Escaped; the tree match passes; no handler |
@@ -67,7 +67,7 @@ The `state` fixture's hand-written `saved.html` idea (a background in `style`) p
 
 ## Tests
 
-Core cases for each row (at least 15, Node and Bun). Harness: Chrome end-to-end with the styles measure, boxes and pixels on a page with three styled elements. Planted fault: a token moved from the `style` attribute to `class` fails the token check.
+E8 left tokens inside `style` attributes untried, so this todo adds that attack set: E8's 14 CSS cases rewritten as attributes (token moved to `url("TOKEN")`, single quotes, unquoted, after `&#`, after a CSS escape) and 100 seeded mutations, all through `pack` and the real verifier. Core cases for each row (at least 15, Node and Bun) come in addition. Harness: Chrome end-to-end with the styles measure, boxes and pixels on a page with three styled elements. Planted fault: a token moved from the `style` attribute to `class` fails the token check.
 
 ## Verification
 
@@ -78,7 +78,7 @@ make ci
 
 ## Docs to update
 
-Plan sections 5.2 and 5.7 (the sentence "any `style` attribute is a violation", and D28's wording), `packages/core/README.md`.
+Plan sections 5.2 and 5.7: a dated note, as in B11c, and `packages/core/README.md`. Do not reword D28.
 
 ## Risks and open questions
 

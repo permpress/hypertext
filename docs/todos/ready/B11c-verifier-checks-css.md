@@ -36,11 +36,11 @@ Today `matchTrees` ([B9d](../done/B9d-browser-verifier.md)) treats every `style`
 | `packages/core/src/match.ts` | call `cssViolation` for style text; stop flagging every `style` attribute |
 | `packages/core/src/css-check.ts` | (new) `cssViolation(text): string \| undefined`, hand-written, no import of `css.ts` |
 | `packages/core/test/css-check.test.ts`, `match.test.ts` | (new, extended) |
-| `packages/harness/test/verify-browser.test.ts` | one case with real Chrome parse of an accepted style text |
+| `packages/harness/test/verify-browser.test.ts`, `hostile-cases-style.ts` | one case with real Chrome parse of an accepted style text; the style rows change as the steps say |
 
 ## The allowlist (proposal)
 
-Style text passes only if, after decoding escapes and reading by token: it holds no `@import`, `@namespace`, `@charset` or literal `<` (an escape such as `\3c ` is fine); every `url(` is `url("data:<allowed media type>;base64,<token or base64>")` with a double quote, or `url("data:,")`; no string is an address; no `image-set`, `src()`, `attr()`, `if()`, `expression()`, `behavior` or `-moz-binding` appears; no `var()` stands inside an image function. Anything the check cannot tokenize is a violation. The allowed media types are the image and font types of the slot tables in `rules.ts` (B11b adds the font types).
+Style text passes only if, after decoding escapes and reading by token: it holds no `@import`, `@namespace`, `@charset` or literal `<` (an escape such as `\3c ` is fine); every `url(` is `url("data:<allowed media type>;base64,<token, base64 or nothing>")` with a double quote; no string is an address; no `image-set`, `-webkit-image-set`, `src()`, `cross-fade()`, `expression()`, `behavior` or `-moz-binding` appears; no `var()`, `attr()` or `if()` stands inside `url()` or an image function. Anything the check cannot tokenize is a violation. The allowed media types are a list in `css-check.ts` itself (PNG, JPEG, GIF, WebP, AVIF, WOFF2, WOFF, TTF, OTF), so the check shares no data with the serializer; a B11b test asserts that every type the serializer can write is on it.
 
 ## Steps
 
@@ -62,7 +62,7 @@ Style text passes only if, after decoding escapes and reading by token: it holds
 | `style` attribute `color:red` on an element in a frame | Accepted; the frame's tree is checked the same way |
 | `style` element inside `svg` or `select` | Violation (foreign element, or not in the written tree) |
 | Text with `\3c ` or `u\72l(` escapes | Decoded first; `u\72l(x)` is a violation |
-| Style text over 1 MiB | Violation or throw, as B9d treats other oversize text |
+| Style text over 1 MiB | Violation |
 | A `style` element the intended tree lacks | Mismatch from the tree match, as before |
 
 ## Acceptance criteria
@@ -82,7 +82,7 @@ make ci
 
 ## Docs to update
 
-Plan sections 5.2 and 5.7 (the sentence that says any `style` attribute is a violation) and D28's text; `docs/agents/layout.md`.
+Plan sections 5.2 and 5.7: add a dated note after the sentence that says any `style` attribute is a violation, and one under D28. Do not reword the decision row. Also `docs/agents/layout.md`.
 
 ## Risks and open questions
 

@@ -45,6 +45,7 @@ Answer one question: which source gives the most faithful CSS text for a page, a
 - [ ] Build a corpus of at least 40 small pages: inline and linked sheets, `@import` chains with media, `@layer`, `@supports`, `@container`, nested rules, `:is()` and `:where()`, vendor prefixes the engine rewrites, `url()` with relative, absolute and `data:` forms, `image-set()`, custom properties holding `url()`, constructed and adopted sheets, rules added with `insertRule`, a cross-origin sheet with and without CORS, and a sheet inside a shadow root and a frame.
 - [ ] For each candidate, read the CSS in Chrome 158, Firefox 159 and WebKit 27.2. Score each against the harness's declaration reading (B5e) and against pixels.
 - [ ] Record, for each candidate, what is lost: cross-origin sheets without CORS, rules the engine drops at parse time, `url()` resolution (does `cssText` return absolute addresses?), and size.
+- [ ] Compare each candidate's declarations with the harness's own reading (`CSS.getStyleSheetText` and `collectDeclarations` in `packages/harness/src/css.ts`) and say whether the styles score can reach 1 with the CSSOM text; `cssText` re-serializes values such as `rgb(31 78 160)`.
 - [ ] Test the cost on a 1 MiB sheet and on 2,000 rules, in time and memory, in the saved-getters style of E10 (no `for...of`, no spread).
 - [ ] State the recommendation and what [B11d](B11d-walker-reads-stylesheets.md) must change.
 
@@ -74,7 +75,7 @@ make check
 
 ## Docs to update
 
-`docs/research/capture-engine/README.md` index, the plan's section 9.1 (add E11 to the table) and the note in section 9.2 that row 11 waited on it.
+`docs/research/capture-engine/README.md` index, and the plan's section 9.1 row for E11 (record the result).
 
 ## Risks and open questions
 

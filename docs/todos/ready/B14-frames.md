@@ -5,7 +5,7 @@
 | ID | `B14` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 5.7, 7.2 and 9.2 (row 11 onward, frames); decisions D22, D25 and D31 |
-| Depends on | B10 |
+| Depends on | B10, B13 |
 | ADRs | None |
 | Branch | `feat/b14-frames` |
 | PR title | `feat(browser): walk readable frames and take the others from the captureFrame hook` |
@@ -19,7 +19,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 ## Context
 
 - [B9b](../done/B9b-serializer-shadow-and-frames.md): an `iframe` with a readable `childFrame` becomes `<iframe sandbox="" srcdoc="...">` holding the child's document. A missing entry, a root that is not `html`, the depth limit or a reused frame gives an unreadable frame. Cross-origin frames come from the host; sandbox and `srcdoc` rules are the serializer's. `frame` and `frameset` stay dropped.
-- [B10](B10-page-walker-and-bundle.md): `CaptureFrame` is typed in core ([B8](../done/B8-record-and-report-types.md): `captureFrame(request, signal) => AsyncIterable<CaptureItem>`) and "only typed here". Frame ids count per document: the top frame is 0.
+- [B10](B10-page-walker-and-bundle.md): `CaptureFrame` is typed in core ([B8](../done/B8-record-and-report-types.md): `captureFrame(request, signal) => AsyncIterable<CaptureItem>`) and "only typed here". Node ids count per frame; frame ids count per capture, and the top frame is 0.
 - Plan section 5.1: the host supplies a hook that captures a child frame. D25 and D31: frame depth 8 on every route, and the scan accepts what the packer writes.
 - [E10](../../research/capture-engine/clean-getters.md): frames the hook does not cover (`srcdoc`, `document.write`, popups) were not tested. The parent's saved getters can read a child's nodes, since the child's own prototypes may be tampered by the child's scripts.
 - `fixtures/frames`: the top page and a third frame on origin A, a middle frame on origin B. `fixture.json`: the `page` route gets the top text and `frame-unreadable`; the Chrome route gets all three texts.
@@ -36,7 +36,8 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 | File | Change |
 |---|---|
 | `packages/browser/src/walk.ts`, `getters.ts` | `walkFrame(document, frameId, depth)`; save `contentDocument` and `src` getters |
-| `packages/browser/src/snapshot.ts`, `hooks.ts` | `SnapshotHooks.captureFrame`; call it for each unreadable frame and merge its items |
+| `packages/browser/src/snapshot.ts`, `hooks.ts` | `SnapshotHooks.captureFrame`; call it for each pending request and stream its items |
+| `packages/core/src/hooks.ts` | the `CaptureFrame` request gains `firstFreeFrame` |
 | `packages/core/src/pack.ts` | none expected; confirm that a hook's frame items arrive after the parent's `nodes` and are read by frame id |
 | `packages/harness/fixtures/frames-same-origin/` | (new) nested same-origin frames, one `srcdoc`, one sandboxed, one not loaded |
 | `packages/harness/test/snapshot-frames.test.ts` | (new) |
@@ -45,7 +46,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 ## What it does (proposals)
 
 - **Readable.** `contentDocument` through the saved getter is a `Document` whose `contentType` is `text/html`: allocate the next frame id, emit its `frame` record (`url` of that document, `compatMode`), then its `nodes`. The element op carries `childFrame`.
-- **Unreadable.** `contentDocument` is null (cross-origin, or a sandbox without `allow-same-origin`): call the hook with the frame id and the resolved `src`; if it returns items, those are the frame; if there is no hook or it throws, omit `childFrame`, and the serializer reports `frame-unreadable`.
+- **Unreadable.** `contentDocument` is null (cross-origin, or a sandbox without `allow-same-origin`): the walk still allocates a frame id, sets `childFrame`, and adds a pending request (frame id, resolved `src`) to its result. After the walk, `snapshot` calls the hook for each request. If it returns items, those are the frame. With no hook, or a hook that throws, nothing arrives for that id, and the serializer writes an unreadable frame with `frame-unreadable` (B9b: a missing entry). The request also carries `firstFreeFrame`, so a frame nested inside a hook's capture takes ids from there on; `CaptureFrame`'s request type in core gains that field.
 - **Not loaded.** A document whose `URL` is `about:blank` while the `iframe`'s `src` resolves to something else has not loaded: treat it as unreadable, never as an empty page.
 - **Depth.** Stop recursing past `limits.frameDepth` (default 8) without reading; the serializer writes those as unreadable.
 - **Budget.** Elements and text of all frames share `limits.nodes`.
@@ -75,6 +76,7 @@ Make frames part of a capture. The walker reads each `iframe` whose document the
 | Frame inside a shadow root | Read |
 | `frameset` and `frame` | `element-dropped` (unchanged) |
 | A hook that returns records with the wrong frame id | `INVALID_INPUT` from the packer |
+| A hook that supplies a frame whose own nested frame uses ids from `firstFreeFrame` | No id collision; the nested frame is written |
 
 ## Acceptance criteria
 

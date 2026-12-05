@@ -44,7 +44,6 @@ Decide, then build, how the engine treats SVG and MathML. Today every element ou
 
 1. Which option, and may real pages stay `partial` because of SVG until it ships?
 2. May the engine write `image/svg+xml` with a sanitizer, given that nobody has tested one against the verifier? Research is needed first: an E-style spike over E2's SVG attacks, with the sanitized forms.
-3. Should `foreign-content-dropped` stay classified as dropping content (D27)?
 
 ## Risks and open questions
 

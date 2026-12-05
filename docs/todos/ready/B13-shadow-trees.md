@@ -46,7 +46,7 @@ Stop dropping shadow trees. The walker emits a `shadow` operation and the root's
 ## What it does (proposals)
 
 - **Open root.** Read `shadowRoot` through the saved getter. Emit one `shadow` op (`mode: 'open'`), then the root's children with `parent` equal to the shadow id, then the host's light children as ordinary children, as the serializer expects.
-- **Closed root.** In `new-document` mode the install script wraps `attachShadow` (frozen, same `name` and `length`, `toString` answered through the saved native one). It stores each closed root by host. The walker asks the lookup for hosts with no open root and records a found root as `mode: 'closed'`.
+- **Closed root.** In `new-document` mode the install script wraps `attachShadow` (frozen, same `name` and `length`, `toString` answered through the saved native one). It stores each closed root by host in a `WeakMap` made at install, whose `get` and `set` are saved and called through the saved `Reflect.apply`. E10 found that `Map` and `Set` can be tampered with by the page after install; the saved methods close that, and a test replaces `WeakMap.prototype.get` after install to show it. The walker asks the lookup for hosts with no open root and records a found root as `mode: 'closed'`.
 - **Isolated world.** The tracker must run in the page's world, which the isolated walker cannot read. The Chrome host resolves closed roots through the debugging interface and passes a `closedShadowRoot` hook (Chrome step). Until then an isolated-world run sees open roots only.
 - **Late injection.** A closed root created before the script ran cannot be seen, and no loss can name it. The report cannot say so today (owner question below).
 - **Unreadable.** A root the walker saw but could not read, because the hook threw, adds `shadow-root-dropped` as B10 defines it.
@@ -57,6 +57,7 @@ Stop dropping shadow trees. The walker emits a `shadow` operation and the root's
 - [ ] Replace B10's drop of open roots with the read; keep `shadow-root-dropped` only for unreadable roots.
 - [ ] Write `closed-roots.ts` under E10's call rules (frozen, native-looking, no side effect on import) and test it against E10's attacks on `attachShadow`.
 - [ ] Write the fixtures and the end-to-end test.
+- [ ] Run the `shadow-closed` test in `new-document` mode, in the page's world, since the isolated-world runs of B10 cannot read the tracker. `shadow-plain` runs in both modes.
 - [ ] Run the offline check of the saved files in Firefox and WebKit (B6).
 - [ ] Say in the README what the tracker changes in the page: one wrapped function.
 
@@ -81,7 +82,7 @@ Stop dropping shadow trees. The walker emits a `shadow` operation and the root's
 
 ## Tests
 
-The end-to-end tests above and unit tests for the walker rows (at least 15 cases). Measures: text (order), boxes, pixels, state (a checkbox in a root), offline. Planted fault: skip the root's children and show the text score fail inside the shadow tree.
+The end-to-end tests above and unit tests for the walker rows (at least 15 cases). Measures: text (order), boxes, pixels, offline. (State of a control in a root is scored in [B16](B16-canvas-to-image.md), after [B15c](B15c-walk-form-state.md).) Planted fault: skip the root's children and show the text score fail inside the shadow tree.
 
 ## Verification
 

@@ -35,6 +35,7 @@ Make `media: 'poster' | 'embed'` real. By default (`poster`) a `video` keeps its
 |---|---|
 | `packages/core/src/sniff.ts`, `rules.ts` | signatures for `ftyp` (mp4), `OggS`, `RIFF....WAVE`, EBML (webm), `ID3` and MPEG frame sync (mp3) |
 | `packages/core/src/report.ts`, `losses.ts` | `'media-omitted'`, classified `false` (option, D27) |
+| `packages/browser/src/getters.ts` | save `HTMLMediaElement` `currentSrc` and `HTMLVideoElement` `poster` |
 | `packages/browser/src/walk.ts` | media elements: `poster` handle; with `embed`, `src` handle from `currentSrc`, `source` children removed; without, `src` and `source` children omitted |
 | `packages/core/src/serialize.ts` | drop `autoplay` and `preload` (proposal); note `media-omitted` where bytes were left out by option |
 | `packages/harness/src/resources.ts`, `compare.ts`, `thresholds.ts` | read media bytes by hash of each `video` or `audio` that has a `src`, and score them like images by box area (proposal) |
@@ -43,7 +44,7 @@ Make `media: 'poster' | 'embed'` real. By default (`poster`) a `video` keeps its
 
 ## What it does (proposals)
 
-- **`poster`.** Keep `poster` as a resource. Omit `src` and `source` children; keep `controls`, `loop`, `muted`, `width`, `height`. One `media-omitted` entry per element, detail `poster`. A `video` with no `poster`: nothing to show; the entry's detail says `no poster`.
+- **`poster`.** Keep `poster` as a resource. Omit `src` and `source` children; keep `controls`, `loop`, `muted`, `width`, `height`. One `media-omitted` loss with the count of elements in its detail (the log makes one loss per code). A `video` with no `poster`: nothing to show; the entry's detail says `no poster`.
 - **`embed`.** Embed `currentSrc` when its bytes pass the type check; others fail with `media-type-refused`. Drop `autoplay` and `preload` always, so a saved file never starts to play by itself (reader's choice; owner may disagree).
 - **Size.** A file over `resourceBytes` is `oversized`, so `resource-unreadable`, `partial`; the message tells the caller which option raises the limit.
 - **Report.** Media resources appear in `resources` like images.
@@ -77,7 +78,7 @@ The `media` fixture passes the new media score, the offline check, boxes and pix
 
 ## Tests
 
-Core unit tests (at least 15), harness end-to-end, and the harness's `resources.test.ts` deletion case for media. Measures: resources (now with media), boxes, pixels (poster), size. Planted fault: skip `currentSrc` and show the media score fail.
+Core unit tests (at least 15), harness end-to-end, and the harness's `resources.test.ts` deletion case for media. Measures: resources (now with media), boxes, pixels (poster), size. Planted fault: leave the media `src` as a string and show the media score fail.
 
 ## Verification
 

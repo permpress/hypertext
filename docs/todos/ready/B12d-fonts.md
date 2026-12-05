@@ -28,7 +28,7 @@ Make the `fonts` option real and keep text in its web font offline. With `fonts:
 
 ## Scope
 
-**In scope:** font signatures in the sniffer (`wOF2`, `wOFF`, `00 01 00 00`, `true`, `OTTO`) and the `font/*` types of `CSS_RESOURCE_SLOTS`; the `fonts` option in `snapshot` and in the serializer; the hoist; picking only fonts the page used; a loss code `font-omitted`; fixtures for each mode.
+**In scope:** the `fonts` option in `snapshot` and in the serializer; the hoist; picking only fonts the page used; a loss code `font-omitted`; fixtures for each mode.
 
 **Out of scope:** `unicode-range` subsetting of our own; `FontFace` objects made by script; variable font axes beyond keeping the descriptors; icon fonts' text (they are text); fonts in SVG ([B18](B18-svg-and-mathml.md)).
 
@@ -36,7 +36,9 @@ Make the `fonts` option real and keep text in its web font offline. With `fonts:
 
 | File | Change |
 |---|---|
-| `packages/core/src/sniff.ts`, `rules.ts` | font signatures; allowed types for the `font` context |
+| `packages/core/src/pack.ts` | `PackOptions.fonts`, passed to the serializer (`pack` reads only `limits` and `signal` from the options today) |
+| `packages/browser/src/getters.ts` | save `performance.getEntriesByType` |
+| `packages/harness/src/manifest.ts`, fixtures | `fixture.json` gains an optional `options` object (first user: `fonts`), read by the end-to-end tests |
 | `packages/core/src/report.ts`, `losses.ts` | add `'font-omitted'` to `LOSS_CODES`; `LOSS_DROPS_CONTENT['font-omitted'] = false` (an option, D27) |
 | `packages/core/src/serialize.ts`, `css.ts` | move the `@font-face` blocks of a shadow-scope record to the frame's document scope; apply `fonts` |
 | `packages/core/src/options.ts` | none; the option exists |
@@ -48,15 +50,16 @@ Make the `fonts` option real and keep text in its web font offline. With `fonts:
 
 ## What it does (proposals)
 
-- **`embed`.** Each `url()` in an `@font-face` `src` is a `font` reference ([B11a](B11a-css-reference-rewriter.md)). The in-page route requests only urls that appear among `performance.getEntriesByType('resource')` (the page loaded them); if the buffer holds 250 entries or the page raised the buffer-full event, it fetches every font `url()` instead, so no used font is missed. The Chrome route's host decides its own.
+- **`embed`.** Each `url()` in an `@font-face` `src` is a `font` reference ([B11a](B11a-css-reference-rewriter.md)). In the page, `handleFor` returns `'omit'` for an address that is not among `performance.getEntriesByType('resource')` (the page never loaded it), so an unused subset costs nothing and loses nothing. If the buffer holds 250 entries or the page raised the buffer-full event, every font `url()` is requested instead, so no used font is missed. The Chrome route's host decides its own.
 - **`local`.** Remove each `url()` and its `format()`; keep `local()`. A rule with no source left is removed. Each rule changed or removed notes `font-omitted` with detail `local`.
 - **`omit`.** Remove every `@font-face` rule, noting `font-omitted` with detail `omit`. Text falls back to the families that the page named next.
-- **Hoist.** For a record whose scope is a shadow root, the serializer lifts each top-level `@font-face` block out of its text. It appends the blocks to the first document-scope sheet of the same frame, or to a new `style` at the start of `head` when there is none. A clash (one family and descriptors, different `src`) keeps both in document order, so the first declared wins, and the loss detail says `font-face hoisted: family clash`.
+- **Hoist.** For a record whose scope is a shadow root, the serializer lifts each top-level `@font-face` block out of its text. It appends the blocks to the first document-scope sheet of the same frame, or to a new `style` at the start of `head` when there is none. A clash (one family and descriptors, different `src`) keeps both in document order, so the first declared wins. No loss is noted, because nothing is lost; it is a risk below.
 - **Informational.** `font-omitted` follows the option, so the file stays `complete` (D27). A font the page used but the route could not fetch is `resource-unreadable` (content).
 
 ## Steps
 
-- [ ] Add the signatures, types and tests (a font labelled `application/octet-stream` embeds; an HTML file labelled `font/woff2` is refused).
+- [ ] Test what [B12a](B12a-media-type-and-hash-in-packer.md) gives: a font labelled `application/octet-stream` embeds; an HTML file labelled `font/woff2` is refused.
+- [ ] Research first, small: does Resource Timing list fonts that CSS loaded, across origins, in Chrome, Firefox and WebKit? Record the answer in the PR. If it is not reliable, embed every font `url()` and let the packer discard the unused ones (D26).
 - [ ] Add the loss code, its row in `LOSS_DROPS_CONTENT` and the typecheck follows.
 - [ ] Write the hoist on tokens (not text search), with `@media` and `@supports` wrappers handled (an `@font-face` inside `@media` is hoisted with its wrapper).
 - [ ] Add `fonts` handling to the walker's sheet step and the used-font filter.
@@ -75,7 +78,7 @@ Make the `fonts` option real and keep text in its web font offline. With `fonts:
 | A font the page used that fails to fetch | `resource-unreadable`; `partial` |
 | TTF labelled `text/html` | Embedded by its bytes |
 | `@font-face` inside `@media` inside a shadow root | Hoisted with its wrapper |
-| Two shadow roots declaring one family differently | Both hoisted; `font-omitted` detail names the clash |
+| Two shadow roots declaring one family differently | Both hoisted in order; no loss; the first wins |
 | `new FontFace(...)` made by script | Not captured; the page's text uses a fallback; recorded as a limit (no code) |
 
 ## Acceptance criteria
@@ -99,10 +102,10 @@ Plan sections 5.3 and 5.7 and 9.2; `docs/agents/layout.md`; the CLI text of plan
 
 ## Risks and open questions
 
-- **Used-font filter** relies on the Resource Timing buffer; unverified in a late-injected capture. Research is small; record the result in the PR.
+- **Used-font filter** relies on the Resource Timing buffer; the first step finds out whether it holds.
 - **Which code for `local` and `omit`.** One new code covers both. The owner may want two.
 - **Licensing:** D12 allows fonts in personal copies. Hosted copies and a public directory are deferred (D7).
-- **Hoist name clashes** across roots can restyle other roots; rare, unmeasured.
+- **Hoist clashes** across roots can restyle other roots; rare, unmeasured.
 
 ## Definition of done
 

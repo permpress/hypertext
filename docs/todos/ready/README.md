@@ -23,7 +23,8 @@ Todos that can be claimed once everything in their `Depends on` is in `done/`. C
 | [B13](B13-shadow-trees.md) | Open and closed shadow roots |
 | [B14](B14-frames.md) | Readable frames and the `captureFrame` hook |
 | [B15a](B15a-secret-fields-in-markup.md) | Remove secrets from form markup |
-| [B15b](B15b-form-state.md) | Form and dialog state; `state-dropped` back to informational |
-| [B16](B16-canvas-to-image.md) | Canvas as a background image |
+| [B15b](B15b-write-form-state.md) | Serializer writes form and dialog state |
+| [B15c](B15c-walk-form-state.md) | Walker reads form and dialog state |
+| [B16](B16-canvas-to-image.md) | Canvas as a background image; `state-dropped` back to informational |
 | [B17](B17-source-address-cleaning.md) | Remove credentials and token parameters from addresses |
 | [B18](B18-svg-and-mathml.md) | On hold: SVG and MathML, needs an owner decision |

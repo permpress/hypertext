@@ -5,7 +5,7 @@
 | ID | `B11b` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.2, 5.7 and 9.2 (row 11 onward, the styles todo); decisions D24, D27 and D28 |
-| Depends on | B11a, B11c, B9e, B9g |
+| Depends on | B11a, B11c, B12a, B9e, B9g |
 | ADRs | None |
 | Branch | `feat/b11b-serializer-writes-stylesheets` |
 | PR title | `feat(core): write stylesheet records as style elements and stop dropping them` |
@@ -35,6 +35,7 @@ Replace the drop of D24 for `style` elements and stylesheet records. `serializeF
 | File | Change |
 |---|---|
 | `packages/core/src/serialize.ts`, `source.ts` | write a `style` element per record; stop counting stylesheet records as ignored |
+| `packages/harness/src/scan.ts` | only if the offline scan rejects a file with a neutralized reference or a `style` element; the todo says which rule changed |
 | `packages/core/src/rules.ts` | `CSS_RESOURCE_SLOTS` (context to allowed media types: images, and fonts `font/woff2`, `font/woff`, `font/ttf`, `font/otf`) |
 | `packages/core/src/losses.ts` | document which cases still note `style-dropped` |
 | `packages/core/src/repair.ts` | the repair loop sees `style` elements as ordinary elements; add the loss detail named below |
@@ -45,19 +46,19 @@ Replace the drop of D24 for `style` elements and stylesheet records. `serializeF
 
 ## What it does (proposals)
 
-- **Where a sheet goes.** A record whose `owner` is a written `style` element is written at that element's position, with the record's text instead of the page's children. A record with no written owner is written as the first child of `head` for scope 0, or as the first children of the shadow template for a shadow scope. Such a record comes from a `link` the policy drops, or from an adopted sheet. Records of one scope keep their stream order, which is the cascade order.
-- **Text.** Each string segment passes `rewriteCss` with no `baseUrl` (so a route's leftovers are neutralized), and each resource segment becomes `url("data:<type>;base64,<token>")` through `claimResourceAddress`, with the allowed types from `CSS_RESOURCE_SLOTS` for its context. The context travels with the handle: B11a widened `CssSegment` to carry `context: 'image' | 'font'`, and the serializer reads it.
+- **Where a sheet goes.** A record whose `owner` is a `style` element is written at that element's position, with the record's text instead of the page's children. A record whose `owner` is a `link` the policy drops is written at the link's position, so the cascade order holds. A record with no owner (an adopted sheet) is written after the scope's other sheets: at the end of `head` for scope 0, or at the end of the leading sheets of a shadow template. Records of one scope keep their stream order, which is the cascade order.
+- **Text.** Adjacent string segments are joined first (E2: join all text before rewriting), then the text passes `rewriteCss` with no `baseUrl`, so a route's leftovers are neutralized and the neutral value is left alone, and each resource segment becomes `url("data:<type>;base64,<token>")` through `claimResourceAddress`, with the allowed types from `CSS_RESOURCE_SLOTS` for its context. The context travels with the handle: B11a widened `CssSegment` to carry `context: 'image' | 'font'`, and the serializer reads it.
 - **Media.** `media` is kept only if it is a plain media query list of letters, digits, spaces, commas, parentheses, colons, dots and hyphens; else the record is written without it and `style-dropped` names it.
-- **What still notes `style-dropped`:** a `style` element or sheet in a foreign namespace; a `media` that fails the rule; a sheet whose text is empty after rewriting is written as nothing without a loss; an `@import` or `@charset` removed by the rewriter. A neutralized `url()` adds `reference-dropped` (content; the file is `partial`).
+- **What still notes `style-dropped`:** a `style` element or sheet in a foreign namespace; a `media` that fails the rule; `NeutralizedPart` entries of kind `import` or `removed` (an `@import`, `@namespace`, `@charset`, a legacy loader). A sheet whose text is empty after rewriting is written as nothing without a loss. A `reference` entry (a neutralized `url()`) adds `reference-dropped` (content; the file is `partial`).
 - **Repair (D21).** When `nesting-repaired` retags or splits an element and the frame has a stylesheet, the loss detail adds "style rules may no longer match". No new code; the field is text. B9g's rule that a repair keeps all text stays as is.
 - **Counting.** Written sheets count against the node budget and the 1 MiB text limit as text nodes do; the output ceiling counts them.
 
 ## Steps
 
-- [ ] Write `CSS_RESOURCE_SLOTS` and the font types, and tests that each context takes only its types (E8: a `video/webm` label was accepted on a poster).
+- [ ] Write `CSS_RESOURCE_SLOTS` (the font signatures and types come from [B12a](B12a-media-type-and-hash-in-packer.md)) and a test that every type it allows is on B11c's list, and tests that each context takes only its types (E8: a `video/webm` label was accepted on a poster).
 - [ ] Teach `source.ts` to attach stylesheet records to their scope and owner; teach `serialize.ts` to write them; remove them from `ignored`.
 - [ ] Change B9e's style rows to the new expectation, each naming the layer that stops it (rewriter, anchor, verifier scan).
-- [ ] Write the unit tests, then `style-browser.test.ts`.
+- [ ] Write the unit tests, then `style-browser.test.ts`; confirm the offline check passes a file that holds a neutralized reference.
 - [ ] Update docs.
 
 ## Edge cases (must be covered)

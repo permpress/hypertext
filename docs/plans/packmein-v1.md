@@ -318,7 +318,7 @@ Until legal advice exists, real-page runs load public pages live, keep only addr
 |---|---|---|---|---|
 | Experiments | Section 9, E1 to E4 | Approval to write throwaway code | Each has a recorded result or its fallback | 4 |
 | Harness | Stack setup, fixtures, offline checks | E1 (done) | Section 7.1 holds | 9 |
-| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 |
+| In-page core | Walker, packer, verifier | Harness, E2, E4 | Fixtures meet their expectations in Chromium; Firefox and WebKit results recorded | 8 to 12 planned; about 30 with the todos of row 11 onward |
 | Chrome and command line | Driver for Node and Bun | In-page core, E3 | Fixtures on Node 24, 26 and Bun with nested cross-origin frames; egress tests; stated page sizes verified in Chrome; 60% of real pages pass | 6 to 9 |
 | Workers | Browser Run | Chrome step; E5 and E6 results as recorded | Fixtures pass, including cross-origin frames; stated page sizes fit memory; remaining egress cases tested; cost per capture measured | 3 to 5 |
 | Without a browser | Static and supplied HTML | In-page core; E7; Chrome step for comparison | Safety and private-network tests; losses against browser capture reported | 4 to 6 |
@@ -401,7 +401,7 @@ Rows 1 to 10, E7 and the rows 11 onward for the in-page core have todo files, wr
 | 11 onward, styles | [B11a](../todos/ready/B11a-css-reference-rewriter.md) rewriter, [B11c](../todos/ready/B11c-verifier-checks-css.md) verifier check, [B11b](../todos/ready/B11b-serializer-writes-stylesheets.md) `style` elements, [B11e](../todos/ready/B11e-inline-style-attributes.md) `style` attributes, [B11d](../todos/ready/B11d-walker-reads-stylesheets.md) walker | `stylesheet` fixture scores 1 |
 | 11 onward, resources | [B12a](../todos/ready/B12a-media-type-and-hash-in-packer.md) type and hash in the packer, [B12b](../todos/ready/B12b-page-fetch-and-images.md) fetch and images, [B12c](../todos/ready/B12c-srcset-and-picture.md) `srcset`, [B12d](../todos/ready/B12d-fonts.md) fonts, [B12e](../todos/ready/B12e-media-option.md) media | `image`, `srcset`, `font` and `media` fixtures |
 | 11 onward, shadow trees and frames | [B13](../todos/ready/B13-shadow-trees.md), [B14](../todos/ready/B14-frames.md) | `shadow-plain`, `frames-same-origin` |
-| 11 onward, forms and canvas | [B15a](../todos/ready/B15a-secret-fields-in-markup.md) secrets in markup, [B15b](../todos/ready/B15b-form-state.md) form state, [B16](../todos/ready/B16-canvas-to-image.md) canvas | `forms` and `state` fixtures; planted secrets absent |
+| 11 onward, forms and canvas | [B15a](../todos/ready/B15a-secret-fields-in-markup.md) secrets in markup, [B15b](../todos/ready/B15b-write-form-state.md) writes form state, [B15c](../todos/ready/B15c-walk-form-state.md) reads it, [B16](../todos/ready/B16-canvas-to-image.md) canvas | `forms` and `state` fixtures; planted secrets absent |
 | 11 onward, addresses | [B17](../todos/ready/B17-source-address-cleaning.md): credentials and token parameters | Planted tokens absent |
 | 11 onward, on hold | [B18](../todos/ready/B18-svg-and-mathml.md): SVG and MathML, needs an owner decision | None yet |
 
@@ -411,7 +411,7 @@ The owner settled the two choices that row 9 waited on. D20: the packer verifies
 
 The owner settled four more choices on 2026-12-05. D22: B10 builds the early hook, the frozen object and the isolated-world walk, and adds the `getters` report field, the `frame-unavailable` flag and the loss `getters-replaced`. D23: B8's types get no changeset until B9 onward gives them a use. D24: B9 to B10 drop all CSS and report `style-dropped`. D25: one set of limits applies on every route for now, with frame depth 8.
 
-The styles todos of row 11 onward, B11a to B11e, replace the drop of D24, turns the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisits retagging in [B9g](../todos/done/B9g-nesting-repair.md).
+The styles todos of row 11 onward, B11a to B11e, replace the drop of D24, turn the `style` rows of [B9e](../todos/done/B9e-hostile-cases.md) from "absent" into "neutralized", and revisit retagging in [B9g](../todos/done/B9g-nesting-repair.md).
 
 Two harness todos for real pages are on hold until the Chrome and command line step has todos and a route that captures a real page: [H1](../todos/ready/H1-real-page-runner.md), the live runner of section 7.3, and [H2](../todos/ready/H2-scheduled-real-page-runs.md), the nightly and weekly runs of section 8. They are not rows above, because they depend on a route that does not exist.
 

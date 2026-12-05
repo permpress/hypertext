@@ -7,7 +7,7 @@
 | ID | `B16` |
 | Status | `ready` |
 | Plan | [packmein v1](../../plans/packmein-v1.md), sections 5.1, 7.2 and 9.2 (row 11 onward, canvas); decision D27 |
-| Depends on | B15b, B11e, B12b, B13, E12 |
+| Depends on | B15c, B11e, B12b, B13, E12 |
 | ADRs | None |
 | Branch | `feat/b16-canvas-to-image` |
 | PR title | `feat(browser): keep a canvas's drawn image as a background of the canvas element` |
@@ -22,10 +22,10 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 
 - Plan section 5.1: the host supplies a hook that turns an element into an image; "images taken after [the copy] are flagged and checked for change". [B10](B10-page-walker-and-bundle.md) types `ElementToImage` (async).
 - [B7](../done/B7-state-and-cost-measures.md): the state measure hashes the pixels in a canvas's box; "a saver that replaces a canvas with an `img` of the same pixels loses the line". The `state` fixture's hand-written file keeps the `canvas` and draws its content as a background of data.
-- [B8](../done/B8-record-and-report-types.md): `ElementState` `{ type: 'canvas'; image: ResourceHandle }`. [B9a](../done/B9a-serializer-documents.md): state records are not written, and the flag in [B15b](B15b-form-state.md) keeps `state-dropped` for a canvas record until this todo.
+- [B8](../done/B8-record-and-report-types.md): `ElementState` `{ type: 'canvas'; image: ResourceHandle }`. [B9a](../done/B9a-serializer-documents.md): state records are not written, and the flag in [B15c](B15c-walk-form-state.md) keeps `state-dropped` for a canvas record until this todo.
 - [B11e](B11e-inline-style-attributes.md): the `{ css }` attribute form this todo uses for a generated style. [B12b](B12b-page-fetch-and-images.md): resources and the packer's type and hash ([B12a](B12a-media-type-and-hash-in-packer.md)).
 - [E12](E12-canvas-and-video-frames-in-a-page.md): what a page can read.
-- `fixtures/state`: a 2D canvas drawn by script, a shadow checkbox ([B13](B13-shadow-trees.md)), forms ([B15b](B15b-form-state.md)).
+- `fixtures/state`: a 2D canvas drawn by script, a shadow checkbox ([B13](B13-shadow-trees.md)), forms ([B15c](B15c-walk-form-state.md)).
 
 ## Scope
 
@@ -43,6 +43,8 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 | `packages/core/src/serialize.ts` | write a `canvas` state record as `{ css }` background longhands on the element, merged after any existing `style` |
 | `packages/harness/fixtures/canvas-kinds/` | (new) 2D, tainted, WebGL (both buffer settings), zero size |
 | `packages/harness/test/snapshot-canvas.test.ts` | (new) |
+| `packages/core/src/losses.ts` | `state-dropped` back to `false`, with its comment |
+| `packages/harness/fixtures/state/fixture.json` | expected policy loss on the `page` route |
 | `docs/agents/layout.md`, `packages/browser/README.md` | document |
 
 ## What it does (proposals)
@@ -60,7 +62,7 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 - [ ] Write `walk-canvas.ts` and the `images` path through `snapshot`.
 - [ ] Write the serializer rule; test the merge with an existing `style`.
 - [ ] Build `canvas-kinds`; run the `state` fixture end to end.
-- [ ] Remove the last `state-dropped` for canvas records.
+- [ ] Stop noting `state-dropped` for canvas records, and set `LOSS_DROPS_CONTENT['state-dropped']` to `false` in `losses.ts`. This is the flip the owner asked for (2026-12-05): state is now written, so the code names only state withheld on purpose (secrets, `formText` false, modal dialogs). Update the comment on the table entry and the D27 notes in the plan. If the in-flight change has not set the entry to `true` yet, set `false` here and say so.
 
 ## Edge cases (must be covered)
 
@@ -72,7 +74,7 @@ Make the whole `state` fixture pass through the bundle. The walker turns each ca
 | Canvas 0 by 0 | No record; no loss |
 | Canvas with its own `style="background:red"` | Both declarations written; ours last; the red shows under transparent pixels |
 | Canvas at 4096 by 4096 over the limit | `oversized`; `resource-unreadable` |
-| Canvas inside a shadow root or a frame | Read the same way |
+| Canvas inside a shadow root | Read the same way (a canvas in a frame is not scored: the state reader reads canvases of the main document only) |
 | `toDataURL` replaced by the page | The saved one is used (E10) |
 | The same canvas drawn on twice by an animation loop | The record holds one instant (the copy) |
 | Two canvases with identical pixels | Two resources with one hash; one stored by an app |
@@ -83,7 +85,7 @@ The `state` fixture passes the state measure, pixels and boxes through the bundl
 
 ## Tests
 
-End-to-end tests above, plus unit tests for the serializer merge and the walker (at least 15 cases). Measures: state (canvas line by pixel hash), pixels, boxes, resources (the image hash), size. Planted fault: write the background without the `canvas` element's size and show the state hash fail; blank the image and show the same.
+End-to-end tests above, plus unit tests for the serializer merge and the walker (at least 15 cases). Measures: state (canvas line by pixel hash), pixels, boxes, resources (the image hash), size. Planted fault: blank the image and show the state hash and the pixels score fail.
 
 ## Verification
 
@@ -94,10 +96,11 @@ make ci
 
 ## Docs to update
 
-Plan sections 5.1 and 9.2; `docs/agents/layout.md`; B15b's note that a canvas record keeps `state-dropped`.
+Plan sections 5.1 and 9.2 and the D27 notes on `state-dropped`; `docs/agents/layout.md`.
 
 ## Risks and open questions
 
+- **Policy losses in `state/fixture.json`.** The fixture holds a `script`; its `page` route lists the policy loss from the in-flight core change. Check its code names before claiming.
 - **Scaling.** The browser scales the canvas bitmap and a background through different paths; pixel equality needs a fixture check in each engine. Not known.
 - **Memory.** A large canvas makes a base64 string in the page, then bytes; E12 records the cost.
 - **Owner:** whether a canvas that may be blank (WebGL) should make the file `partial`. Not decided; E12 may show that it cannot be known.

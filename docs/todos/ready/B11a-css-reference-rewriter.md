@@ -37,7 +37,7 @@ Add one pure function to `@packmein/core`. It reads CSS text with the `css-tree`
 | `packages/core/package.json`, `pnpm-lock.yaml` | `css-tree` at an exact version at least seven days old |
 | `packages/core/src/css.ts` | (new) `rewriteCss`, `CssReference`, `CssRewrite` |
 | `packages/core/src/records.ts`, `items.ts`, `limits.ts` | `CssSegment` object form gains `context`; the item copy and the bounds check read it |
-| `packages/core/src/index.ts` | export the three names (knip flags an export no test or file reads) |
+| `packages/core/src/index.ts` | export `rewriteCss` and its four types; every new export is read by a test |
 | `packages/core/test/css.test.ts`, `css-random.test.ts` | (new) edge-case rows; seeded random sheets |
 | `docs/agents/layout.md`, `packages/core/README.md` | name the module and the dependency |
 | `scripts/check-licenses.mjs` allow-list, if it needs a line | `css-tree` (MIT), `mdn-data` (CC0-1.0), `source-map-js` (BSD-3-Clause) |
@@ -47,29 +47,32 @@ Add one pure function to `@packmein/core`. It reads CSS text with the `css-tree`
 Shapes are proposals.
 
 ```ts
-export type CssReferenceContext = 'image' | 'font' | 'other'
+export type CssReferenceContext = 'image' | 'font'
 export interface CssReference { address: string; context: CssReferenceContext }
-export interface CssRewrite { segments: CssSegment[]; neutralized: string[] }
+export interface NeutralizedPart { what: 'reference' | 'import' | 'removed'; name: string }
+export interface CssRewrite { segments: CssSegment[]; neutralized: NeutralizedPart[] }
 /**
  * `baseUrl` resolves a reference; `handleFor` decides whether the route can supply its bytes.
- * Without `baseUrl`, or when `handleFor` returns undefined, the reference is neutralized.
+ * Without `baseUrl`, or when `handleFor` returns undefined, the reference is neutralized. `'omit'` removes
+ * a font `src` entry silently (a font the page never used); `what` tells the serializer which loss to note.
+ * The output is stable: rewriting it again changes nothing.
  */
 export function rewriteCss(
   css: string,
-  options: { baseUrl?: string; handleFor?: (reference: CssReference) => ResourceHandle | undefined },
+  options: { baseUrl?: string; handleFor?: (reference: CssReference) => ResourceHandle | 'omit' | undefined },
 ): CssRewrite
 ```
 
 ## Rules (proposals unless a source is named)
 
-- A `url()` token or a string inside `image-set()`, `-webkit-image-set()`, `src()` and `cross-fade()` is a reference. Its context is `font` inside an `@font-face` `src` descriptor, `image` elsewhere, and `other` for `@namespace`. A resolved handle is written as the segment `{ resource, context }` (this todo widens `CssSegment` so that the object form carries `context: 'image' | 'font'`); the serializer writes the text around it (B11b). Quotes and spaces of the original are dropped.
-- A neutralized reference becomes `url("data:,")`, an empty data address that loads nothing and keeps the declaration valid, so the cascade is unchanged. In `@font-face` it fails to load and the next `src` entry applies. Proposal; the alternative, removing the declaration, can change which rule wins.
-- `@import` is removed whole. A route that wants an imported sheet inlines it before calling (B11d). `@charset` is removed.
-- `var()`, `attr()` and `if()` inside an image function: neutralized (E2). Custom property values that hold `url()` tokens are rewritten like any other, since the tokens are the same.
+- A plain `url()` token is a reference. Its context is `font` inside an `@font-face` `src` descriptor and `image` elsewhere. `image-set()`, `-webkit-image-set()`, `src()` and `cross-fade()` are neutralized whole: their strings are addresses that a handle cannot replace, and the verifier check ([B11c](B11c-verifier-checks-css.md)) bans them. A resolved handle is written as the segment `{ resource, context }` (this todo widens `CssSegment` so that the object form carries `context: 'image' | 'font'`); the serializer writes the text around it (B11b). Quotes and spaces of the original are dropped.
+- A neutralized reference becomes `url("data:image/png;base64,")`, an empty image address that loads nothing and keeps the declaration valid, so the cascade is unchanged. The harness's offline scan accepts only `data:` addresses that have an allowed type, which is why the neutral value names one (`data:,` fails it). Confirm in a test that both the scan and the verifier accept it. In `@font-face` it fails to load and the next `src` entry applies. Proposal; the alternative, removing the declaration, can change which rule wins.
+- `@import`, `@namespace` and `@charset` are removed whole. A route that wants an imported sheet supplies it as its own record (B11d). Removing `@namespace` only widens selectors in an HTML document.
+- `var()`, `attr()` and `if()` inside `url()` or an image function: neutralized (E2). Elsewhere (`content: attr(href)`) they stay. Custom property values that hold `url()` tokens are rewritten like any other, since the tokens are the same.
 - Legacy loaders (`expression()`, `behavior`, `-moz-binding`) are removed with their declaration.
 - Every `<` becomes `\3c ` and every `-->` and `<!--` is covered by it, so style text cannot open markup (E2). Comments are kept as inert text only if they hold no `<`.
 - Escapes are decoded before a name is compared, so `u\72l(` and `\75rl(` are `url(`.
-- A string segment never passes `RECORD_LIMITS.textLength`; the function splits at a token boundary.
+- The joined string text of one sheet must stay within `RECORD_LIMITS.textLength` (1 MiB, D25; `items.ts` refuses more), so the function throws `INVALID_INPUT` over it. It never splits.
 - An unterminated string, comment or `url(` at the end of the text is closed, not passed on (a closed `url(` is neutralized).
 
 ## Steps
@@ -84,17 +87,21 @@ export function rewriteCss(
 | Input | Expected |
 |---|---|
 | `a{background:url(x.png)}` with a resolver that returns `h1` | `a{background:`, `{resource:'h1'}`, `}` as three segments; address resolved against `baseUrl` |
-| The same with no `baseUrl` | `url("data:,")`; `neutralized` lists the address |
+| The same with no `baseUrl` | `url("data:image/png;base64,")`; `neutralized` lists the address as `reference` |
 | `u\72l(//evil.test/x)`, `URL( "x" )`, `url(x y)` (a bad-url token) | Neutralized in each case |
 | `image-set("a.png" 1x, url(b.png) 2x)` | Both strings and the url are references |
-| `@import url(x.css); @import "y.css" layer(z);` | Both removed |
+| `@import url(x.css); @import "y.css" layer(z);` | Both removed, `import` each |
 | `@font-face{src:local(Foo),url(f.woff2) format("woff2")}` | `local()` kept; the url is a `font` reference |
 | `background:image-set(var(--a) 1x)` and `url(attr(x))` | Neutralized |
 | `content:"url(not-a-reference)"` and `/* url(x) */` | Left as written, not references |
 | `</style><script>` and `<!--` in a string or comment | `<` written as `\3c `; no `<` in any output segment |
-| A 2.5 MiB sheet of plain rules | Several string segments, none over the limit, joined text equal to the input |
+| A sheet over 1 MiB | `INVALID_INPUT` naming the limit |
+| `handleFor` returns `'omit'` for one `src` entry | That entry is removed with its `format()`; the others stay; no `neutralized` entry |
+| Output run through `rewriteCss` again | Identical segments (`url("data:image/png;base64,")` is left alone) |
+| `@namespace url(x);` | Removed |
+| `content: attr(href)` | Left as written |
 | `\0`, a lone surrogate, a text ending inside a string | No throw; closed output |
-| 2,000 seeded random sheets | No output string contains `@import`, a `url(` that is not `url("data:,")`, an unresolved reference or `<`; joined segments re-tokenize to the same token count outside references |
+| 2,000 seeded random sheets | No output string contains `@import`, a `url(` that is not the neutral value, an unresolved reference or `<`; joined segments re-tokenize to the same token count outside references |
 
 ## Acceptance criteria
 
@@ -117,8 +124,8 @@ make ci
 
 ## Risks and open questions
 
-- **Bundle size.** The page bundle carries core. If `css-tree`'s tokenizer pulls in the syntax data, the injected script grows; measure it and say so in the PR. Alternative: a hand-written tokenizer, which the plan did not choose. The owner decides if the cost is high.
-- **Neutral value.** `url("data:,")` is our proposal. A Chrome check in B11b must confirm that it makes no request in each engine.
+- **Bundle size.** The page bundle carries core. Measure what importing the `css-tree` tokenizer adds with the bundler once B10 has one (until then, with esbuild by hand) and say so in the PR. This todo does not depend on B10. Alternative: a hand-written tokenizer, which the plan did not choose. The owner decides if the cost is high.
+- **Neutral value.** `url("data:image/png;base64,")` is our proposal. A Chrome check in B11b must confirm that it makes no request in each engine.
 - **No `calc()` or `var()` evaluation.** A reference built at run time from custom properties is lost by design (neutralized only inside image functions; elsewhere it is left, and a page that builds a `url()` from `var()` outside one cannot load it anyway).
 - **Cascade layers and `@import` conditions** are inlined by the route, not here. See E11.
 

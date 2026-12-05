@@ -18,7 +18,7 @@ Plan section 5.7 removes every `srcset` and `imagesrcset` that is not embedded, 
 
 ## Context
 
-- [B9a](../done/B9a-serializer-documents.md): `srcset`, `imagesrcset`, `sizes` are in the dropped lists; `srcset` and `ping` are violations whatever they hold in B9d's scan (D28), so no file may carry a `srcset`. The serializer's slots are `img src`, `video poster` and the media sources.
+- [B9a](../done/B9a-serializer-documents.md): `srcset` and `imagesrcset` are in the dropped lists (`sizes` is not, and is written today); `srcset` and `ping` are violations whatever they hold in B9d's scan (D28), so no file may carry a `srcset`. The serializer's slots are `img src`, `video poster` and the media sources.
 - [E1](../../research/capture-engine/offline-output.md): remote `img srcset` and `picture source srcset` made a request in Firefox even under the file's policy, in a shadow template as well.
 - [B12b](B12b-page-fetch-and-images.md): `img src` handles and `fetchInPage`.
 - `fixtures/image` has no `srcset`; this todo adds a fixture.
@@ -40,15 +40,15 @@ Plan section 5.7 removes every `srcset` and `imagesrcset` that is not embedded, 
 
 ## Steps
 
-- [ ] Decide where the omission lives. Proposal: the walker omits the attributes (it chose the image, which is a read, not a judgment), and the serializer keeps its rule that any `srcset` is dropped with `reference-dropped` as a safety net, so a route that forgets cannot leak one.
-- [ ] Write the fixture with a `picture` (`media` and `type` sources) and an `img srcset` with `1x` and `2x` at a device pixel ratio of 1 and a viewport that picks the second source.
+- [ ] Apply the rule: the walker omits `srcset` and `sizes` (it chose the image, which is a read, not a judgment), and the serializer keeps its rule that any `srcset` is dropped with `reference-dropped` as a safety net, so a route that forgets cannot leak one. Add a serializer rule that drops `sizes` quietly when no `srcset` stands beside it.
+- [ ] Write the fixture with a `picture` (`media` and `type` sources) and an `img` with `srcset="a.png 400w, b.png 800w" sizes="800px"`, so the viewport and not the pixel ratio decides: at a ratio of 1 the browser picks `b.png`.
 - [ ] Make the walker and serializer change; end-to-end test.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
-| `img srcset="a.png 1x, b.png 2x"` with `currentSrc` b.png | `src` is b.png's handle; no `srcset`; one resource; no loss |
+| `img srcset="a.png 400w, b.png 800w" sizes="800px"` with `currentSrc` b.png | `src` is b.png's handle; no `srcset`; one resource; no loss |
 | `picture` with a `source media` that matches | The matched image is embedded; sources removed |
 | `img` with `srcset` and no `src` | Same |
 | `sizes` present | Omitted |
@@ -62,7 +62,7 @@ The `srcset` fixture passes the resources, boxes and pixels measures with the ch
 
 ## Tests
 
-End-to-end in Chrome through the bundle; unit tests of the walker rows (at least 10 cases). Measure: resources by hash (the unchosen image is not required), boxes, pixels. Planted fault: embed the 1x image while Chrome chose 2x and show the resources score fail.
+End-to-end in Chrome through the bundle; unit tests of the walker rows (at least 10 cases). Measure: resources by hash (the unchosen image is not required), boxes, pixels. Planted fault: embed `a.png` while Chrome chose `b.png` and show the resources score fail.
 
 ## Verification
 

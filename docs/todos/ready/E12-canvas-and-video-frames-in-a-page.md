@@ -73,7 +73,7 @@ make check
 
 ## Docs to update
 
-`docs/research/capture-engine/README.md` index and the plan's section 9.1 table (add E12).
+`docs/research/capture-engine/README.md` index, and the plan's section 9.1 row for E12 (record the result).
 
 ## Risks and open questions
 

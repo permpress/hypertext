@@ -49,8 +49,8 @@ Meet the one 5.6 rule that no todo owns: "credentials and known token parameters
 - **Fragment.** A fragment that reads as a parameter list holding a listed name (an OAuth implicit-flow reply, `#access_token=...`) is removed whole.
 - **Path parameters.** `;jsessionid=...` in a path segment is removed.
 - **Report.** The loss `address-cleaned` names parameter names and counts, never values: `access_token (2), userinfo (1)`.
-- **Failure.** An address that cannot be read as one is dropped from a link with `reference-dropped`, and omitted from the report field.
-- **Implementation.** String-level, since core declares no DOM or Node `URL` (as with `AbortSignal` in B8; confirm what the compiler allows before choosing).
+- **Failure.** Text that is not an address is left to the existing rules for links and omitted from the report field.
+- **Implementation.** String-level: `tsconfig.base.json` sets `lib` to `es2024` only, so core has no `URL`. The parser splits at the first `#`, then the first `?`; the authority runs from `//` to the next `/`, `?` or `#`; userinfo is everything before the last `@` in it. Brackets of an IPv6 host are not validated. A string with no `scheme:` is not an address, and `cleanAddress` returns `undefined`.
 
 ## Steps
 
@@ -73,7 +73,7 @@ Meet the one 5.6 rule that no todo owns: "credentials and known token parameters
 | `https://example.com/#section-2` | Unchanged |
 | `https://example.com/a;jsessionid=ABC?x=1` | `https://example.com/a?x=1` |
 | `mailto:a@example.com?subject=Hi` | Unchanged |
-| `https://[::1` (malformed) | Link dropped with `reference-dropped` |
+| `not an address` | `undefined`; the serializer's existing rules decide (relative links are already dropped) |
 | A link whose only query is a token | `https://example.com/a`, no trailing `?` |
 | A `Report.url` with credentials | Cleaned; `address-cleaned` in `losses`; status stays `complete` |
 | A cleaned address whose value would appear in the loss detail | Never; names only |
