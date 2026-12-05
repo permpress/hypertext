@@ -2,7 +2,7 @@
 
 Save a web page, as rendered, into a single HTML file you can read offline.
 
-**Status: early design. In the engine, only the error types exist, and nothing saves a page yet.**
+**Status: early design. In the engine, only types, limits and error codes exist, and nothing saves a page yet.**
 
 ## Goals
 
@@ -12,7 +12,7 @@ Save a web page, as rendered, into a single HTML file you can read offline.
 
 ## Install: only `@packmein/core` is published
 
-`@packmein/core` is the one packmein package on npm, and it holds only the error types. Installing it will not let you save a page.
+`@packmein/core` is the one packmein package on npm, and it holds only types, limits and error codes. Installing it will not let you save a page.
 
 ```sh
 npm install @packmein/core
@@ -22,7 +22,7 @@ bun add @packmein/core
 
 ## Runtime support: no runtime can save a page yet
 
-Web pages, Node, Bun and Cloudflare Workers are all targets. As of December 2026, the engine holds only error types, tested on Node and Bun.
+Web pages, Node, Bun and Cloudflare Workers are all targets. As of December 2026, the engine holds only types, limits and error codes, tested on Node and Bun.
 
 | Runtime | `@packmein/core` today | Main packages planned for saving pages |
 |---|---|---|
