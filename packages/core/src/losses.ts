@@ -12,10 +12,18 @@ export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
   'frame-unreadable': true,
   // A resource that failed, was blocked or was oversized is missing.
   'resource-unreadable': true,
-  // An element and what it holds are gone. Scripts and other policy drops use this code too.
+  // An element the page showed, and what it holds, is gone: an unknown name, an embedding element, an
+  // unhostable shadow host. Elements that policy requires dropped use the `-by-policy` code.
   'element-dropped': true,
-  // An attribute is gone. Event handlers and root attributes use this code too.
+  // Dropped by policy: `SCRIPTING_ELEMENTS`, `HEAD_HAZARD_ELEMENTS` and a `meta` with `http-equiv`.
+  // A reader of the page sees no difference, so the file stays complete (D32).
+  'element-dropped-by-policy': false,
+  // An attribute the page set is gone: an invalid name, a namespaced or repeated attribute, or an
+  // `iframe` attribute outside the allowed few.
   'attribute-dropped': true,
+  // Dropped by policy: `isPolicyAttribute` names, any attribute of the root or `head`, and an
+  // `iframe` permission (D32).
+  'attribute-dropped-by-policy': false,
   // An address the file does not keep, so an image or a link is gone.
   'reference-dropped': true,
   // A resource of a type its slot does not take is missing.
@@ -26,8 +34,10 @@ export const LOSS_DROPS_CONTENT: Readonly<Record<LossCode, boolean>> = {
   'invalid-nesting-dropped': true,
   // CSS is dropped by design until the styles step (D24).
   'style-dropped': false,
-  // The serializer writes no element state yet, whatever `formText` says. This also covers a canvas image.
-  'state-dropped': false,
+  // The serializer writes no element state yet, whatever `formText` says. This also covers a canvas
+  // image. It counts as content until state is written (D33). When the forms and element-state todo
+  // lands, flip this to false and report only what `formText: false` leaves out.
+  'state-dropped': true,
   // The file is written in standards mode, which the report notes.
   'quirks-mode-changed': false,
   // A repair keeps every text node in order. A retag that removes an `href` adds `reference-dropped`.

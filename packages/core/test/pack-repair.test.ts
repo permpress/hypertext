@@ -44,7 +44,7 @@ test("the repair loss comes after the losses found before packing and the serial
   )
   assert.deepEqual(
     report.losses.map(({ code }) => code),
-    ['frame-unreadable', 'element-dropped', 'nesting-repaired'],
+    ['frame-unreadable', 'element-dropped-by-policy', 'nesting-repaired'],
   )
 })
 

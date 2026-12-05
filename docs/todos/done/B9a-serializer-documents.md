@@ -99,9 +99,9 @@ The scaffold is `<!doctype html><html` then `lang` and `dir` if present and shor
 |---|---|
 | Always produce `head` and `body`, charset and policy first | Scaffold above. A frame whose root is not `html` fails with `INVALID_INPUT`. A missing `head` or `body` is written empty. Children of `html` other than `head` and `body`: whitespace-only text is dropped without a loss; any other text or element is written inside `html` after `</body>`, so the verifier rejects it (E2: stray text in `html`). |
 | Charset must be read by the browser as written | `lang` over 64 characters and `dir` over 4 are dropped, so `<meta charset>` sits in the first 1,024 bytes, where a file load looks for it. Any `meta` with `charset` in the page is dropped **without a loss**, because the scaffold replaces it; a `meta` with `http-equiv` is dropped with `element-dropped`. |
-| Drop `script`, `noscript`, `noembed`, `noframes` | Element and subtree dropped; loss `element-dropped`. |
+| Drop `script`, `noscript`, `noembed`, `noframes` | Element and subtree dropped; loss `element-dropped`. Decided: see D32, which reports it as `element-dropped-by-policy`. |
 | Turn `plaintext` and `xmp` into `pre`; no `iframe` text | Renamed; an `iframe` keeps no text children (B9b writes the element). |
-| Drop `link`, `base`, refresh `meta`, animation elements | Dropped, with `element-dropped`. Also dropped, as a proposal beyond E2: `object`, `embed`, `applet`, `param`, `template` (a page's own template), `style`. |
+| Drop `link`, `base`, refresh `meta`, animation elements | Dropped, with `element-dropped`. Decided: see D32; `link`, `base` and refresh `meta` report `element-dropped-by-policy`, and HTML-namespace animation names stay `element-dropped`. Also dropped, as a proposal beyond E2: `object`, `embed`, `applet`, `param`, `template` (a page's own template), `style`. |
 | Reject HTML-namespace `svg`, `math`, `image`, `mglyph`, `malignmark` | Element and subtree dropped (the parser would read these names as foreign content). |
 | SVG and MathML only from a list | Foreign-namespace elements are dropped with `foreign-content-dropped` in this todo. |
 | Attribute names by case | An attribute name in the HTML namespace must match `^[a-z][a-z0-9_.-]*$`; others are dropped, so every prefixed name (`xlink:href`, `xml:lang`, `zz:href`) goes. `on*` is dropped in any letter case. |
@@ -241,7 +241,8 @@ The plan, section 9.2 (row 9 links); `packages/core/README.md` (name the seriali
 
 ### Still open
 
+- Decided: see D32 (policy and content losses are separate codes) and D33 (`state-dropped` counts as content until state is written).
 - Shadow roots and frames (B9b), the packer (B9c), the verifier (B9d) and hostile cases (B9e, B9f); the nesting repair (B9g).
 - The serializer accepts any lowercase alphanumeric prefix; B9c must use `chooseTokenPrefix`.
-- A meta with `charset` drops its other attributes with no loss; `xmlns` on `html` adds an `attribute-dropped` loss.
+- A meta with `charset` drops its other attributes with no loss; `xmlns` on `html` adds a loss (`attribute-dropped-by-policy` since D32).
 - `packages/harness` does not use the serializer yet; B10 proves the output in Chrome.
