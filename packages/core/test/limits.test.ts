@@ -42,7 +42,10 @@ test('a nodes record at the batch limit passes and one operation more fails', ()
     ops: Array.from({ length: count }, () => textOp(1)),
   })
   assert.equal(boundsViolation(nodesOf(RECORD_LIMITS.opsPerBatch)), undefined)
-  assert.match(boundsViolation(nodesOf(RECORD_LIMITS.opsPerBatch + 1)) ?? '', /1001 operations/)
+  assert.match(
+    boundsViolation(nodesOf(RECORD_LIMITS.opsPerBatch + 1)) ?? '',
+    new RegExp(`${RECORD_LIMITS.opsPerBatch + 1} operations`),
+  )
 })
 
 test('a text operation at the text limit passes and one unit more fails', () => {
@@ -63,7 +66,7 @@ test('an attribute value over the limit fails and a resource value never does', 
   assert.equal(boundsViolation(nodesWith(elementWith(longHandle))), undefined)
 })
 
-test('a stylesheet segment over the text limit fails and many small segments pass', () => {
+test('the text limit applies to each stylesheet segment, not to the sum over a stylesheet', () => {
   const stylesheetOf = (segments: string[]): CaptureItem => ({
     kind: 'stylesheet',
     frame: 0,

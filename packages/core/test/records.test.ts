@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CaptureItem, CaptureRecord } from '../src/index.ts'
 
-// Each record is built with its optional fields left out; the next test adds them.
+// Each record is built with its optional fields left out; `fullRecords` sets them.
 const minimalRecords: CaptureRecord[] = [
   { kind: 'frame', frame: 0, url: 'https://example.test/', compatMode: 'standards' },
   {
@@ -64,7 +64,7 @@ test('every record kind survives a JSON round trip unchanged', () => {
   }
 })
 
-test('a stream in the documented order', () => {
+test('a stream in the documented order has the frame first, the resource before its chunks', () => {
   const stream: CaptureItem[] = [
     { kind: 'frame', frame: 0, url: 'https://example.test/', compatMode: 'standards' },
     {

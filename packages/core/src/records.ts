@@ -88,8 +88,11 @@ export interface ResourceRecord {
   url: string
   status: 'loaded' | 'failed' | 'blocked' | 'oversized'
   mediaType?: string
+  /** Size of the raw resource. */
   bytes?: number
+  /** Hex SHA-256 digest of the raw resource. */
   sha256?: string
+  /** The route or hook that fetched the bytes. */
   via?: string
 }
 

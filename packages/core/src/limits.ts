@@ -1,4 +1,12 @@
-import type { Attribute, CaptureItem, NodeOp } from './records.ts'
+import type {
+  Attribute,
+  CaptureItem,
+  CssSegment,
+  NodeOp,
+  NodesRecord,
+  ResourceChunk,
+  StylesheetRecord,
+} from './records.ts'
 
 /**
  * The numbers come from the table of provisional limits in experiment E4 (large-page memory).
@@ -17,25 +25,13 @@ export const RECORD_LIMITS = {
   nodes: 100_000,
 } as const
 
-function attributeViolation(attribute: Attribute): string | undefined {
-  const { value } = attribute
-  if (typeof value === 'string' && value.length > RECORD_LIMITS.attributeLength) {
-    return `attribute "${attribute.name}" holds ${value.length} code units, over ${RECORD_LIMITS.attributeLength}`
-  }
-  return undefined
-}
-
-function nodeOpViolation(op: NodeOp): string | undefined {
-  if (op.op === 'text' && op.text.length > RECORD_LIMITS.textLength) {
-    return `text node ${op.id} holds ${op.text.length} code units, over ${RECORD_LIMITS.textLength}`
-  }
-  if (op.op === 'element') {
-    for (const attribute of op.attributes) {
-      const violation = attributeViolation(attribute)
-      if (violation) return violation
-    }
-  }
-  return undefined
+function overLimit(
+  subject: string,
+  length: number,
+  limit: number,
+  unit: string,
+): string | undefined {
+  return length > limit ? `${subject} holds ${length} ${unit}, over ${limit}` : undefined
 }
 
 function firstViolation<T>(
@@ -49,39 +45,76 @@ function firstViolation<T>(
   return undefined
 }
 
+function attributeViolation(attribute: Attribute): string | undefined {
+  if (typeof attribute.value !== 'string') return undefined
+  return overLimit(
+    `attribute "${attribute.name}"`,
+    attribute.value.length,
+    RECORD_LIMITS.attributeLength,
+    'code units',
+  )
+}
+
+function nodeOpViolation(op: NodeOp): string | undefined {
+  switch (op.op) {
+    case 'text':
+      return overLimit(`text node ${op.id}`, op.text.length, RECORD_LIMITS.textLength, 'code units')
+    case 'element':
+      return firstViolation(op.attributes, attributeViolation)
+    case 'shadow':
+      return undefined
+  }
+}
+
 function urlViolation(url: string): string | undefined {
-  return url.length > RECORD_LIMITS.attributeLength
-    ? `url holds ${url.length} code units, over ${RECORD_LIMITS.attributeLength}`
-    : undefined
+  return overLimit('url', url.length, RECORD_LIMITS.attributeLength, 'code units')
+}
+
+function chunkViolation(chunk: ResourceChunk): string | undefined {
+  return overLimit(
+    `chunk ${chunk.index} of resource "${chunk.handle}"`,
+    chunk.data.length,
+    RECORD_LIMITS.chunkBytes,
+    'bytes',
+  )
+}
+
+function nodesViolation(record: NodesRecord): string | undefined {
+  return (
+    overLimit(
+      `nodes record of frame ${record.frame}`,
+      record.ops.length,
+      RECORD_LIMITS.opsPerBatch,
+      'operations',
+    ) ?? firstViolation(record.ops, nodeOpViolation)
+  )
+}
+
+function segmentViolation(segment: CssSegment): string | undefined {
+  if (typeof segment !== 'string') return undefined
+  return overLimit('stylesheet segment', segment.length, RECORD_LIMITS.textLength, 'code units')
+}
+
+function stylesheetViolation(sheet: StylesheetRecord): string | undefined {
+  const segment = firstViolation(sheet.segments, segmentViolation)
+  if (segment) return segment
+  if (sheet.media === undefined) return undefined
+  return overLimit('media', sheet.media.length, RECORD_LIMITS.attributeLength, 'code units')
 }
 
 /**
- * Says why an item breaks `RECORD_LIMITS`, or returns `undefined` when it is within them. A
- * stylesheet split into many segments passes: a packer also sums the text of each stylesheet.
+ * Says why an item breaks `RECORD_LIMITS`, or returns `undefined` when it is within them. It
+ * judges one item: `nodes` limits a whole capture, which the packer checks, and a stylesheet split
+ * into many segments passes here because the packer also sums the text of each stylesheet.
  */
 export function boundsViolation(item: CaptureItem): string | undefined {
   switch (item.kind) {
     case 'chunk':
-      return item.data.length > RECORD_LIMITS.chunkBytes
-        ? `chunk ${item.index} of resource "${item.handle}" holds ${item.data.length} bytes, over ${RECORD_LIMITS.chunkBytes}`
-        : undefined
+      return chunkViolation(item)
     case 'nodes':
-      return item.ops.length > RECORD_LIMITS.opsPerBatch
-        ? `nodes record of frame ${item.frame} holds ${item.ops.length} operations, over ${RECORD_LIMITS.opsPerBatch}`
-        : firstViolation(item.ops, nodeOpViolation)
-    case 'stylesheet': {
-      const segmentViolation = firstViolation(item.segments, (segment) =>
-        typeof segment === 'string' && segment.length > RECORD_LIMITS.textLength
-          ? `stylesheet segment holds ${segment.length} code units, over ${RECORD_LIMITS.textLength}`
-          : undefined,
-      )
-      return (
-        segmentViolation ??
-        (item.media !== undefined && item.media.length > RECORD_LIMITS.attributeLength
-          ? `media holds ${item.media.length} code units, over ${RECORD_LIMITS.attributeLength}`
-          : undefined)
-      )
-    }
+      return nodesViolation(item)
+    case 'stylesheet':
+      return stylesheetViolation(item)
     case 'frame':
     case 'resource':
       return urlViolation(item.url)

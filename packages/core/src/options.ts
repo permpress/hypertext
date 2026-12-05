@@ -8,17 +8,22 @@ export interface AbortSignalLike {
 
 /** A route raises `UNSUPPORTED_OPTION` rather than ignoring an option it cannot honour. */
 export interface CaptureOptions {
-  /** true: run page scripts while capturing. */
+  /** true: run page scripts while capturing; saved files never contain scripts. */
   javascript?: boolean
+  /** `file` reads a cookie file; `profile` uses a dedicated browser profile (Node and Bun only). */
   cookies?: 'isolated' | 'off' | { file: string } | { profile: string }
   viewport?: { width: number; height: number; scale?: number }
-  /** true when driving Chrome, false in a page. */
+  /** true: scroll the page before the copy, to load lazy content. The default is true when driving Chrome and false in a page. */
   scroll?: boolean
   timeouts?: { totalMs?: number; loadMs?: number; settleMs?: number; scrollMs?: number }
+  /** true: keep text typed into form fields. */
   formText?: boolean
+  /** `poster` saves a media element's poster image; `embed` saves its media file. */
   media?: 'poster' | 'embed'
+  /** `embed` saves font files; `local` relies on fonts installed on the reader's device; `omit` saves none. */
   fonts?: 'embed' | 'local' | 'omit'
   limits?: { resourceBytes?: number; totalBytes?: number; nodes?: number; frameDepth?: number }
+  /** true: allow addresses on private networks. */
   allowPrivateNetwork?: boolean
   signal?: AbortSignalLike
 }
